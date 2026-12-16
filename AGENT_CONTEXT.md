@@ -1,7 +1,7 @@
 # AGENT_CONTEXT.md
 
 > Project handoff brief for the next coding agent.
-> Last updated: 2026-12-16
+> Last updated: 2026-12-17
 
 ## 1. Project Idea — Smart Runner
 
@@ -76,6 +76,7 @@ The import work includes:
 
 ### Recent commits reviewed
 
+- `520047c` — `fix(excel-import): harden workbook handling and header row updates`
 - `1bd1a49` — `feat: enhance Excel import validation with detailed error messages and summaries`
 - `e056763` — `feat: enhance Excel import functionality with manual header row selection and improved UI interactions`
 
@@ -83,21 +84,60 @@ These commits add/improve header-row detection and manual selection, validation 
 
 ## 4. Active Git Branch
 
-**The active local branch cannot be verified from the available GitHub information. Do not assume that a remote branch is the user's currently checked-out local branch.**
+The verified active local branch is `Import_Excel`. It tracks `origin/Import_Excel` and is up to date.
 
-The remote repository currently exposes these branches:
+The remote repository exposes:
 
 - `main`
 - `Import_Excel`
 - `Follow_Ups`
 
-The last previously confirmed working branch in the conversation history was `main`, but the recent Excel-import commits were reviewed afterward. Before editing, ask the user/inspect their local checkout for the actual current branch (`git branch --show-current`) and preserve any uncommitted work.
+Do not switch or merge branches unless explicitly requested.
 
 Repository: https://github.com/ebra0x0/Smart-Runner
 
-## 5. Next Required Step
+## 5. Approved Excel Import Business Decisions
 
-### Task 5.1 — Excel Import Safety Fixes & Verification
+The following decisions are approved and take precedence over older conflicting documentation:
+
+- **D1 — Valid ZIP5 with invalid other fields:** a valid unique ZIP5 and valid matching distributor code count as present even if another field is invalid. Do not create or update card data from that row and do not mark the existing card Missing.
+- **D2 — Duplicate ZIP5:** continue the import, count valid duplicated ZIP5 values as present, do not create or update from any duplicate row, and include duplicate counts in aggregated validation.
+- **D3 — Malformed RUNNER:** a non-empty malformed code such as `x25` or `X9` is invalid and aggregated as an error. Empty RUNNER remains invalid. A correctly formatted code for another distributor is excluded. Fixed width is required: `X09`, not `X9`.
+- **D4 — Zero identifiable cards:** block the entire import if the selected scope has no valid ZIP5 with a valid matching distributor code. No card, snapshot, or Missing status may change. No low-count threshold or additional confirmation is permitted.
+- **D5 — Previously Removed cards:** when a Removed card reappears, ask whether to restore custody. If confirmed, restore locally and record the action; if declined, keep Removed. Never describe restoration as an official bank transfer.
+- **D6 — Selected worksheet:** only the distributor-selected worksheet is imported and reconciled. Unselected worksheets must not cause Missing marks.
+- **D7 — Company/branch address:** update the current company/branch address only for a valid new non-empty address. Preserve history and record old address, new address, change timestamp, and source `Excel Import`. This is not the customer or route address.
+- **D8 — Snapshot date:** ask for the Excel snapshot extraction date, store it on the successful import, compare it with the last successful snapshot date, and require explicit confirmation for an older date. Update the last successful date only after the transaction succeeds. No substitute date or identical-date ordering rule is permitted.
+
+Presence versus update eligibility is explicit:
+
+| Row condition | Present | Update card |
+|---|---:|---:|
+| Valid unique ZIP5, valid RUNNER, all fields valid | Yes | Yes |
+| Valid unique ZIP5, another field invalid | Yes | No |
+| Valid duplicate ZIP5 | Yes | No |
+| Invalid/missing ZIP5 | No | No |
+| Malformed RUNNER | No | No |
+| Other distributor | Excluded | No |
+| Empty RUNNER | No | No |
+
+Import safety also requires exact-workbook, selected-sheet, header-row, mapping, and snapshot-date confirmation inputs. Changing any input invalidates affected confirmations. Local import or restoration never represents official bank completion.
+
+## 6. Current Development Position
+
+Excel Import parsing, preview, card merge, reconciliation, and transactional persistence are implemented and have focused tests. D1-D8 are approved business requirements, but not every rule is currently implemented or verified:
+
+- malformed RUNNER handling and aggregated scope behavior require verification;
+- duplicate presence handling requires verification against D2;
+- zero-identifiable-card blocking requires implementation;
+- Removed-card restoration requires implementation;
+- selected-sheet reconciliation safety requires implementation/verification;
+- company/branch address history requires a future schema and workflow;
+- manually selected snapshot dates require implementation and a future schema field.
+
+## 7. Next Required Step
+
+### Excel Import Safety Fixes & Approved Decision Verification
 
 The next explicit step in the recent project handoff history is to finish hardening and verifying Excel import before moving on.
 
@@ -113,6 +153,11 @@ Start by:
    - Manual header-row selection must validate the row number, invalidate stale parse/preview state, and re-parse consistently.
    - Validation feedback for large workbooks must be summarized; do not render thousands of individual warnings in the UI.
    - Invalid rows must not silently become valid imported cards, and import must remain transactional/safe.
+   - Valid ZIP5 rows with unrelated invalid fields remain present but are not updated.
+   - Duplicate ZIP5 rows remain present for reconciliation but cannot create or update cards.
+   - Malformed RUNNER values are invalid and aggregated.
+   - A zero-identifiable-card scope blocks all database changes.
+   - Selected worksheets, Removed-card restoration, company/branch address history, and snapshot-date handling reflect D5-D8.
 5. Add or adjust regression tests for every confirmed issue.
 6. Run formatting, static analysis, and the relevant/full test suite. Fix regressions introduced by the task.
 7. If a representative real Excel file is available, verify the full flow: load → detect/select sheet and header row → map columns → preview → validate → commit → inspect resulting database state.
@@ -120,7 +165,7 @@ Start by:
 
 **Do not start a new feature until this safety/verification pass is complete.** Afterward, proceed according to the project's documented roadmap and confirm the next task with the owner.
 
-## 6. Working Rules for the Next Agent
+## 8. Working Rules for the Next Agent
 
 - Read `docs/` before changing business logic.
 - Treat documented requirements and explicit owner decisions as authoritative.
@@ -131,3 +176,10 @@ Start by:
 - Never equate “present in Excel”, “in custody”, “delivered”, or “closed” unless the documented business rules explicitly define that transition.
 - Include tests for business rules, edge cases, migrations, and import safety.
 - Do not report a task as complete until code, tests, and verification results support that claim.
+
+## 9. Unresolved Decisions
+
+- The ordering rule for successful imports with identical manually selected snapshot dates is unresolved.
+- The implementation-specific company/branch address history schema is deferred; do not modify migrations or infer a customer-address change from D7.
+- The exact local structure for recording Removed-card restoration remains to be designed and implemented.
+- OQ-047, OQ-052, OQ-053, and OQ-058 remain unresolved and must not be guessed.

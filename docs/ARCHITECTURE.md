@@ -1,7 +1,7 @@
-# Architecture (Task 2 foundation)
+# Architecture
 
-Status of this document: describes what exists after Task 2. Business rules live in
-`docs/business/` (Task 1, labels CONFIRMED / PROPOSED / UNKNOWN) and are not repeated here.
+Business rules live in `docs/business/` (labels CONFIRMED / APPROVED / PROPOSED / UNKNOWN).
+This document describes the current architecture and implemented feature boundaries.
 
 ## 1. Project structure
 
@@ -23,7 +23,9 @@ lib/
     theme/                       app_theme, app_colors, app_text_styles, app_spacing
     widgets/                     placeholder_body.dart
   features/
-    today, cards, follow_ups, route, closing, excel_import   presentation/pages only (placeholders)
+    today (placeholder), cards (implemented), follow_ups (implemented),
+    route (placeholder), closing (placeholder),
+    excel_import (implemented import service/UI)
     settings/                    presentation/{pages,cubit}: language + theme (session only)
 test/                            mirrors lib/
 ```
@@ -40,10 +42,11 @@ Features do not import each other. When a feature is implemented it gets
 `data/`, `domain/`, `presentation/`:
 
 - `domain`: pure Dart (entities, repository interfaces, use cases). No Flutter, GetIt, GoRouter.
-- `data`: implements domain interfaces (Drift, Excel parsing in later tasks).
+- `data`: implements domain interfaces (Drift repositories and Excel parsing).
 - `presentation`: pages, widgets, Cubits. Depends on domain only, never on `data`.
 
-Nothing in `domain` or `data` exists yet, deliberately: no business feature is implemented.
+Domain and data implementations now exist for Cards, Follow-ups, Settings, and Excel Import.
+Today and Route remain placeholders, while Closing has a placeholder page.
 
 ## 3. Dependency injection
 
@@ -102,19 +105,16 @@ to UI/UX; avoids package and asset weight). Colors and text styles are never har
 
 ## 8. State management conventions
 
-Cubit for presentation state only; business rules go to domain use cases (later). Static
-placeholder pages have no Cubit. State classes are immutable with value equality (no extra
-package yet); emit only on change. Cubits are created through `BlocProvider(create:)` so they
-are closed automatically; the router is disposed by the app root. The only Cubit now is
-`AppPreferencesCubit` (language, theme), in memory only.
+Cubit is used for presentation state; business rules belong in domain use cases or
+feature data/domain boundaries. Static placeholder pages have no Cubit. State classes
+are immutable with value equality (no extra package yet); emit only on change. Cubits
+are created through `BlocProvider(create:)` so they are closed automatically.
 
 ## 9. Offline-first preparation
 
-No networking, backend or sync code exists. Nothing claims offline functionality yet, because
-there is no data layer. Preparation: domain interfaces will be implemented by a local Drift
-repository in the database task; all data access will go through such interfaces so Cubits
-never touch storage; the router, DI and startup need no network. Settings persistence
-(language/theme and later business settings) arrives with the database.
+No networking, backend, or server sync code exists. Cards, Follow-ups, Settings, and Excel
+Import use local Drift/SQLite repositories. Cubits do not access the database directly;
+they depend on domain repositories/use-case boundaries. The router and startup need no network.
 
 ## 10. Performance and memory
 
@@ -127,14 +127,34 @@ stack (cheap placeholders now, revisit when tabs hold lists). Packages: `flutter
 ## 11. Decisions made / deferred
 
 Made: structure above, GetIt-per-run, GoRouter shell, ar/en with Arabic fallback, M3 theme,
-logging privacy rule, session-only preferences.
-Deferred: database (Drift), persistence of preferences, Excel import, every business feature,
-final navigation (OQ-043), Arabic font, notifications, release `ErrorWidget`, adaptive tablet
-layouts beyond bar/rail.
-Provisional because of open Task 1 items: placement of Route, Closing, Import in navigation (OQ-043);
+logging privacy rule, Drift database, Cards, Follow-ups, Settings persistence, and Excel Import.
+Deferred: Today alert engine, Route, Closing/voucher workflow, final navigation (OQ-043),
+Arabic font, notifications, release `ErrorWidget`, adaptive tablet layouts beyond bar/rail,
+and approved Excel import decisions not yet implemented.
+Provisional because of open Task 1 items: placement of Route, Closing, and Import in navigation (OQ-043);
 tab label "Cards" for "Cards / Custody".
 
-## 12. Task 6 follow-ups feature
+## 12. Excel Import implementation
+
+The Excel Import feature is implemented across:
+
+- `domain`: `CardImportRepository` and import summary entities;
+- `data`: workbook decoding, header/mapping parsing, distributor scope, preview calculation,
+  and Drift transaction synchronization;
+- `presentation`: file selection, sheet/header/mapping review, validation summaries, and commit UI.
+
+Workbook parsing and preview work is isolated through a background runner. Persistence is not
+delegated to the presentation layer and uses one Drift transaction. The business decisions in
+`docs/business/EXCEL_IMPORT_RULES.md` define which rows count as present and whether they can
+update card data.
+
+Approved D1-D8 are business requirements. The current implementation's verified behavior must
+not be overstated: malformed RUNNER scope, zero-card blocking, duplicate presence handling,
+selected-sheet reconciliation safety, Removed-card restoration, company/branch address history,
+and manually selected snapshot dates require implementation verification or future development
+before they are considered complete.
+
+## 13. Task 6 follow-ups feature
 
 The Follow-ups feature follows the feature-first structure:
 
@@ -154,7 +174,7 @@ appointment priority, and SQL-backed card search. Appointment display has
 separate read models in Cards and Follow-ups, but both are mapped from the same
 Appointments table to avoid writing duplicate persistence representations.
 
-## 13. How to add a feature
+## 14. How to add a feature
 
 1. Create `features/<name>/{domain,data,presentation}` as needed (domain first).
 2. Domain: entities and repository interfaces in pure Dart; respect CONFIRMED rules, never

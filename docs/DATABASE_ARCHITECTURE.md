@@ -39,6 +39,15 @@ Rules:
 - duplicate normalized `ZIP5` values inside one imported file are reported as row issues and are not merged silently
 - rows without `ZIP5` are stored in `ImportRows` but do not create or update a card
 
+Presence and update eligibility are separate:
+
+- a valid unique ZIP5 with a valid RUNNER counts as present even if another field is invalid, but it is not created or updated;
+- duplicate normalized ZIP5 values count as present for Missing Detection only when the row has a valid duplicate ZIP5 and a valid matching RUNNER, but no duplicate row may create or update a card;
+- invalid or missing ZIP5, malformed or empty RUNNER, and other-distributor RUNNER values do not count as present;
+- only an eligible valid unique row may create or update a card.
+
+Malformed RUNNER values are invalid rows and are not the same as a correctly formatted other-distributor code. The configured distributor code remains fixed-width `X01` through `X66`; legacy values such as `X9` are not normalized.
+
 ## Raw preservation
 
 Each import stores:
@@ -68,6 +77,20 @@ Repeated import:
 - preserves local notes and all linked local histories
 - reports all absent active runner-owned cards in each batch; removal is a separate explicit distributor action
 
+### Previously Removed cards
+
+`CustodyStatus.removed` exists in the current enum, but no Excel reappearance restore workflow or restoration-history table is currently implemented.
+
+When a Removed card reappears in the selected snapshot, the future workflow must prompt for restoration. Confirmation changes only local custody state and records the local restoration action. Decline leaves the card Removed. The workflow must never imply an official bank transfer or official custody reopening.
+
+### Approved reconciliation constraints
+
+- The selected worksheet defines the reconciliation scope. Cards appearing only in unselected worksheets must not be marked Missing.
+- If the selected scope contains zero identifiable cards with a valid ZIP5 and valid matching distributor code, block the whole import. No batch, row, snapshot, card, or missing-status update may occur.
+- Duplicate rows continue through preview and validation, but no duplicate row may partially update or create a card.
+- A valid ZIP5 with another invalid field protects an existing card from Missing status, while preventing all data update from that invalid row.
+- Reappearing cards previously marked Removed require a local restoration decision. Automatic restoration is not permitted and the local action must be recorded.
+
 ## Distributor settings
 
 The fixed distributor code is stored in the Drift `AppSettings` table. It is
@@ -92,6 +115,34 @@ Schema version 5 separates snapshot reconciliation from custody. The migration
 converts legacy `notInLatestFile` markers back to `inCustody`, preserves them in
 the new reconciliation flag, adds runner identity to import batches, and
 backfills last-seen batch references from source snapshots.
+
+## Selected worksheet and snapshot date
+
+The workbook may contain multiple worksheets, but only the worksheet selected by the distributor is in the selected snapshot scope. The import batch must retain the selected sheet name and must not reconcile against unselected worksheets.
+
+The implementation currently stores `ImportBatches.sourceFileName`, `sheetName`, runner scope, row counts, mapping JSON, and status. It does not currently have a snapshot-extraction date or a last-successful-snapshot-date field.
+
+Approved future requirement: add an explicitly selected snapshot date to the successful import record and retain the last successfully imported snapshot date outside or beside batch data. These values must be updated only after the complete Drift transaction succeeds.
+
+The snapshot date must be entered by the distributor. It must never be populated from file creation/modification metadata, `SorDate`, `Receiving`, or `FirstDay`. An older selected date requires explicit confirmation; decline cancels the transaction.
+
+The database must not invent an ordering rule for two successful snapshots with the same selected date. Identical-date ordering remains unresolved.
+
+## Company/branch address history
+
+The current model has `Cards.companyAddressRaw`, but it represents the company-provided card/customer address in the existing implementation and has no separate company/branch-address history table.
+
+The approved D7 rule concerns a distinct company/branch address, not the customer or route address. The existing model must not be relabeled or reused to implement D7 without a clear schema distinction.
+
+There is currently no supported implementation for address history. A future schema may add a dedicated company/branch address history entity or equivalent normalized fields. It must preserve:
+
+- the current address;
+- the old address;
+- the new address;
+- the change timestamp; and
+- source `Excel Import`.
+
+An empty or invalid imported address must not overwrite the current address. Customer address corrections and route addresses remain separate local data and must not be overwritten by this Excel import rule.
 
 ## Dates
 
