@@ -216,15 +216,17 @@ lifecycle state. The flag is cleared when the card appears again or is
 explicitly resolved; missing cards remain available for review. Manual cards
 and cards owned by another runner are excluded from missing-record marking.
 
-Optional multi-sheet selection may be available, with the importer allowing
-one sheet to be selected by default. Header detection and manual mappings are
-handled independently for each selected sheet. Duplicate ZIP5 values across
-selected sheets follow the same continue-with-no-update rule as duplicates
-within one sheet. Rows belonging
-to another runner are ignored and are never counted as invalid or imported;
+The distributor selects exactly one worksheet for the import. Header detection
+and manual mappings apply only to that selected worksheet. Only rows in the
+selected worksheet are parsed, validated, and reconciled. Rows belonging to
+another runner are ignored and are never counted as invalid or imported;
 mapped rows with an empty RUNNER value remain invalid. Workbook decode happens
 once per selected file and parsing and scope aggregation use background
 processing.
+
+There is no multi-sheet selection behavior and no cross-sheet duplicate or
+reconciliation rule. Duplicate handling applies only to duplicate ZIP5 values
+within the one selected worksheet.
 
 ## 13. Implemented safety hardening (Task 5.1)
 
@@ -241,17 +243,17 @@ This applies to optional import fields as well as `ZIP5` and `RUNNER`.
 Rows validly scoped to the configured distributor contribute to snapshot
 presence. Blank `RUNNER` values and rows for another distributor are excluded
 from reconciliation. Under approved D1, a valid unique ZIP5 with another invalid
-field remains present and must not prevent the existing card from being reported
-missing.
+field remains Present and the existing card must not be reported as Missing.
+The invalid row must not create or update card data.
 
 Absence still only marks
 `notInLatestFile`/custody review; it never changes custody, delivered, returned,
 closed or voucher state.
 
-The existing import flow offers a numeric manual header-row input per sheet.
-Automatic detection is used initially; manual selection is reported separately.
-Changing the header row reparses the sheet and clears stale manual mappings for
-that sheet. Commit requires the selected row to be parsed and required/mapping
+The existing import flow offers a numeric manual header-row input for the selected
+worksheet. Automatic detection is used initially; manual selection is reported
+separately. Changing the header row reparses the selected worksheet and clears stale
+manual mappings for that worksheet. Commit requires the selected row to be parsed and required/mapping
 validation to pass.
 
 The preview provides concise, localized aggregate issue summaries with affected

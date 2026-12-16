@@ -118,7 +118,10 @@ backfills last-seen batch references from source snapshots.
 
 ## Selected worksheet and snapshot date
 
-The workbook may contain multiple worksheets, but only the worksheet selected by the distributor is in the selected snapshot scope. The import batch must retain the selected sheet name and must not reconcile against unselected worksheets.
+The workbook may contain multiple worksheets, but the distributor selects exactly one
+worksheet for an import. Only that selected worksheet is in the selected snapshot scope.
+The import batch must retain the selected sheet name and must not reconcile against
+unselected worksheets.
 
 The implementation currently stores `ImportBatches.sourceFileName`, `sheetName`, runner scope, row counts, mapping JSON, and status. It does not currently have a snapshot-extraction date or a last-successful-snapshot-date field.
 
@@ -178,10 +181,10 @@ the first imported company address. Missing runner-owned cards retain their
 custody state and receive a separate snapshot-missing marker; no official
 lifecycle transition is applied.
 
-The batch sheet name joins selected sheet names with ` | `. The column-mapping
-JSON is flat for one sheet and keyed by sheet name for multiple sheets. No
-database schema or migration is added. Commits preload cards for normalized
-ZIP5 values, batch insert source snapshots, and run chunked missing-card updates.
+The batch stores the exactly one selected sheet name. The column-mapping JSON
+is serialized for that selected sheet. No database schema or migration is added.
+Commits preload cards for normalized ZIP5 values, batch insert source snapshots,
+and run chunked missing-card updates.
 
 ## Task 6 local communication data
 

@@ -113,8 +113,11 @@ are created through `BlocProvider(create:)` so they are closed automatically.
 ## 9. Offline-first preparation
 
 No networking, backend, or server sync code exists. Cards, Follow-ups, Settings, and Excel
-Import use local Drift/SQLite repositories. Cubits do not access the database directly;
-they depend on domain repositories/use-case boundaries. The router and startup need no network.
+Import use local repositories. The Distributor Code setting is persisted through
+`DriftAppSettingsRepository` in Drift/SQLite. Language and theme choices are held in
+`AppPreferencesCubit` memory only; they are not persisted by the current implementation.
+Cubits do not access the database directly; they depend on domain repositories/use-case
+boundaries. The router and startup need no network.
 
 ## 10. Performance and memory
 
@@ -127,7 +130,8 @@ stack (cheap placeholders now, revisit when tabs hold lists). Packages: `flutter
 ## 11. Decisions made / deferred
 
 Made: structure above, GetIt-per-run, GoRouter shell, ar/en with Arabic fallback, M3 theme,
-logging privacy rule, Drift database, Cards, Follow-ups, Settings persistence, and Excel Import.
+logging privacy rule, Drift database, Cards, Follow-ups, persisted Distributor Code,
+and Excel Import.
 Deferred: Today alert engine, Route, Closing/voucher workflow, final navigation (OQ-043),
 Arabic font, notifications, release `ErrorWidget`, adaptive tablet layouts beyond bar/rail,
 and approved Excel import decisions not yet implemented.

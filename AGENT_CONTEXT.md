@@ -48,7 +48,9 @@ Prioritize performance, memory safety, maintainability, SOLID, testability, reli
 
 ## 3. What Has Been Implemented
 
-Based on the project history and the latest repository activity reviewed on 2026-12-16:
+Code and repository history were reviewed on 2026-12-17; documentation corrections
+and handoff updates were also recorded on 2026-12-17. The source-code commit
+review scope is listed below and must not be inferred solely from documentation.
 
 ### Foundation and core features
 
@@ -80,13 +82,24 @@ The import work includes:
 - `1bd1a49` — `feat: enhance Excel import validation with detailed error messages and summaries`
 - `e056763` — `feat: enhance Excel import functionality with manual header row selection and improved UI interactions`
 
-These commits add/improve header-row detection and manual selection, validation summaries, distributor-code handling, and import-preview interactions. Treat the actual repository code and tests as the source of truth; inspect the complete commits/diff before making further changes.
+The actual repository code and tests are the source of truth. Before further
+development, inspect the complete diffs for `520047c`, `1bd1a49`, and `e056763`
+in the locally checked-out repository. Do not report a commit as reviewed until
+its diff and surrounding implementation have been inspected.
 
-## 4. Active Git Branch
+## 4. Git and Repository Synchronization
 
-The verified active local branch is `Import_Excel`. It tracks `origin/Import_Excel` and is up to date.
+Before relying on local state, verify the active checkout with:
 
-The remote repository exposes:
+- `git branch --show-current`
+- `git status`
+- `git log`
+
+GitHub information cannot verify the user's local branch or working-tree state.
+Do not assume the active local branch from this document or from remote branch
+names.
+
+When verified from GitHub, the remote repository exposes:
 
 - `main`
 - `Import_Excel`
@@ -94,7 +107,7 @@ The remote repository exposes:
 
 Do not switch or merge branches unless explicitly requested.
 
-Repository: https://github.com/ebra0x0/Smart-Runner
+Repository: https://github.com/ebra1x1/Smart_Runner
 
 ## 5. Approved Excel Import Business Decisions
 
@@ -145,7 +158,7 @@ Start by:
 
 1. Inspect the current repository state, branch, working tree, and recent commits. Do not overwrite or discard user changes.
 2. Read the project `docs/` thoroughly. These documents contain agreed business rules and must take precedence over assumptions.
-3. Review the full diffs for `1bd1a49` and `e056763`, then inspect the related parser, import service, preview UI, models, and tests.
+3. Review the full diffs for `520047c`, `1bd1a49`, and `e056763`, then inspect the related parser, import service, preview UI, models, and tests.
 4. Verify the known safety points:
    - Rows with a blank `RUNNER` must not be treated as cards belonging to the configured runner or as evidence that the runner has cards in the snapshot.
    - Manual column mappings must use the actual `columnIndex`, so duplicate header names do not map to the wrong column.
@@ -157,7 +170,7 @@ Start by:
    - Duplicate ZIP5 rows remain present for reconciliation but cannot create or update cards.
    - Malformed RUNNER values are invalid and aggregated.
    - A zero-identifiable-card scope blocks all database changes.
-   - Selected worksheets, Removed-card restoration, company/branch address history, and snapshot-date handling reflect D5-D8.
+   - Selected-worksheet reconciliation, Removed-card restoration, company/branch address history, and snapshot-date handling reflect D5-D8.
 5. Add or adjust regression tests for every confirmed issue.
 6. Run formatting, static analysis, and the relevant/full test suite. Fix regressions introduced by the task.
 7. If a representative real Excel file is available, verify the full flow: load → detect/select sheet and header row → map columns → preview → validate → commit → inspect resulting database state.
