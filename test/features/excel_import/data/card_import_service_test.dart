@@ -475,6 +475,12 @@ void main() {
       ['BBBBB', '', 'Empty runner update', 'Bank B Changed'],
     ]);
 
+    final preview = importer.previewFile(
+      fileName: 'empty-runner.xlsx',
+      bytes: bytes,
+    );
+    expect(preview.invalidRows, 1);
+
     final summary = await importer.importFile(
       fileName: 'empty-runner.xlsx',
       bytes: bytes,
@@ -487,7 +493,101 @@ void main() {
     expect(existing.issueTextRaw, 'Bank B Debit');
     expect(existing.isMissingFromLatestSnapshot, isTrue);
     expect(summary.notInLatestFile, 1);
+    expect(summary.invalidRows, preview.invalidRows);
+
+    final batch = await (database.select(
+      database.importBatches,
+    )..where((stored) => stored.id.equals(summary.batchId))).getSingle();
+    expect(batch.invalidRows, preview.invalidRows);
+
+    final persistedRows = await (database.select(
+      database.importRows,
+    )..where((row) => row.batchId.equals(summary.batchId))).get();
+    final blankRows = persistedRows.where(
+      (row) => row.issueCodesJson.contains('missingRunner'),
+    );
+    expect(blankRows, hasLength(1));
+    expect(blankRows.single.isValid, isFalse);
+    expect(blankRows.single.cardId, isNull);
+
+    final blankSnapshots =
+        await (database.select(database.cardSourceSnapshots)..where(
+              (snapshot) => snapshot.importBatchId.equals(summary.batchId),
+            ))
+            .get();
+    expect(blankSnapshots, hasLength(1));
   });
+
+  test(
+    'mixed scopes persist only blank and malformed invalid rows without double counting',
+    () async {
+      await importCards([
+        ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
+        ['BBBBB', 'X25', 'Existing name', 'Bank B Debit'],
+      ]);
+
+      final bytes = createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+        ['AAAAA', 'X25', 'Present updated', 'Bank A Debit'],
+        ['BBBBB', '', 'Blank runner', 'Bank B Changed'],
+        ['CCCCC', 'X9', 'Malformed runner', 'Bank C Debit'],
+        ['DDDDD', 'X50', 'Other distributor', 'Bank D Debit'],
+      ]);
+
+      final preview = importer.previewFile(
+        fileName: 'mixed-scopes.xlsx',
+        bytes: bytes,
+      );
+      expect(preview.invalidRows, 2);
+
+      final summary = await importer.importFile(
+        fileName: 'mixed-scopes.xlsx',
+        bytes: bytes,
+      );
+      expect(summary.invalidRows, preview.invalidRows);
+
+      final batch = await (database.select(
+        database.importBatches,
+      )..where((stored) => stored.id.equals(summary.batchId))).getSingle();
+      expect(batch.invalidRows, preview.invalidRows);
+
+      final persistedRows = await (database.select(
+        database.importRows,
+      )..where((row) => row.batchId.equals(summary.batchId))).get();
+      expect(persistedRows, hasLength(3));
+
+      final blankRows = persistedRows.where(
+        (row) => row.issueCodesJson.contains('missingRunner'),
+      );
+      expect(blankRows, hasLength(1));
+      expect(blankRows.single.cardId, isNull);
+      expect(blankRows.single.normalizedZip5, 'BBBBB');
+
+      final malformedRows = persistedRows.where(
+        (row) => row.issueCodesJson.contains('invalidRunner'),
+      );
+      expect(malformedRows, hasLength(1));
+      expect(malformedRows.single.cardId, isNull);
+
+      expect(
+        persistedRows.any((row) => row.normalizedZip5 == 'DDDDD'),
+        isFalse,
+      );
+      expect(await database.cardsDao.findByZip5('CCCCC'), isNull);
+      expect(await database.cardsDao.findByZip5('DDDDD'), isNull);
+
+      final blankCard = await database.cardsDao.findByZip5('BBBBB');
+      expect(blankCard!.customerNameRaw, 'Existing name');
+      expect(blankCard.isMissingFromLatestSnapshot, isTrue);
+
+      final snapshots =
+          await (database.select(database.cardSourceSnapshots)..where(
+                (snapshot) => snapshot.importBatchId.equals(summary.batchId),
+              ))
+              .get();
+      expect(snapshots, hasLength(1));
+    },
+  );
 
   test(
     'invalid ZIP5 malformed rows do not protect cards from Missing reconciliation',

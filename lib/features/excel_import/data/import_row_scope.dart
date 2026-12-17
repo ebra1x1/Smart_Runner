@@ -17,6 +17,7 @@ class ImportScopeResult {
     required this.duplicateRowKeys,
     required this.inScopeRowKeys,
     required this.malformedRunnerRowKeys,
+    required this.emptyRunnerRowKeys,
   });
 
   final String? scopeRunner;
@@ -33,6 +34,7 @@ class ImportScopeResult {
   final Set<String> duplicateRowKeys;
   final Set<String> inScopeRowKeys;
   final Set<String> malformedRunnerRowKeys;
+  final Set<String> emptyRunnerRowKeys;
 
   bool isDuplicate(SourceCardRow row) =>
       duplicateRowKeys.contains(_rowKey(row));
@@ -42,6 +44,9 @@ class ImportScopeResult {
 
   bool containsMalformedRunner(SourceCardRow row) =>
       malformedRunnerRowKeys.contains(_rowKey(row));
+
+  bool containsEmptyRunner(SourceCardRow row) =>
+      emptyRunnerRowKeys.contains(_rowKey(row));
 
   int get identifiableCardCount {
     final identifiable = <String>{};
@@ -89,6 +94,7 @@ ImportScopeResult computeImportScope({
       duplicateRowKeys: const <String>{},
       inScopeRowKeys: const <String>{},
       malformedRunnerRowKeys: const <String>{},
+      emptyRunnerRowKeys: const <String>{},
     );
   }
 
@@ -150,5 +156,6 @@ ImportScopeResult computeImportScope({
     duplicateRowKeys: duplicateRowKeys,
     inScopeRowKeys: inScope.map(_rowKey).toSet(),
     malformedRunnerRowKeys: malformedRunnerRows.map(_rowKey).toSet(),
+    emptyRunnerRowKeys: emptyRunnerRows.map(_rowKey).toSet(),
   );
 }

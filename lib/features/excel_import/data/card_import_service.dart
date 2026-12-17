@@ -763,10 +763,12 @@ class CardImportService implements CardImportRepository {
 
       final rowsToPersist = <SourceCardRow>[
         ...scope.inScopeRows,
+        ...scope.emptyRunnerRows,
         ...scope.malformedRunnerRows,
       ];
       for (final row in rowsToPersist) {
         final isMalformedRunner = scope.containsMalformedRunner(row);
+        final isEmptyRunner = scope.containsEmptyRunner(row);
         final isDuplicate = scope.isDuplicate(row);
         final normalizedZip5 = row.normalizedZip5;
         final isInConfiguredScope =
@@ -779,7 +781,7 @@ class CardImportService implements CardImportRepository {
         }
         if (isDuplicate) duplicateRows++;
 
-        if (isMalformedRunner) {
+        if (isMalformedRunner || isEmptyRunner) {
           invalidRows++;
         } else if (row.isValid && !isDuplicate) {
           validRows++;
@@ -789,12 +791,14 @@ class CardImportService implements CardImportRepository {
 
         int? cardId;
         if (!isMalformedRunner &&
+            !isEmptyRunner &&
             !isDuplicate &&
             normalizedZip5 != null &&
             existingCards.containsKey(normalizedZip5)) {
           cardId = existingCards[normalizedZip5]!.id;
         }
         if (!isMalformedRunner &&
+            !isEmptyRunner &&
             row.isValid &&
             !isDuplicate &&
             normalizedZip5 != null) {
@@ -847,7 +851,11 @@ class CardImportService implements CardImportRepository {
               ),
             );
 
-        if (row.isValid && !isDuplicate && cardId != null) {
+        if (!isMalformedRunner &&
+            !isEmptyRunner &&
+            row.isValid &&
+            !isDuplicate &&
+            cardId != null) {
           snapshotCompanions.add(
             CardSourceSnapshotsCompanion.insert(
               cardId: cardId,
