@@ -703,9 +703,7 @@ class CardImportService implements CardImportRepository {
       for (final row in rowsToPersist) {
         final isDuplicate = scope.duplicateRows.contains(row);
         final normalizedZip5 = row.normalizedZip5;
-        if (normalizedZip5 != null &&
-            _isValidZip5(normalizedZip5) &&
-            !isDuplicate) {
+        if (normalizedZip5 != null && _isValidZip5(normalizedZip5)) {
           presentZip5.add(normalizedZip5);
         }
         if (isDuplicate) duplicateRows++;
@@ -790,6 +788,7 @@ class CardImportService implements CardImportRepository {
         });
       }
 
+      await _clearMissingForPresentCards(presentZip5, preview.runnerCode!);
       final missingCount = await _markCardsMissingFromLatestFile(
         presentZip5,
         preview.runnerCode!,
@@ -1017,6 +1016,47 @@ class CardImportService implements CardImportRepository {
       );
     }
     return count;
+  }
+
+  Future<void> _clearMissingForPresentCards(
+    Set<String> presentZip5,
+    String runnerCode,
+  ) async {
+    if (presentZip5.isEmpty) return;
+    final normalizedZips = presentZip5.toList(growable: false);
+    for (var start = 0; start < normalizedZips.length; start += 500) {
+      final end = start + 500 > normalizedZips.length
+          ? normalizedZips.length
+          : start + 500;
+      final cards =
+          await (_db.select(_db.cards)..where(
+                (card) => card.normalizedZip5.isIn(
+                  normalizedZips.sublist(start, end),
+                ),
+              ))
+              .get();
+      for (final card in cards) {
+        if (card.runnerRaw == null ||
+            normalizeRunnerCode(card.runnerRaw!) != runnerCode) {
+          continue;
+        }
+        if (!card.isMissingFromLatestSnapshot &&
+            card.custodyStatus != CustodyStatus.notInLatestFile) {
+          continue;
+        }
+        await (_db.update(
+          _db.cards,
+        )..where((storedCard) => storedCard.id.equals(card.id))).write(
+          CardsCompanion(
+            custodyStatus: card.custodyStatus == CustodyStatus.notInLatestFile
+                ? const Value(CustodyStatus.inCustody)
+                : const Value.absent(),
+            isMissingFromLatestSnapshot: const Value(false),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+      }
+    }
   }
 
   bool _isValidZip5(String value) => RegExp(r'^[A-Z0-9]{5}$').hasMatch(value);

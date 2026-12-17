@@ -320,6 +320,14 @@ void main() {
       await importCards([
         ['AAAAA', 'X25', 'Original name', 'Bank A Debit'],
       ]);
+      await (database.update(
+        database.cards,
+      )..where((card) => card.normalizedZip5.equals('AAAAA'))).write(
+        const CardsCompanion(
+          custodyStatus: Value(CustodyStatus.notInLatestFile),
+          isMissingFromLatestSnapshot: Value(true),
+        ),
+      );
 
       final summary = await importer.importFile(
         fileName: 'invalid-date.xlsx',
@@ -335,6 +343,188 @@ void main() {
       expect(card!.customerNameRaw, 'Original name');
       expect(card.custodyStatus, CustodyStatus.inCustody);
       expect(card.isMissingFromLatestSnapshot, isFalse);
+    },
+  );
+
+  test(
+    'a present existing card clears Missing through the valid update path',
+    () async {
+      await importCards([
+        ['AAAAA', 'X25', 'Original name', 'Bank A Debit'],
+      ]);
+      await (database.update(
+        database.cards,
+      )..where((card) => card.normalizedZip5.equals('AAAAA'))).write(
+        const CardsCompanion(
+          custodyStatus: Value(CustodyStatus.inCustody),
+          isMissingFromLatestSnapshot: Value(true),
+        ),
+      );
+
+      await importer.importFile(
+        fileName: 'present-valid.xlsx',
+        bytes: createWorkbook(
+          fileRows([
+            ['AAAAA', 'X25', 'Updated name', 'Bank A Debit'],
+          ]),
+        ),
+      );
+
+      final card = await database.cardsDao.findByZip5('AAAAA');
+      expect(card!.custodyStatus, CustodyStatus.inCustody);
+      expect(card.isMissingFromLatestSnapshot, isFalse);
+      expect(card.customerNameRaw, 'Updated name');
+    },
+  );
+
+  test(
+    'notInLatestFile custody status is restored when present without Missing flag',
+    () async {
+      await importCards([
+        ['BBBBB', 'X25', 'Original name', 'Bank B Debit'],
+      ]);
+      await (database.update(
+        database.cards,
+      )..where((card) => card.normalizedZip5.equals('BBBBB'))).write(
+        const CardsCompanion(
+          custodyStatus: Value(CustodyStatus.notInLatestFile),
+          isMissingFromLatestSnapshot: Value(false),
+        ),
+      );
+
+      await importer.importFile(
+        fileName: 'not-in-latest-present.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'Receiving'],
+          ['BBBBB', 'X25', 'Changed name', 'not a date'],
+        ]),
+      );
+
+      final card = await database.cardsDao.findByZip5('BBBBB');
+      expect(card!.custodyStatus, CustodyStatus.inCustody);
+      expect(card.isMissingFromLatestSnapshot, isFalse);
+      expect(card.customerNameRaw, 'Original name');
+    },
+  );
+
+  test('Missing cleanup preserves other custody statuses', () async {
+    await importCards([
+      ['FFFFF', 'X25', 'Delivered card', 'Bank F Debit'],
+    ]);
+    await (database.update(
+      database.cards,
+    )..where((card) => card.normalizedZip5.equals('FFFFF'))).write(
+      const CardsCompanion(
+        custodyStatus: Value(CustodyStatus.delivered),
+        isMissingFromLatestSnapshot: Value(true),
+      ),
+    );
+
+    await importer.importFile(
+      fileName: 'delivered-present.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'Receiving'],
+        ['FFFFF', 'X25', 'Changed name', 'not a date'],
+      ]),
+    );
+
+    final card = await database.cardsDao.findByZip5('FFFFF');
+    expect(card!.custodyStatus, CustodyStatus.delivered);
+    expect(card.isMissingFromLatestSnapshot, isFalse);
+  });
+
+  test(
+    'present clean cards retain updatedAt and other runner cards are not modified',
+    () async {
+      await importCards([
+        ['CCCCC', 'X25', 'Owned card', 'Bank C Debit'],
+      ]);
+      final cleanTimestamp = DateTime(2020, 1, 2, 3, 4);
+      await (database.update(
+        database.cards,
+      )..where((card) => card.normalizedZip5.equals('CCCCC'))).write(
+        CardsCompanion(
+          isMissingFromLatestSnapshot: const Value(false),
+          custodyStatus: const Value(CustodyStatus.inCustody),
+          updatedAt: Value(cleanTimestamp),
+        ),
+      );
+
+      final otherRunnerTimestamp = DateTime(2021, 2, 3, 4, 5);
+      await database
+          .into(database.cards)
+          .insert(
+            CardsCompanion.insert(
+              zip5Raw: 'EEEEE',
+              normalizedZip5: 'EEEEE',
+              runnerRaw: const Value('X50'),
+              origin: CardOrigin.imported,
+              itemKind: ItemKind.card,
+              custodyStatus: CustodyStatus.notInLatestFile,
+              isMissingFromLatestSnapshot: const Value(true),
+              updatedAt: Value(otherRunnerTimestamp),
+            ),
+          );
+
+      await importer.importFile(
+        fileName: 'clean-and-other-runner.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'Receiving'],
+          ['CCCCC', 'X25', 'Changed name', 'not a date'],
+          ['EEEEE', 'X25', 'Other runner', 'not a date'],
+        ]),
+      );
+
+      final cleanCard = await database.cardsDao.findByZip5('CCCCC');
+      expect(cleanCard!.updatedAt, cleanTimestamp);
+      expect(cleanCard.isMissingFromLatestSnapshot, isFalse);
+      expect(cleanCard.custodyStatus, CustodyStatus.inCustody);
+
+      final otherRunnerCard = await database.cardsDao.findByZip5('EEEEE');
+      expect(otherRunnerCard!.runnerRaw, 'X50');
+      expect(otherRunnerCard.custodyStatus, CustodyStatus.notInLatestFile);
+      expect(otherRunnerCard.isMissingFromLatestSnapshot, isTrue);
+      expect(otherRunnerCard.updatedAt, otherRunnerTimestamp);
+    },
+  );
+
+  test(
+    'duplicate ZIP5 rows count present and clear Missing without updating',
+    () async {
+      await importCards([
+        ['DDDDD', 'X25', 'Original name', 'Bank D Debit'],
+      ]);
+      await (database.update(
+        database.cards,
+      )..where((card) => card.normalizedZip5.equals('DDDDD'))).write(
+        const CardsCompanion(
+          custodyStatus: Value(CustodyStatus.notInLatestFile),
+          isMissingFromLatestSnapshot: Value(true),
+        ),
+      );
+
+      final bytes = createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+        ['DDDDD', 'X25', 'Duplicate one', 'Changed bank one'],
+        ['DDDDD', 'X25', 'Duplicate two', 'Changed bank two'],
+      ]);
+      final preview = importer.previewFile(
+        fileName: 'duplicates-present.xlsx',
+        bytes: bytes,
+      );
+      expect(preview.duplicateRows, 2);
+
+      final summary = await importer.importFile(
+        fileName: 'duplicates-present.xlsx',
+        bytes: bytes,
+      );
+      expect(summary.notInLatestFile, 0);
+
+      final card = await database.cardsDao.findByZip5('DDDDD');
+      expect(card!.custodyStatus, CustodyStatus.inCustody);
+      expect(card.isMissingFromLatestSnapshot, isFalse);
+      expect(card.customerNameRaw, 'Original name');
+      expect(card.issueTextRaw, 'Bank D Debit');
     },
   );
 
