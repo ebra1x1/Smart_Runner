@@ -344,7 +344,7 @@ class CardImportService implements CardImportRepository {
             RowIssuePreview(
               rowNumber: row.rowNumber,
               reason: issue.message,
-              blocksCommit: true,
+              blocksCommit: issue.code != ImportIssueCode.invalidRunner,
             ),
           );
         }
@@ -705,27 +705,39 @@ class CardImportService implements CardImportRepository {
       final presentZip5 = <String>{};
       final snapshotCompanions = <CardSourceSnapshotsCompanion>[];
 
-      final rowsToPersist = <SourceCardRow>[...scope.inScopeRows];
+      final rowsToPersist = <SourceCardRow>[
+        ...scope.inScopeRows,
+        ...scope.malformedRunnerRows,
+      ];
       for (final row in rowsToPersist) {
+        final isMalformedRunner = scope.malformedRunnerRows.contains(row);
         final isDuplicate = scope.duplicateRows.contains(row);
         final normalizedZip5 = row.normalizedZip5;
-        if (normalizedZip5 != null && _isValidZip5(normalizedZip5)) {
+        if (!isMalformedRunner &&
+            normalizedZip5 != null &&
+            _isValidZip5(normalizedZip5)) {
           presentZip5.add(normalizedZip5);
         }
         if (isDuplicate) duplicateRows++;
 
-        if (row.isValid && !isDuplicate) {
+        if (isMalformedRunner) {
+          invalidRows++;
+        } else if (row.isValid && !isDuplicate) {
           validRows++;
         } else {
           invalidRows++;
         }
 
         int? cardId;
-        if (normalizedZip5 != null &&
+        if (!isMalformedRunner &&
+            normalizedZip5 != null &&
             existingCards.containsKey(normalizedZip5)) {
           cardId = existingCards[normalizedZip5]!.id;
         }
-        if (row.isValid && !isDuplicate && normalizedZip5 != null) {
+        if (!isMalformedRunner &&
+            row.isValid &&
+            !isDuplicate &&
+            normalizedZip5 != null) {
           final existing = existingCards[normalizedZip5];
           if (existing == null) {
             cardId = await _insertCard(row, batchId);

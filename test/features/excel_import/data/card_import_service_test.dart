@@ -125,6 +125,9 @@ void main() {
         'blank-runner.xlsx': [
           ['DDDDD', '', 'Blank runner', 'Bank D Debit'],
         ],
+        'malformed-runner.xlsx': [
+          ['DDDDD', 'X9', 'Malformed runner', 'Bank D Debit'],
+        ],
         'invalid-zip5.xlsx': [
           ['ABC123', 'X25', 'Invalid ZIP5', 'Bank E Debit'],
         ],
@@ -354,15 +357,30 @@ void main() {
         ['BBBBB', 'X25', 'Existing name', 'Bank B Debit'],
       ]);
 
+      final malformedBytes = createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+        ['AAAAA', 'X25', 'Present updated', 'Bank A Debit'],
+        ['BBBBB', 'X9', 'Malformed update', 'Bank B Changed'],
+        ['CCCCC', 'X9', 'Malformed new', 'Bank C Debit'],
+        ['DDDDD', 'X50', 'Other distributor', 'Bank D Debit'],
+      ]);
+      final preview = importer.previewFile(
+        fileName: 'malformed-runners.xlsx',
+        bytes: malformedBytes,
+      );
+      expect(preview.canCommit, isTrue);
+      expect(preview.invalidRows, 2);
+      expect(preview.excludedRows, 1);
+      expect(
+        preview.rowIssues
+            .where((issue) => issue.reason.contains('Invalid distributor'))
+            .every((issue) => !issue.blocksCommit),
+        isTrue,
+      );
+
       final summary = await importer.importFile(
         fileName: 'malformed-runners.xlsx',
-        bytes: createWorkbook([
-          ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
-          ['AAAAA', 'X25', 'Present updated', 'Bank A Debit'],
-          ['BBBBB', 'X9', 'Malformed update', 'Bank B Changed'],
-          ['CCCCC', 'X9', 'Malformed new', 'Bank C Debit'],
-          ['DDDDD', 'X50', 'Other distributor', 'Bank D Debit'],
-        ]),
+        bytes: malformedBytes,
       );
 
       final present = await database.cardsDao.findByZip5('AAAAA');
@@ -377,6 +395,24 @@ void main() {
       expect(malformedNew, isNull);
       expect(otherRunner, isNull);
       expect(summary.notInLatestFile, 1);
+      expect(summary.invalidRows, 2);
+      expect(summary.excludedRows, 1);
+      expect(summary.skippedRows, 2);
+
+      final batch = await (database.select(
+        database.importBatches,
+      )..where((stored) => stored.id.equals(summary.batchId))).getSingle();
+      expect(batch.invalidRows, 2);
+
+      final rejectedRows = await (database.select(
+        database.importRows,
+      )..where((row) => row.batchId.equals(summary.batchId))).get();
+      final malformedRows = rejectedRows.where(
+        (row) => row.issueCodesJson.contains('invalidRunner'),
+      );
+      expect(malformedRows, hasLength(2));
+      expect(malformedRows.every((row) => !row.isValid), isTrue);
+      expect(malformedRows.every((row) => row.cardId == null), isTrue);
     },
   );
 
