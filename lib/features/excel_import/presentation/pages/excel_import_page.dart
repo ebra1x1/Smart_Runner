@@ -41,6 +41,8 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
   bool _parsing = false;
   bool _loadingFile = false;
   bool _importing = false;
+  bool _showingOlderSnapshotDialog = false;
+  DateTime? _snapshotDate;
   bool _confirmedInvalidRows = false;
   String? _error;
   String? _processingStage;
@@ -343,12 +345,14 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     _refreshPreview();
   }
 
-  Future<void> _commit() async {
+  Future<void> _commit({bool confirmOlderSnapshot = false}) async {
     if (_importing ||
+        _showingOlderSnapshotDialog ||
         _parsing ||
         _bytes == null ||
         _fileName == null ||
         _preview == null ||
+        _snapshotDate == null ||
         !_preview!.canCommit ||
         (_preview!.hasInvalidRows && !_confirmedInvalidRows)) {
       return;
@@ -362,6 +366,8 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       final summary = await _service.importFile(
         bytes: _bytes!,
         fileName: _fileName!,
+        snapshotDate: _snapshotDate,
+        confirmOlderSnapshot: confirmOlderSnapshot,
       );
       if (!mounted) return;
       setState(() {
@@ -373,6 +379,41 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         _lastImportedSummary = summary;
       });
       _loadedInPage = false;
+    } on OlderSnapshotDateException catch (error) {
+      if (!mounted) return;
+      setState(() => _showingOlderSnapshotDialog = true);
+      final localizations = MaterialLocalizations.of(context);
+      final continueImport = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(dialogContext.l10n.olderSnapshotTitle),
+          content: Text(
+            dialogContext.l10n.olderSnapshotMessage(
+              localizations.formatMediumDate(error.selectedSnapshotDate),
+              localizations.formatMediumDate(
+                error.previousSuccessfulSnapshotDate,
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(dialogContext.l10n.olderSnapshotCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(dialogContext.l10n.olderSnapshotContinue),
+            ),
+          ],
+        ),
+      );
+      if (mounted) {
+        setState(() => _showingOlderSnapshotDialog = false);
+      }
+      if (continueImport == true) {
+        await _commit(confirmOlderSnapshot: true);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(
@@ -401,6 +442,8 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       _preview = null;
       _summary = null;
       _confirmedInvalidRows = false;
+      _snapshotDate = null;
+      _showingOlderSnapshotDialog = false;
       _error = null;
       _processingStage = null;
       _loadingFile = false;
@@ -479,6 +522,38 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Divider(),
+        Text(
+          l10n.snapshotDateTitle,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _parsing || _importing || _showingOlderSnapshotDialog
+              ? null
+              : () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _snapshotDate ?? DateTime.now(),
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                  );
+                  if (picked != null && mounted) {
+                    setState(() => _snapshotDate = picked);
+                  }
+                },
+          icon: const Icon(Icons.calendar_today_outlined),
+          label: Text(l10n.snapshotDateSelect),
+        ),
+        if (_snapshotDate != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            l10n.snapshotDateSelected(
+              MaterialLocalizations.of(
+                context,
+              ).formatMediumDate(_snapshotDate!),
+            ),
+          ),
+        ],
         if (availableSheets.length > 1) ...[
           Text(
             l10n.importSheetsTitle,
@@ -694,8 +769,10 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
               preview.canCommit &&
                   !_importing &&
                   !_parsing &&
+                  !_showingOlderSnapshotDialog &&
+                  _snapshotDate != null &&
                   (!preview.hasInvalidRows || _confirmedInvalidRows)
-              ? _commit
+              ? () => _commit()
               : null,
           child: Text(_importing ? l10n.importing : l10n.importCommit),
         ),

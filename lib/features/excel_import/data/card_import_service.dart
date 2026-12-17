@@ -664,10 +664,19 @@ class CardImportService implements CardImportRepository {
   Future<ImportCommitSummary> importFile({
     required Uint8List bytes,
     required String fileName,
+    DateTime? snapshotDate,
+    bool confirmOlderSnapshot = false,
   }) async {
     try {
-      return await _importFile(bytes: bytes, fileName: fileName);
+      return await _importFile(
+        bytes: bytes,
+        fileName: fileName,
+        snapshotDate: snapshotDate,
+        confirmOlderSnapshot: confirmOlderSnapshot,
+      );
     } on ImportBlockedException {
+      rethrow;
+    } on OlderSnapshotDateException {
       rethrow;
     } catch (error, stackTrace) {
       _logger?.error(
@@ -682,6 +691,8 @@ class CardImportService implements CardImportRepository {
   Future<ImportCommitSummary> _importFile({
     required Uint8List bytes,
     required String fileName,
+    required DateTime? snapshotDate,
+    required bool confirmOlderSnapshot,
   }) async {
     await _ensureParsedForImport(bytes, fileName);
     final preview = await _buildPreview();
@@ -693,6 +704,13 @@ class CardImportService implements CardImportRepository {
     if (!preview.canCommit) {
       throw const ImportBlockedException(
         'The import contains blocking mapping or validation issues.',
+      );
+    }
+    if (snapshotDate != null) {
+      await _ensureSnapshotDateAllowed(
+        snapshotDate,
+        preview.runnerCode,
+        confirmOlderSnapshot,
       );
     }
 
@@ -723,12 +741,20 @@ class CardImportService implements CardImportRepository {
           });
 
     final transaction = _db.transaction(() async {
+      if (snapshotDate != null) {
+        await _ensureSnapshotDateAllowed(
+          snapshotDate,
+          preview.runnerCode,
+          confirmOlderSnapshot,
+        );
+      }
       final batchId = await _db
           .into(_db.importBatches)
           .insert(
             ImportBatchesCompanion.insert(
               sourceFileName: Value(fileName),
               sheetName: Value(joinedSheetName),
+              snapshotDate: Value(snapshotDate),
               runnerCode: Value(preview.runnerCode),
               sheetKind: ImportSheetKind.cards,
               status: ImportBatchStatus.inProgress,
@@ -920,6 +946,46 @@ class CardImportService implements CardImportRepository {
     final summary = await transaction;
     clearWorkbookCache();
     return summary;
+  }
+
+  Future<void> _ensureSnapshotDateAllowed(
+    DateTime selected,
+    String? runnerCode,
+    bool confirmed,
+  ) async {
+    if (runnerCode == null) return;
+    final batches =
+        await (_db.select(_db.importBatches)..where(
+              (batch) =>
+                  batch.runnerCode.equals(runnerCode) &
+                  batch.status.equals(ImportBatchStatus.completed.name) &
+                  batch.sheetKind.equals(ImportSheetKind.cards.name),
+            ))
+            .get();
+    DateTime? previous;
+    for (final batch in batches) {
+      final candidate = batch.snapshotDate;
+      if (candidate != null &&
+          (previous == null || candidate.isAfter(previous))) {
+        previous = candidate;
+      }
+    }
+    final selectedDay = DateTime.utc(
+      selected.year,
+      selected.month,
+      selected.day,
+    );
+    final previousDay = previous == null
+        ? null
+        : DateTime.utc(previous.year, previous.month, previous.day);
+    if (previousDay != null &&
+        selectedDay.isBefore(previousDay) &&
+        !confirmed) {
+      throw OlderSnapshotDateException(
+        selectedSnapshotDate: selectedDay,
+        previousSuccessfulSnapshotDate: previousDay,
+      );
+    }
   }
 
   List<String> get _validScopeZips => const [];
@@ -1203,4 +1269,14 @@ class ImportBlockedException implements Exception {
 
   @override
   String toString() => message;
+}
+
+class OlderSnapshotDateException implements Exception {
+  const OlderSnapshotDateException({
+    required this.selectedSnapshotDate,
+    required this.previousSuccessfulSnapshotDate,
+  });
+
+  final DateTime selectedSnapshotDate;
+  final DateTime previousSuccessfulSnapshotDate;
 }

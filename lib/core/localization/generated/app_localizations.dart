@@ -539,6 +539,48 @@ abstract class AppLocalizations {
   /// **'Exclude invalid rows and continue'**
   String get importConfirmInvalidRows;
 
+  /// No description provided for @snapshotDateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshot extraction date'**
+  String get snapshotDateTitle;
+
+  /// No description provided for @snapshotDateSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select extraction date'**
+  String get snapshotDateSelect;
+
+  /// No description provided for @snapshotDateSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected snapshot date: {date}'**
+  String snapshotDateSelected(String date);
+
+  /// No description provided for @olderSnapshotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Older snapshot date'**
+  String get olderSnapshotTitle;
+
+  /// No description provided for @olderSnapshotMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected snapshot date: {selected}\nPrevious successful snapshot date: {previous}\nImporting an older snapshot may affect latest-file reconciliation.'**
+  String olderSnapshotMessage(String selected, String previous);
+
+  /// No description provided for @olderSnapshotCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel safely'**
+  String get olderSnapshotCancel;
+
+  /// No description provided for @olderSnapshotContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with older snapshot'**
+  String get olderSnapshotContinue;
+
   /// No description provided for @importCommit.
   ///
   /// In en, this message translates to:

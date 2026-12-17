@@ -55,6 +55,7 @@ class Cards extends Table {
 
   /// Dimension B only. Do not merge official/local/attempt/closing states here.
   TextColumn get custodyStatus => textEnum<CustodyStatus>()();
+
   /// Reconciliation metadata; snapshot absence never changes custody status.
   BoolColumn get isMissingFromLatestSnapshot =>
       boolean().withDefault(const Constant(false))();
@@ -83,6 +84,9 @@ class ImportBatches extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get sourceFileName => text().nullable()();
   TextColumn get sheetName => text().nullable()();
+  TextColumn get snapshotDate =>
+      text().map(const DateOnlyConverter()).nullable()();
+
   /// Runner scope used for this batch's snapshot reconciliation.
   TextColumn get runnerCode => text().nullable()();
   TextColumn get sheetKind => textEnum<ImportSheetKind>()();

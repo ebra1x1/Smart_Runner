@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? openDatabaseConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -62,6 +62,9 @@ class AppDatabase extends _$AppDatabase {
           'WHERE card_id = cards.id'
           ')',
         );
+      }
+      if (from < 6) {
+        await m.addColumn(importBatches, importBatches.snapshotDate);
       }
       if (from < 2) {
         await m.createTable(followUps);

@@ -253,6 +253,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get importConfirmInvalidRows => 'استبعاد الصفوف غير الصالحة والمتابعة';
 
   @override
+  String get snapshotDateTitle => 'تاريخ استخراج اللقطة';
+
+  @override
+  String get snapshotDateSelect => 'اختيار تاريخ الاستخراج';
+
+  @override
+  String snapshotDateSelected(String date) {
+    return 'تاريخ اللقطة المحدد: $date';
+  }
+
+  @override
+  String get olderSnapshotTitle => 'تاريخ لقطة أقدم';
+
+  @override
+  String olderSnapshotMessage(String selected, String previous) {
+    return 'تاريخ اللقطة المحدد: $selected\nتاريخ آخر لقطة ناجحة: $previous\nقد يؤثر استيراد لقطة أقدم على مطابقة أحدث ملف.';
+  }
+
+  @override
+  String get olderSnapshotCancel => 'إلغاء بأمان';
+
+  @override
+  String get olderSnapshotContinue => 'المتابعة باللقطة الأقدم';
+
+  @override
   String get importCommit => 'استيراد الملف';
 
   @override

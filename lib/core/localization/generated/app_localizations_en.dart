@@ -252,6 +252,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importConfirmInvalidRows => 'Exclude invalid rows and continue';
 
   @override
+  String get snapshotDateTitle => 'Snapshot extraction date';
+
+  @override
+  String get snapshotDateSelect => 'Select extraction date';
+
+  @override
+  String snapshotDateSelected(String date) {
+    return 'Selected snapshot date: $date';
+  }
+
+  @override
+  String get olderSnapshotTitle => 'Older snapshot date';
+
+  @override
+  String olderSnapshotMessage(String selected, String previous) {
+    return 'Selected snapshot date: $selected\nPrevious successful snapshot date: $previous\nImporting an older snapshot may affect latest-file reconciliation.';
+  }
+
+  @override
+  String get olderSnapshotCancel => 'Cancel safely';
+
+  @override
+  String get olderSnapshotContinue => 'Continue with older snapshot';
+
+  @override
   String get importCommit => 'Import snapshot';
 
   @override
