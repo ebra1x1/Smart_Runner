@@ -86,6 +86,7 @@ class ImportPreview {
     required this.invalidRows,
     required this.validRows,
     required this.duplicateRows,
+    required this.identifiableCardCount,
     required this.runnerCode,
     this.rowIssues = const [],
     this.validationSummaries = const [],
@@ -102,6 +103,7 @@ class ImportPreview {
   final int invalidRows;
   final int validRows;
   final int duplicateRows;
+  final int identifiableCardCount;
   final String? runnerCode;
   final bool requiresDistributorConfiguration;
   final List<RowIssuePreview> rowIssues;
@@ -110,6 +112,7 @@ class ImportPreview {
   bool get canCommit =>
       runnerCode != null &&
       !requiresDistributorConfiguration &&
+      identifiableCardCount > 0 &&
       selectedSheets.isNotEmpty &&
       selectedSheets.every((sheet) => sheet.hasRequiredMappings);
 

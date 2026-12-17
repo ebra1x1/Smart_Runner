@@ -347,6 +347,18 @@ abstract class AppLocalizations {
   /// **'Your cards'**
   String get importIncludedRows;
 
+  /// No description provided for @importIdentifiableCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Identifiable cards'**
+  String get importIdentifiableCards;
+
+  /// No description provided for @importZeroIdentifiableCards.
+  ///
+  /// In en, this message translates to:
+  /// **'No identifiable cards for this distributor were found in the selected import scope. The import is blocked.'**
+  String get importZeroIdentifiableCards;
+
   /// No description provided for @importInvalidRows.
   ///
   /// In en, this message translates to:

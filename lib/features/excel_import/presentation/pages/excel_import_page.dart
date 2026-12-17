@@ -488,6 +488,17 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         ],
         const SizedBox(height: 12),
         Text('${l10n.importIncludedRows}: ${preview.includedRows}'),
+        Text(
+          '${l10n.importIdentifiableCards}: ${preview.identifiableCardCount}',
+        ),
+        if (preview.runnerCode != null &&
+            preview.identifiableCardCount == 0) ...[
+          const SizedBox(height: 8),
+          Text(
+            l10n.importZeroIdentifiableCards,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
         Text('${l10n.importInvalidRows}: ${preview.invalidRows}'),
         Text('${l10n.importDuplicateRows}: ${preview.duplicateRows}'),
         if (preview.duplicateRows > 0 && preview.selectedSheets.length > 1) ...[

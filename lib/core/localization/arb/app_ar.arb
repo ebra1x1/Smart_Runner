@@ -42,6 +42,8 @@
   "importConfirmRunner": "تأكيد الموزع",
   "importTotalRows": "إجمالي الكروت",
   "importIncludedRows": "كروتك",
+  "importIdentifiableCards": "الكروت التي أمكن تحديدها",
+  "importZeroIdentifiableCards": "لم يتم العثور على كروت محددة لهذا الموزع ضمن نطاق الاستيراد المختار. تم حظر الاستيراد.",
   "importInvalidRows": "صفوف غير صالحة",
   "importSheetsTitle": "الشيتات المراد استيرادها",
   "importSheetMissingRequired": "يجب ربط عمودي ZIP5 و RUNNER في هذا الشيت، أو ألغِ اختياره.",

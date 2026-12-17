@@ -478,6 +478,7 @@ class CardImportService implements CardImportRepository {
       invalidRows: scope.invalidRows,
       validRows: scope.validRows,
       duplicateRows: scope.duplicateRowsCount,
+      identifiableCardCount: scope.identifiableCardCount,
       runnerCode: scope.scopeRunner,
       rowIssues: _buildRowIssues(parsedSheets, scope),
       validationSummaries: _buildValidationSummaries(scope),
@@ -570,6 +571,7 @@ class CardImportService implements CardImportRepository {
       invalidRows: scope.invalidRows,
       validRows: scope.validRows,
       duplicateRows: scope.duplicateRowsCount,
+      identifiableCardCount: scope.identifiableCardCount,
       runnerCode: scope.scopeRunner,
       rowIssues: _buildRowIssues(parsedSheets, scope),
       validationSummaries: _buildValidationSummaries(scope),
@@ -622,6 +624,11 @@ class CardImportService implements CardImportRepository {
   }) async {
     await _ensureParsedForImport(bytes, fileName);
     final preview = await buildPreview();
+    if (preview.identifiableCardCount == 0) {
+      throw const ImportBlockedException(
+        'The selected import scope contains no identifiable cards.',
+      );
+    }
     if (!preview.canCommit) {
       throw const ImportBlockedException(
         'The import contains blocking mapping or validation issues.',

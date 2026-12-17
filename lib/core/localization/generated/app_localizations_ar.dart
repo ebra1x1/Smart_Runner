@@ -140,6 +140,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get importIncludedRows => 'كروتك';
 
   @override
+  String get importIdentifiableCards => 'الكروت التي أمكن تحديدها';
+
+  @override
+  String get importZeroIdentifiableCards =>
+      'لم يتم العثور على كروت محددة لهذا الموزع ضمن نطاق الاستيراد المختار. تم حظر الاستيراد.';
+
+  @override
   String get importInvalidRows => 'صفوف غير صالحة';
 
   @override

@@ -139,6 +139,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importIncludedRows => 'Your cards';
 
   @override
+  String get importIdentifiableCards => 'Identifiable cards';
+
+  @override
+  String get importZeroIdentifiableCards =>
+      'No identifiable cards for this distributor were found in the selected import scope. The import is blocked.';
+
+  @override
   String get importInvalidRows => 'Invalid rows';
 
   @override

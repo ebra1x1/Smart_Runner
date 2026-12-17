@@ -45,6 +45,8 @@
   "importConfirmRunner": "Confirm runner",
   "importTotalRows": "Total cards",
   "importIncludedRows": "Your cards",
+  "importIdentifiableCards": "Identifiable cards",
+  "importZeroIdentifiableCards": "No identifiable cards for this distributor were found in the selected import scope. The import is blocked.",
   "importInvalidRows": "Invalid rows",
   "importSheetsTitle": "Sheets to import",
   "importSheetMissingRequired": "The ZIP5 and RUNNER columns must be mapped in this sheet, or deselect it.",

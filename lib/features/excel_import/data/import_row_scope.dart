@@ -1,4 +1,5 @@
 import 'package:smart_runner/features/excel_import/data/excel_import_parser.dart';
+import 'package:smart_runner/core/settings/distributor_codes.dart';
 
 class ImportScopeResult {
   const ImportScopeResult({
@@ -24,6 +25,16 @@ class ImportScopeResult {
   final int duplicateRowsCount;
   final int includedRows;
   final int excludedRows;
+
+  int get identifiableCardCount => inScopeRows.where((row) {
+    final zip5 = row.normalizedZip5;
+    final runner = row.value('RUNNER');
+    return zip5 != null &&
+        RegExp(r'^[A-Z0-9]{5}$').hasMatch(zip5) &&
+        runner != null &&
+        isValidDistributorCode(normalizeRunnerCode(runner)) &&
+        normalizeRunnerCode(runner) == scopeRunner;
+  }).length;
 }
 
 ImportScopeResult computeImportScope({

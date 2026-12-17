@@ -56,6 +56,21 @@ void main() {
     );
   }
 
+  Future<
+    ({
+      List<Card> cards,
+      List<ImportBatch> batches,
+      List<ImportRow> rows,
+      List<CardSourceSnapshot> snapshots,
+    })
+  >
+  readPersistedImportState() async => (
+    cards: await database.select(database.cards).get(),
+    batches: await database.select(database.importBatches).get(),
+    rows: await database.select(database.importRows).get(),
+    snapshots: await database.select(database.cardSourceSnapshots).get(),
+  );
+
   test(
     'default background runner imports without sending service state to isolate',
     () async {
@@ -74,6 +89,100 @@ void main() {
 
       expect(summary.newCards, 1);
       expect(await database.cardsDao.findByZip5('AAAAA'), isNotNull);
+    },
+  );
+
+  test(
+    'blocks scopes without identifiable cards without changing import state',
+    () async {
+      await importCards([
+        ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
+        ['BBBBB', 'X25', 'Will be missing', 'Bank B Debit'],
+      ], name: 'initial.xlsx');
+      await importCards([
+        ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
+      ], name: 'missing-flag.xlsx');
+
+      final before = await readPersistedImportState();
+      expect(
+        (await database.cardsDao.findByZip5(
+          'AAAAA',
+        ))!.isMissingFromLatestSnapshot,
+        isFalse,
+      );
+      expect(
+        (await database.cardsDao.findByZip5(
+          'BBBBB',
+        ))!.isMissingFromLatestSnapshot,
+        isTrue,
+      );
+
+      final blockedFiles = <String, List<List<String>>>{
+        'header-only.xlsx': [],
+        'other-distributor.xlsx': [
+          ['CCCCC', 'X50', 'Other distributor', 'Bank C Debit'],
+        ],
+        'blank-runner.xlsx': [
+          ['DDDDD', '', 'Blank runner', 'Bank D Debit'],
+        ],
+        'invalid-zip5.xlsx': [
+          ['ABC123', 'X25', 'Invalid ZIP5', 'Bank E Debit'],
+        ],
+      };
+
+      for (final entry in blockedFiles.entries) {
+        await expectLater(
+          importer.importFile(
+            fileName: entry.key,
+            bytes: createWorkbook(fileRows(entry.value)),
+          ),
+          throwsA(isA<ImportBlockedException>()),
+          reason: entry.key,
+        );
+        final after = await readPersistedImportState();
+        expect(after.cards, equals(before.cards), reason: entry.key);
+        expect(after.batches, equals(before.batches), reason: entry.key);
+        expect(after.rows, equals(before.rows), reason: entry.key);
+        expect(after.snapshots, equals(before.snapshots), reason: entry.key);
+      }
+    },
+  );
+
+  test(
+    'invalid-date and duplicate-only scopes are not zero-card blocked',
+    () async {
+      final invalidDateBytes = createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'Receiving'],
+        ['CCCCC', 'X25', 'Invalid date', 'not-a-date'],
+      ]);
+      final invalidDatePreview = importer.previewFile(
+        fileName: 'invalid-date.xlsx',
+        bytes: invalidDateBytes,
+      );
+      expect(invalidDatePreview.identifiableCardCount, 1);
+      expect(invalidDatePreview.canCommit, isTrue);
+      await importer.importFile(
+        fileName: 'invalid-date.xlsx',
+        bytes: invalidDateBytes,
+      );
+
+      final duplicateBytes = createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME'],
+        ['DDDDD', 'X25', 'Duplicate one'],
+        ['DDDDD', 'X25', 'Duplicate two'],
+      ]);
+      final duplicatePreview = importer.previewFile(
+        fileName: 'duplicates.xlsx',
+        bytes: duplicateBytes,
+      );
+      expect(duplicatePreview.identifiableCardCount, 2);
+      expect(duplicatePreview.canCommit, isTrue);
+      await importer.importFile(
+        fileName: 'duplicates.xlsx',
+        bytes: duplicateBytes,
+      );
+
+      expect(await database.select(database.importBatches).get(), hasLength(2));
     },
   );
 
