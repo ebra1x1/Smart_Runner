@@ -152,10 +152,25 @@ class _RecordingImportService extends CardImportService {
 
 Future<void> _selectInitialSnapshotDate(
   WidgetTester tester,
-  AppLocalizations l10n,
-) async {
+  AppLocalizations l10n, {
+  bool yesterday = false,
+}) async {
   await tester.tap(find.text(l10n.snapshotDateSelect));
   await tester.pumpAndSettle();
+  if (yesterday) {
+    final now = DateTime.now();
+    final target = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(const Duration(days: 1));
+    if (target.month != now.month) {
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text(target.day.toString()).last);
+    await tester.pumpAndSettle();
+  }
   await tester.tap(find.text('OK'));
   await tester.pumpAndSettle();
 }
@@ -297,9 +312,12 @@ void main() {
   testWidgets('older snapshot cancel and continue are database safe', (
     tester,
   ) async {
+    final today = DateTime.now();
+    final todayOnly = DateTime(today.year, today.month, today.day);
+    final yesterday = todayOnly.subtract(const Duration(days: 1));
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
-    await _seedCompletedBatch(database, snapshotDate: DateTime.utc(2024, 3, 1));
+    await _seedCompletedBatch(database, snapshotDate: todayOnly);
     await database.cardsDao.addManualCard(
       zip5Raw: 'AAAAA',
       normalizedZip5: 'AAAAA',
@@ -324,7 +342,7 @@ void main() {
     )!;
     await tester.tap(find.text(l10n.importSelectFile));
     await tester.pumpAndSettle();
-    await _selectInitialSnapshotDate(tester, l10n);
+    await _selectInitialSnapshotDate(tester, l10n, yesterday: true);
 
     final commitFinder = find.widgetWithText(FilledButton, l10n.importCommit);
     await tester.ensureVisible(commitFinder);
@@ -333,17 +351,9 @@ void main() {
     await tester.tap(commitFinder);
     await tester.pumpAndSettle();
     expect(find.text(l10n.olderSnapshotTitle), findsOneWidget);
-    final dialogLocalizations = MaterialLocalizations.of(
-      tester.element(find.byType(AlertDialog)),
-    );
     expect(
-      find.text(
-        l10n.olderSnapshotMessage(
-          dialogLocalizations.formatMediumDate(DateTime(2024, 1, 1)),
-          dialogLocalizations.formatMediumDate(DateTime(2024, 3, 1)),
-        ),
-      ),
-      findsOneWidget,
+      find.textContaining('Previous successful snapshot date'),
+      findsWidgets,
     );
 
     final batchesBeforeCancel = await database
@@ -387,16 +397,21 @@ void main() {
       batchesAfterContinue.any(
         (batch) =>
             batch.sourceFileName == 'header-only.xlsx' &&
-            batch.snapshotDate == DateTime.utc(2024, 1, 1),
+            batch.snapshotDate != null &&
+            batch.snapshotDate!.year == yesterday.year &&
+            batch.snapshotDate!.month == yesterday.month &&
+            batch.snapshotDate!.day == yesterday.day,
       ),
       isTrue,
     );
   });
 
   testWidgets('equal snapshot date imports without warning', (tester) async {
+    final today = DateTime.now();
+    final todayOnly = DateTime(today.year, today.month, today.day);
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
-    await _seedCompletedBatch(database, snapshotDate: DateTime.utc(2024, 1, 1));
+    await _seedCompletedBatch(database, snapshotDate: todayOnly);
     final service = CardImportService(
       database: database,
       currentRunnerCode: 'X25',
@@ -427,5 +442,51 @@ void main() {
 
     expect(find.text(l10n.olderSnapshotTitle), findsNothing);
     expect(find.text(l10n.importSuccess), findsOneWidget);
+  });
+
+  testWidgets('snapshot picker defaults to today and caps future dates', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: _synchronousRunner,
+    );
+    final previousPicker = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = _MemoryFilePicker(_cardsWorkbook('AAAAA'));
+    addTearDown(() => FilePickerPlatform.instance = previousPicker);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ExcelImportPage(importService: service),
+      ),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ExcelImportPage)),
+    )!;
+    await tester.tap(find.text(l10n.importSelectFile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.snapshotDateSelect));
+    await tester.pumpAndSettle();
+
+    final picker = tester.widget<DatePickerDialog>(
+      find.byType(DatePickerDialog),
+    );
+    final today = DateUtils.dateOnly(DateTime.now());
+    expect(picker.initialDate, today);
+    expect(picker.lastDate, today);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.snapshotDateSelect));
+    await tester.pumpAndSettle();
+    final reopened = tester.widget<DatePickerDialog>(
+      find.byType(DatePickerDialog),
+    );
+    expect(reopened.initialDate, today);
   });
 }

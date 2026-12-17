@@ -548,9 +548,15 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
               : () async {
                   final picked = await showDatePicker(
                     context: context,
-                    initialDate: _snapshotDate ?? DateTime(2024, 1, 1),
+                    initialDate: _snapshotDate == null
+                        ? DateUtils.dateOnly(DateTime.now())
+                        : (_snapshotDate!.isAfter(
+                                DateUtils.dateOnly(DateTime.now()),
+                              )
+                              ? DateUtils.dateOnly(DateTime.now())
+                              : DateUtils.dateOnly(_snapshotDate!)),
                     firstDate: DateTime(2000),
-                    lastDate: DateTime(2100),
+                    lastDate: DateUtils.dateOnly(DateTime.now()),
                   );
                   if (picked != null && mounted) {
                     setState(() => _snapshotDate = picked);

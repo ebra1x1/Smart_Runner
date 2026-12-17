@@ -679,6 +679,8 @@ class CardImportService implements CardImportRepository {
       rethrow;
     } on OlderSnapshotDateException {
       rethrow;
+    } on FutureSnapshotDateException {
+      rethrow;
     } catch (error, stackTrace) {
       _logger?.error(
         'Excel import persistence failed',
@@ -695,6 +697,16 @@ class CardImportService implements CardImportRepository {
     required DateTime snapshotDate,
     required bool confirmOlderSnapshot,
   }) async {
+    final selectedDay = DateTime.utc(
+      snapshotDate.year,
+      snapshotDate.month,
+      snapshotDate.day,
+    );
+    final today = DateTime.now();
+    final todayDay = DateTime.utc(today.year, today.month, today.day);
+    if (selectedDay.isAfter(todayDay)) {
+      throw FutureSnapshotDateException(snapshotDate: selectedDay);
+    }
     await _ensureParsedForImport(bytes, fileName);
     final preview = await _buildPreview();
     if (preview.identifiableCardCount == 0) {
@@ -1280,4 +1292,15 @@ class OlderSnapshotDateException implements Exception {
 
   final DateTime selectedSnapshotDate;
   final DateTime previousSuccessfulSnapshotDate;
+}
+
+class FutureSnapshotDateException implements Exception {
+  const FutureSnapshotDateException({required this.snapshotDate});
+
+  final DateTime snapshotDate;
+
+  @override
+  String toString() =>
+      'Snapshot date ${snapshotDate.toIso8601String().substring(0, 10)} '
+      'is later than today.';
 }

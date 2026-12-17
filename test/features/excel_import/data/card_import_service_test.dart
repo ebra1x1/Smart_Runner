@@ -969,4 +969,79 @@ void main() {
     expect(await database.select(database.importRows).get(), isEmpty);
     expect(await database.select(database.cardSourceSnapshots).get(), isEmpty);
   });
+
+  test(
+    'failed import does not advance latest successful snapshot date',
+    () async {
+      final first = createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+        ['AAAAA', 'X25', 'A', 'Debit'],
+      ]);
+      await importer.importFile(
+        fileName: 'first.xlsx',
+        bytes: first,
+        snapshotDate: DateTime.utc(2024, 3, 1),
+      );
+
+      await database.customStatement(
+        'CREATE TRIGGER fail_failed_snapshot BEFORE INSERT ON cards '
+        "WHEN NEW.normalized_zip5 = 'BBBBB' BEGIN "
+        "SELECT RAISE(ABORT, 'test snapshot failure'); END",
+      );
+      await expectLater(
+        importer.importFile(
+          fileName: 'failed.xlsx',
+          bytes: createWorkbook([
+            ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+            ['BBBBB', 'X25', 'B', 'Debit'],
+          ]),
+          snapshotDate: DateTime.utc(2024, 3, 5),
+        ),
+        throwsA(anything),
+      );
+
+      final latest = await database
+          .customSelect(
+            'SELECT MAX(snapshot_date) AS snapshot_date FROM import_batches '
+            'WHERE runner_code = ? AND status = ? AND sheet_kind = ? '
+            'AND snapshot_date IS NOT NULL',
+            variables: [
+              Variable.withString('X25'),
+              Variable.withString(ImportBatchStatus.completed.name),
+              Variable.withString(ImportSheetKind.cards.name),
+            ],
+            readsFrom: {database.importBatches},
+          )
+          .getSingle();
+      expect(latest.read<String>('snapshot_date'), '2024-03-01');
+
+      await importer.importFile(
+        fileName: 'comparison.xlsx',
+        bytes: first,
+        snapshotDate: DateTime.utc(2024, 3, 4),
+      );
+      final batches = await database.select(database.importBatches).get();
+      expect(
+        batches.where((batch) => batch.status == ImportBatchStatus.completed),
+        hasLength(2),
+      );
+    },
+  );
+
+  test('future snapshot date is rejected before writing', () async {
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    await expectLater(
+      importer.importFile(
+        fileName: 'future.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+          ['AAAAA', 'X25', 'A', 'Debit'],
+        ]),
+        snapshotDate: tomorrow,
+      ),
+      throwsA(isA<FutureSnapshotDateException>()),
+    );
+    expect(await database.select(database.importBatches).get(), isEmpty);
+    expect(await database.select(database.cards).get(), isEmpty);
+  });
 }
