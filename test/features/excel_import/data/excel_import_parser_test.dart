@@ -13,6 +13,7 @@ import 'package:smart_runner/core/database/app_database.dart'
         LocalAddressesCompanion;
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/features/excel_import/data/excel_import_parser.dart';
+import 'package:smart_runner/features/excel_import/data/import_row_scope.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/settings/data/drift_app_settings_repository.dart';
 
@@ -51,6 +52,38 @@ Uint8List multiSheetWorkbook({
 Future<T> synchronousRunner<T>(T Function() computation) async => computation();
 
 void main() {
+  test('scope lookup sets preserve sheet and row identity', () {
+    final inScopeA = SourceCardRow(
+      rowNumber: 7,
+      sheetName: 'Sheet A',
+      raw: const {'ZIP5': 'AAAAA', 'RUNNER': 'X25'},
+      unknownColumns: const {},
+    );
+    final malformedA = SourceCardRow(
+      rowNumber: 8,
+      sheetName: 'Sheet A',
+      raw: const {'ZIP5': 'BBBBB', 'RUNNER': 'X9'},
+      unknownColumns: const {},
+    );
+    final inScopeB = SourceCardRow(
+      rowNumber: 7,
+      sheetName: 'Sheet B',
+      raw: const {'ZIP5': 'CCCCC', 'RUNNER': 'X25'},
+      unknownColumns: const {},
+    );
+
+    final scope = computeImportScope(
+      rows: [inScopeA, malformedA, inScopeB],
+      configuredRunner: 'X25',
+      totalRows: 3,
+    );
+
+    expect(scope.containsInScope(inScopeA), isTrue);
+    expect(scope.containsInScope(inScopeB), isTrue);
+    expect(scope.containsInScope(malformedA), isFalse);
+    expect(scope.containsMalformedRunner(malformedA), isTrue);
+    expect(scope.containsMalformedRunner(inScopeA), isFalse);
+  });
   const parser = ExcelImportParser();
 
   group('format gate', () {

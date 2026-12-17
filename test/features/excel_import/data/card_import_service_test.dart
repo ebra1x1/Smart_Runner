@@ -438,10 +438,10 @@ void main() {
       expect(malformedExisting.issueTextRaw, 'Bank B Debit');
       expect(malformedExisting.runnerRaw, 'X25');
       expect(malformedExisting.custodyStatus, CustodyStatus.inCustody);
-      expect(malformedExisting.isMissingFromLatestSnapshot, isFalse);
+      expect(malformedExisting.isMissingFromLatestSnapshot, isTrue);
       expect(malformedNew, isNull);
       expect(otherRunner, isNull);
-      expect(summary.notInLatestFile, 0);
+      expect(summary.notInLatestFile, 1);
       expect(summary.invalidRows, 2);
       expect(summary.excludedRows, 1);
       expect(summary.skippedRows, 2);
@@ -462,6 +462,32 @@ void main() {
       expect(malformedRows.every((row) => row.cardId == null), isTrue);
     },
   );
+
+  test('empty RUNNER rows do not protect cards from Missing', () async {
+    await importCards([
+      ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
+      ['BBBBB', 'X25', 'Existing name', 'Bank B Debit'],
+    ]);
+
+    final bytes = createWorkbook([
+      ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+      ['AAAAA', 'X25', 'Present updated', 'Bank A Debit'],
+      ['BBBBB', '', 'Empty runner update', 'Bank B Changed'],
+    ]);
+
+    final summary = await importer.importFile(
+      fileName: 'empty-runner.xlsx',
+      bytes: bytes,
+    );
+
+    final present = await database.cardsDao.findByZip5('AAAAA');
+    final existing = await database.cardsDao.findByZip5('BBBBB');
+    expect(present!.customerNameRaw, 'Present updated');
+    expect(existing!.customerNameRaw, 'Existing name');
+    expect(existing.issueTextRaw, 'Bank B Debit');
+    expect(existing.isMissingFromLatestSnapshot, isTrue);
+    expect(summary.notInLatestFile, 1);
+  });
 
   test(
     'invalid ZIP5 malformed rows do not protect cards from Missing reconciliation',

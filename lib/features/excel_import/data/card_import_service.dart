@@ -769,11 +769,13 @@ class CardImportService implements CardImportRepository {
         final isMalformedRunner = scope.containsMalformedRunner(row);
         final isDuplicate = scope.isDuplicate(row);
         final normalizedZip5 = row.normalizedZip5;
-        if (normalizedZip5 != null && _isValidZip5(normalizedZip5)) {
+        final isInConfiguredScope =
+            scope.containsInScope(row) && !isMalformedRunner;
+        if (isInConfiguredScope &&
+            normalizedZip5 != null &&
+            _isValidZip5(normalizedZip5)) {
           missingProtectionZip5.add(normalizedZip5);
-          if (!isMalformedRunner) {
-            missingClearingZip5.add(normalizedZip5);
-          }
+          missingClearingZip5.add(normalizedZip5);
         }
         if (isDuplicate) duplicateRows++;
 
