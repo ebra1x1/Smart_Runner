@@ -391,10 +391,12 @@ void main() {
       expect(present!.customerNameRaw, 'Present updated');
       expect(malformedExisting!.customerNameRaw, 'Existing name');
       expect(malformedExisting.issueTextRaw, 'Bank B Debit');
-      expect(malformedExisting.isMissingFromLatestSnapshot, isTrue);
+      expect(malformedExisting.runnerRaw, 'X25');
+      expect(malformedExisting.custodyStatus, CustodyStatus.inCustody);
+      expect(malformedExisting.isMissingFromLatestSnapshot, isFalse);
       expect(malformedNew, isNull);
       expect(otherRunner, isNull);
-      expect(summary.notInLatestFile, 1);
+      expect(summary.notInLatestFile, 0);
       expect(summary.invalidRows, 2);
       expect(summary.excludedRows, 1);
       expect(summary.skippedRows, 2);
@@ -413,6 +415,30 @@ void main() {
       expect(malformedRows, hasLength(2));
       expect(malformedRows.every((row) => !row.isValid), isTrue);
       expect(malformedRows.every((row) => row.cardId == null), isTrue);
+    },
+  );
+
+  test(
+    'invalid ZIP5 malformed rows do not protect cards from Missing reconciliation',
+    () async {
+      await importCards([
+        ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
+        ['BBBBB', 'X25', 'Absent', 'Bank B Debit'],
+      ]);
+
+      await importer.importFile(
+        fileName: 'malformed-invalid-zip.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+          ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
+          ['BAD', 'X9', 'Malformed invalid zip', 'Bank B Changed'],
+        ]),
+      );
+
+      final bCard = await database.cardsDao.findByZip5('BBBBB');
+      expect(bCard!.isMissingFromLatestSnapshot, isTrue);
+      expect(bCard.customerNameRaw, 'Absent');
+      expect(bCard.runnerRaw, 'X25');
     },
   );
 
