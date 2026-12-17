@@ -386,7 +386,7 @@ abstract class AppLocalizations {
   /// No description provided for @importSheetDuplicateNote.
   ///
   /// In en, this message translates to:
-  /// **'Duplicate cards were found. If they appear in more than one selected sheet, deselect one of the sheets or exclude these rows.'**
+  /// **'Duplicate ZIP5 values use the first occurrence in selected-sheet and row order; later occurrences are ignored and cannot create or update cards.'**
   String get importSheetDuplicateNote;
 
   /// No description provided for @importDuplicateRows.

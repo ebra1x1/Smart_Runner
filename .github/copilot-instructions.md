@@ -82,9 +82,9 @@ Excel import is critical custody data. Apply the approved D1-D8 rules rather tha
 - Custody reversal/removal/restore actions require the documented explicit workflow and confirmation.
 - Use the configured runner code. Runner codes are controlled fixed-width values; inspect the centralized settings/distributor-code implementation and documentation rather than accepting arbitrary text or normalizing legacy values.
 - Handle inconsistent headers, blank cells, extra spaces, and sheet structures according to the implemented and documented import rules.
-- The distributor selects the worksheet; do not silently switch sheets or reconcile across unselected sheets.
+- The distributor may select one or more worksheets; preserve tick order and reconcile only selected sheets.
 - Presence and update eligibility are separate. A valid present row is not necessarily eligible to create/update data.
-- Valid duplicated ZIP5 values count according to D2 but cannot create or update cards.
+- Valid duplicated ZIP5 values count once according to D2; only the first occurrence may create or update a card.
 - Malformed RUNNER values, blank RUNNER values, and out-of-scope runner rows have distinct documented handling.
 - Zero identifiable cards for the configured runner blocks the import; do not invent low-count thresholds or override behavior.
 - Aggregate validation feedback by category/count for large workbooks; avoid thousands of repetitive row notifications.

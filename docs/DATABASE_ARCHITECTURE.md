@@ -36,13 +36,13 @@ Rules:
 
 - raw value is stored in `zip5Raw`
 - matching value is `trim().toUpperCase()`
-- duplicate normalized `ZIP5` values inside one imported file are reported as row issues and are not merged silently
+- normalized `ZIP5` duplicates across selected worksheets are resolved first-occurrence-wins in selected-sheet and row order; later occurrences are ignored row issues and are never merged or replaced
 - rows without `ZIP5` are stored in `ImportRows` but do not create or update a card
 
 Presence and update eligibility are separate:
 
 - a valid unique ZIP5 with a valid RUNNER counts as present even if another field is invalid, but it is not created or updated;
-- duplicate normalized ZIP5 values count as present for Missing Detection only when the row has a valid duplicate ZIP5 and a valid matching RUNNER, but no duplicate row may create or update a card;
+- later duplicate normalized ZIP5 occurrences count as present for Missing Detection only once and cannot create or update a card;
 - invalid or missing ZIP5, malformed or empty RUNNER, and other-distributor RUNNER values do not count as present;
 - only an eligible valid unique row may create or update a card.
 
@@ -85,9 +85,9 @@ When a Removed card reappears in the selected snapshot, the future workflow must
 
 ### Approved reconciliation constraints
 
-- The selected worksheet defines the reconciliation scope. Cards appearing only in unselected worksheets must not be marked Missing.
+- The selected worksheets define the complete reconciliation scope. Cards appearing only in unselected worksheets may be flagged Missing like cards absent from selected scope; unselected sheets otherwise have zero impact.
 - If the selected scope contains zero identifiable cards with a valid ZIP5 and valid matching distributor code, block the whole import. No batch, row, snapshot, card, or missing-status update may occur.
-- Duplicate rows continue through preview and validation, but no duplicate row may partially update or create a card.
+- Later duplicate occurrences continue through preview and validation but cannot update or create a card; the first in-scope occurrence remains eligible according to D1/D2.
 - A valid ZIP5 with another invalid field protects an existing card from Missing status, while preventing all data update from that invalid row.
 - Reappearing cards previously marked Removed require a local restoration decision. Automatic restoration is not permitted and the local action must be recorded.
 
@@ -118,10 +118,11 @@ backfills last-seen batch references from source snapshots.
 
 ## Selected worksheet and snapshot date
 
-The workbook may contain multiple worksheets, but the distributor selects exactly one
-worksheet for an import. Only that selected worksheet is in the selected snapshot scope.
-The import batch must retain the selected sheet name and must not reconcile against
-unselected worksheets.
+The workbook may contain multiple worksheets, and the distributor may select one or more.
+Only selected worksheets are in the selected snapshot scope. Selected-sheet tick order is
+preserved in reconciliation, preview, duplicate resolution, joined batch sheetName, and
+mapping JSON. The import batch must retain selected sheet names and must not reconcile
+against unselected worksheets.
 
 The implementation currently stores `ImportBatches.sourceFileName`, `sheetName`, runner scope, row counts, mapping JSON, and status. It does not currently have a snapshot-extraction date or a last-successful-snapshot-date field.
 
@@ -187,8 +188,8 @@ and Customer Location are never modified by Excel re-import. Missing runner-owne
 custody state and receive a separate snapshot-missing marker; no official
 lifecycle transition is applied.
 
-The batch stores the exactly one selected sheet name. The column-mapping JSON
-is serialized for that selected sheet. No database schema or migration is added.
+The batch stores selected sheet names in user selection order. The column-mapping JSON
+is serialized in that same order. No database schema or migration is added.
 Commits preload cards for normalized ZIP5 values, batch insert source snapshots,
 and run chunked missing-card updates.
 

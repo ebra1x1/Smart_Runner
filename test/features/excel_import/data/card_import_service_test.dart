@@ -223,7 +223,7 @@ void main() {
         fileName: 'duplicates.xlsx',
         bytes: duplicateBytes,
       );
-      expect(duplicatePreview.identifiableCardCount, 2);
+      expect(duplicatePreview.identifiableCardCount, 1);
       expect(duplicatePreview.canCommit, isTrue);
       await importer.importFile(
         fileName: 'duplicates.xlsx',
@@ -690,7 +690,7 @@ void main() {
         fileName: 'duplicates-present.xlsx',
         bytes: bytes,
       );
-      expect(preview.duplicateRows, 2);
+      expect(preview.duplicateRows, 1);
 
       final summary = await importer.importFile(
         fileName: 'duplicates-present.xlsx',
@@ -701,8 +701,8 @@ void main() {
       final card = await database.cardsDao.findByZip5('DDDDD');
       expect(card!.custodyStatus, CustodyStatus.inCustody);
       expect(card.isMissingFromLatestSnapshot, isFalse);
-      expect(card.customerNameRaw, 'Original name');
-      expect(card.issueTextRaw, 'Bank D Debit');
+      expect(card.customerNameRaw, 'Duplicate one');
+      expect(card.issueTextRaw, 'Changed bank one');
     },
   );
 

@@ -152,11 +152,11 @@ delegated to the presentation layer and uses one Drift transaction. The business
 `docs/business/EXCEL_IMPORT_RULES.md` define which rows count as present and whether they can
 update card data.
 
-Approved D1-D8 are business requirements. The current implementation's verified behavior must
-not be overstated: malformed RUNNER scope, zero-card blocking, duplicate presence handling,
-selected-sheet reconciliation safety, Removed-card restoration, customer address management,
-and manually selected snapshot dates require implementation verification or future development
-before they are considered complete.
+Approved D1-D8 are business requirements. D2 duplicate resolution is first-occurrence-wins
+across selected worksheets, and D6 allows multi-sheet selection with selected-sheet tick order
+preserved. Remaining behavior must not be overstated: malformed RUNNER scope, zero-card blocking,
+Removed-card restoration, customer address management, and manually selected snapshot dates
+require implementation verification or future development before they are considered complete.
 
 The approved customer address model separates:
 

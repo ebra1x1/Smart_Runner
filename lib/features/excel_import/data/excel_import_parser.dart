@@ -810,19 +810,14 @@ class ExcelImportParser {
   }
 
   void _markDuplicates(List<SourceCardRow> rows) {
-    final seen = <String, List<SourceCardRow>>{};
+    final seen = <String>{};
     for (final row in rows) {
       final zip = row.normalizedZip5;
-      if (zip == null || zip.isEmpty) continue;
-      seen.putIfAbsent(zip, () => []).add(row);
-    }
-
-    for (final entry in seen.entries) {
-      if (entry.value.length < 2) continue;
-      for (final row in entry.value) {
+      if (zip == null || !RegExp(r'^[A-Z0-9]{5}$').hasMatch(zip)) continue;
+      if (!seen.add(zip)) {
         row.addIssue(
           ImportIssueCode.duplicateZip5,
-          'Duplicate ZIP5 ${entry.key} in imported file',
+          'Duplicate ZIP5 $zip in imported file',
           sourceColumn: 'ZIP5',
           originalValue: row.zip5Raw,
         );

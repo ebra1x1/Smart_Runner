@@ -40,11 +40,11 @@ void main() {
     );
     expect(
       en.importSheetDuplicateNote,
-      'Duplicate cards were found. If they appear in more than one selected sheet, deselect one of the sheets or exclude these rows.',
+      'Duplicate ZIP5 values use the first occurrence in selected-sheet and row order; later occurrences are ignored and cannot create or update cards.',
     );
     expect(
       ar.importSheetDuplicateNote,
-      'تم العثور على كروت مكررة. إذا كانت موجودة في أكثر من شيت مختار، ألغِ اختيار أحد الشيتات أو استبعد هذه الصفوف.',
+      'تستخدم قيم ZIP5 المكررة أول ظهور حسب ترتيب الأوراق المحددة وترتيب الصفوف؛ يتم تجاهل الحالات اللاحقة ولا يجوز لها إنشاء بطاقات أو تحديثها.',
     );
   });
 

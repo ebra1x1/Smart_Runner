@@ -162,7 +162,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get importSheetDuplicateNote =>
-      'تم العثور على كروت مكررة. إذا كانت موجودة في أكثر من شيت مختار، ألغِ اختيار أحد الشيتات أو استبعد هذه الصفوف.';
+      'تستخدم قيم ZIP5 المكررة أول ظهور حسب ترتيب الأوراق المحددة وترتيب الصفوف؛ يتم تجاهل الحالات اللاحقة ولا يجوز لها إنشاء بطاقات أو تحديثها.';
 
   @override
   String get importDuplicateRows => 'السجلات المكررة';

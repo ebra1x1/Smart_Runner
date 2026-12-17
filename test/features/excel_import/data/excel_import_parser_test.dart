@@ -112,10 +112,16 @@ void main() {
     final result = parser.parse(fileName: 'test-db.xlsx', bytes: bytes);
 
     expect(result.rows, hasLength(2));
-    for (final row in result.rows) {
-      expect(row.issueCodes, contains(ImportIssueCode.duplicateZip5));
-      expect(row.isValid, isFalse);
-    }
+    expect(
+      result.rows.first.issueCodes,
+      isNot(contains(ImportIssueCode.duplicateZip5)),
+    );
+    expect(result.rows.first.isValid, isTrue);
+    expect(
+      result.rows.last.issueCodes,
+      contains(ImportIssueCode.duplicateZip5),
+    );
+    expect(result.rows.last.isValid, isFalse);
   });
 
   test('rejects distributor codes outside the fixed X01-X66 format', () {
@@ -746,15 +752,15 @@ void main() {
     await service.loadWorkbook(fileName: 'duplicates.xlsx', bytes: bytes);
     service.selectSheets({'Sheet A', 'Sheet B'});
     final preview = await service.buildPreview();
-    expect(preview.duplicateRows, 2);
-    expect(preview.invalidRows, 2);
+    expect(preview.duplicateRows, 1);
+    expect(preview.invalidRows, 1);
 
     final summary = await service.importFile(
       fileName: 'duplicates.xlsx',
       bytes: bytes,
     );
-    expect(summary.duplicateRows, 2);
-    expect(await database.cardsDao.findByZip5('AAAAA'), isNull);
+    expect(summary.duplicateRows, 1);
+    expect(await database.cardsDao.findByZip5('AAAAA'), isNotNull);
   });
 
   test('two sheets import with joined batch metadata', () async {

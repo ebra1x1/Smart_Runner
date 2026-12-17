@@ -46,6 +46,7 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
   String? _processingStage;
   int _generation = 0;
   bool _loadedInPage = false;
+  List<String> _sheetSelectionOrder = <String>[];
   final Map<String, TextEditingController> _headerControllers =
       <String, TextEditingController>{};
   final Map<String, String?> _headerErrors = <String, String?>{};
@@ -109,6 +110,7 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     setState(() {
       _workbookFingerprint = fingerprint;
       _workbookFileName = fileName;
+      _sheetSelectionOrder = List<String>.from(preview.selectedSheetNames);
       _synchronizeHeaderControllers(preview, newWorkbook: isNew);
     });
   }
@@ -262,8 +264,9 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     }
   }
 
-  void _selectSheets(Set<String> names) {
+  void _selectSheets(Iterable<String> names) {
     if (_parsing || _importing) return;
+    _sheetSelectionOrder = names.toList(growable: false);
     _service.selectSheets(names);
     _refreshPreview();
   }
@@ -489,9 +492,9 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
                   selectedNames.length == 1 && selectedNames.contains(name)
                   ? null
                   : (value) {
-                      final next = Set<String>.from(selectedNames);
+                      final next = List<String>.from(_sheetSelectionOrder);
                       if (value == true) {
-                        next.add(name);
+                        if (!next.contains(name)) next.add(name);
                       } else if (next.length > 1) {
                         next.remove(name);
                       }
@@ -530,11 +533,11 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
           const SizedBox(height: 8),
           Text(l10n.importSheetDuplicateNote),
         ],
-        for (final sheet in preview.selectedSheets) ...[
+        for (final (sheetIndex, sheet) in preview.selectedSheets.indexed) ...[
           const SizedBox(height: 12),
           if (preview.selectedSheets.length > 1)
             Text(
-              sheet.sheetName,
+              '${sheetIndex + 1}. ${sheet.sheetName}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
           if (!sheet.hasRequiredMappings) ...[

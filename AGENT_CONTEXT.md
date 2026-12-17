@@ -114,11 +114,11 @@ Repository: https://github.com/ebra1x1/Smart_Runner
 The following decisions are approved and take precedence over older conflicting documentation:
 
 - **D1 — Valid ZIP5 with invalid other fields:** a valid unique ZIP5 and valid matching distributor code count as present even if another field is invalid. Do not create or update card data from that row and do not mark the existing card Missing.
-- **D2 — Duplicate ZIP5:** continue the import, count valid duplicated ZIP5 values as present, do not create or update from any duplicate row, and include duplicate counts in aggregated validation.
+- **D2 — Duplicate ZIP5:** resolve normalized duplicates across selected worksheets first-occurrence-wins in selected-sheet and row order. Count the ZIP5 as present once, ignore later occurrences, never merge or replace the first occurrence, and never create or update from later occurrences.
 - **D3 — Malformed RUNNER:** a non-empty malformed code such as `x25` or `X9` is invalid and aggregated as an error. Empty RUNNER remains invalid. A correctly formatted code for another distributor is excluded. Fixed width is required: `X09`, not `X9`.
 - **D4 — Zero identifiable cards:** block the entire import if the selected scope has no valid ZIP5 with a valid matching distributor code. No card, snapshot, or Missing status may change. No low-count threshold or additional confirmation is permitted.
 - **D5 — Previously Removed cards:** when a Removed card reappears, ask whether to restore custody. If confirmed, restore locally and record the action; if declined, keep Removed. Never describe restoration as an official bank transfer.
-- **D6 — Selected worksheet:** only the distributor-selected worksheet is imported and reconciled. Unselected worksheets must not cause Missing marks.
+- **D6 — Selected worksheets:** the distributor may select one or more worksheets. Only selected worksheets are imported and reconciled and define the complete scope. Unselected sheets have zero impact, except cards present only there may be flagged Missing as absent from the selected scope; this never changes custody. Preserve tick order.
 - **D7 — Customer address management:** Excel `ADDRESS` updates only the bank/company's Original Address when it is valid and non-empty. Confirmed Address is obtained from the customer and is never overwritten by Excel; changing it preserves the previous value in Address History with timestamp and source. Customer Location is optional Google Maps/GPS data and remains independent. Re-importing Excel never modifies Confirmed Address, Address History, or Customer Location.
 - **D8 — Snapshot date:** ask for the Excel snapshot extraction date, store it on the successful import, compare it with the last successful snapshot date, and require explicit confirmation for an older date. Update the last successful date only after the transaction succeeds. No substitute date or identical-date ordering rule is permitted.
 
@@ -128,7 +128,8 @@ Presence versus update eligibility is explicit:
 | ------------------------------------------------- | -------: | ----------: |
 | Valid unique ZIP5, valid RUNNER, all fields valid |      Yes |         Yes |
 | Valid unique ZIP5, another field invalid          |      Yes |          No |
-| Valid duplicate ZIP5                              |      Yes |          No |
+| First in-scope duplicate ZIP5 occurrence          |      Yes |  If valid |
+| Later duplicate ZIP5 occurrence                   |      Yes |          No |
 | Invalid/missing ZIP5                              |       No |          No |
 | Malformed RUNNER                                  |       No |          No |
 | Other distributor                                 | Excluded |          No |

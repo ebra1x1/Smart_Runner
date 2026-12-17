@@ -14,6 +14,7 @@ class ImportScopeResult {
     required this.duplicateRowsCount,
     required this.includedRows,
     required this.excludedRows,
+    required this.duplicateRowKeys,
   });
 
   final String? scopeRunner;
@@ -27,17 +28,39 @@ class ImportScopeResult {
   final int duplicateRowsCount;
   final int includedRows;
   final int excludedRows;
+  final Set<String> duplicateRowKeys;
 
-  int get identifiableCardCount => inScopeRows.where((row) {
-    final zip5 = row.normalizedZip5;
-    final runner = row.value('RUNNER');
-    return zip5 != null &&
-        RegExp(r'^[A-Z0-9]{5}$').hasMatch(zip5) &&
-        runner != null &&
-        isValidDistributorCode(normalizeRunnerCode(runner)) &&
-        normalizeRunnerCode(runner) == scopeRunner;
-  }).length;
+  bool isDuplicate(SourceCardRow row) =>
+      duplicateRowKeys.contains(_rowKey(row));
+
+  bool containsInScope(SourceCardRow row) =>
+      inScopeRows.any((candidate) => _rowKey(candidate) == _rowKey(row));
+
+  bool containsMalformedRunner(SourceCardRow row) => malformedRunnerRows.any(
+    (candidate) => _rowKey(candidate) == _rowKey(row),
+  );
+
+  int get identifiableCardCount {
+    final identifiable = <String>{};
+    for (final row in inScopeRows) {
+      final zip5 = row.normalizedZip5;
+      final runner = row.value('RUNNER');
+      if (zip5 != null &&
+          RegExp(r'^[A-Z0-9]{5}$').hasMatch(zip5) &&
+          runner != null &&
+          isValidDistributorCode(normalizeRunnerCode(runner)) &&
+          normalizeRunnerCode(runner) == scopeRunner) {
+        identifiable.add(zip5);
+      }
+    }
+    return identifiable.length;
+  }
 }
+
+String _rowKey(SourceCardRow row) =>
+    '${row.sheetName ?? ''}\u001f${row.rowNumber}';
+
+bool _isValidZip5(String zip) => RegExp(r'^[A-Z0-9]{5}$').hasMatch(zip);
 
 ImportScopeResult computeImportScope({
   required List<SourceCardRow> rows,
@@ -60,6 +83,7 @@ ImportScopeResult computeImportScope({
       duplicateRowsCount: 0,
       includedRows: 0,
       excludedRows: 0,
+      duplicateRowKeys: const <String>{},
     );
   }
 
@@ -84,25 +108,22 @@ ImportScopeResult computeImportScope({
     }
   }
 
-  final zipCounts = <String, int>{};
-  for (final row in inScope) {
-    final zip = row.normalizedZip5;
-    if (zip != null && zip.isNotEmpty) {
-      zipCounts.update(zip, (count) => count + 1, ifAbsent: () => 1);
-    }
-  }
+  final seen = <String>{};
   final duplicateRows = <SourceCardRow>{};
+  final duplicateRowKeys = <String>{};
   for (final row in inScope) {
     final zip = row.normalizedZip5;
-    if (zip != null && (zipCounts[zip] ?? 0) > 1) {
+    if (zip == null || !_isValidZip5(zip)) continue;
+    if (!seen.add(zip)) {
       duplicateRows.add(row);
+      duplicateRowKeys.add(_rowKey(row));
     }
   }
 
   var validRows = 0;
   var invalidRows = emptyRunnerRows.length + malformedRunnerRows.length;
   for (final row in inScope) {
-    if (row.isValid && !duplicateRows.contains(row)) {
+    if (row.isValid && !duplicateRowKeys.contains(_rowKey(row))) {
       validRows++;
     } else {
       invalidRows++;
@@ -121,5 +142,6 @@ ImportScopeResult computeImportScope({
     duplicateRowsCount: duplicateRows.length,
     includedRows: inScope.length,
     excludedRows: excludedRows,
+    duplicateRowKeys: duplicateRowKeys,
   );
 }

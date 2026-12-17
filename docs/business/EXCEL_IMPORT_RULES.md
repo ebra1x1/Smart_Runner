@@ -36,14 +36,14 @@ Updated after R5 (2026-12-03) and approved Excel import decisions D1-D8 (2026-12
 | R3 | Keep unknown/unmapped columns available for future mapping. | CONFIRMED (S) |
 | R4 | Column mapping must be flexible, not based on fixed positions. | CONFIRMED (S) |
 | R5 | Match rows to existing cards using `ZIP5`. | CONFIRMED (R1) |
-| R6 | A repeated `ZIP5` inside one file is a data error and must be reported, not silently merged or dropped. Duplicate rows are both counted as present when the ZIP5 and distributor code are valid, but neither duplicate row may create or update a card. | APPROVED D2 |
+| R6 | A normalized `ZIP5` appearing more than once across selected worksheets keeps the first occurrence only, in selected-sheet order and then row order. Later occurrences are reported and ignored; they cannot create or update cards or replace an invalid first occurrence. | APPROVED D2 |
 | R7 | Statements about column meaning must not be inferred beyond the table above. | CONFIRMED (S) |
 | R8 | Dates are day-month-year without time, except `SorDate` (12-hour time). Keep it raw; no rule depends on the time. | CONFIRMED (R4) |
 | R9 | The file is pulled every day and lists all cards in the distributor's custody at export time. | CONFIRMED (R3) |
 | R10 | Local fields set by the distributor (delivery destination type, appointment, route address, confirmed address, customer location, address history, notes, delivery data, voucher and closing status) are never overwritten or deleted by an import. | CONFIRMED (S, R5); approved D7 |
 | R11 | Presence in the snapshot and eligibility to update card data are separate decisions. | APPROVED D1-D2 |
 | R12 | A non-empty malformed `RUNNER` is invalid, not an excluded other-distributor row. `X9` is invalid; the configured format is fixed-width, for example `X09`. | APPROVED D3 |
-| R13 | The distributor manually selects the worksheet and snapshot date. Reconciliation is limited to the selected worksheet. | APPROVED D6, D8 |
+| R13 | The distributor manually selects one or more worksheets and the snapshot date. Reconciliation is limited to the selected worksheets and preserves their selection order. | APPROVED D6, D8 |
 
 ## 3. Import behaviour by scenario
 
@@ -62,7 +62,7 @@ Updated after R5 (2026-12-03) and approved Excel import decisions D1-D8 (2026-12
 | **Original Address conflict** | Keep the Excel `ADDRESS` value as the Original Address. If it is valid and non-empty, import it there; do not use it to overwrite a Confirmed Address or Customer Location. | APPROVED D7 |
 | **Confirmed Address changed after a customer call** | Store the new address as the current Confirmed Address, preserve the previous value in Address History with timestamp and source, and never let a later Excel import overwrite or delete it. | APPROVED D7 |
 | **Route address** | A helper address with a distinguishing mark written by the distributor and used for route planning. It remains separate from Original Address and Confirmed Address; imports never touch it. | CONFIRMED (R5). Relation to the local corrected address: OQ-056 |
-| **Duplicate card references** | Continue the import. Report the duplicate ZIP5 in the aggregated validation summary. Count valid duplicated ZIP5 values as present, but do not create or update a card from any duplicate row. | APPROVED D2 |
+| **Duplicate card references** | Continue the import. Keep the first valid-format, in-scope occurrence in selected-sheet and row order. Report later occurrences as duplicates, count the ZIP5 as present once, and never create or update from a later occurrence or merge data. | APPROVED D2 |
 | **Unknown columns** | Preserve and expose for mapping. | CONFIRMED (S) |
 | **Missing values** | Missing `ZIP5` rejects presence and update. Missing or malformed `RUNNER` rejects presence and update. Empty `RUNNER` remains invalid. | APPROVED D1-D3 |
 | **Invalid dates or other non-ZIP5 fields** | Keep raw text and mark the row invalid. A valid unique ZIP5 and valid matching RUNNER still counts as present. Do not create or update the card. | APPROVED D1 |
@@ -76,7 +76,8 @@ Updated after R5 (2026-12-03) and approved Excel import decisions D1-D8 (2026-12
 |---|---:|---:|
 | Valid unique ZIP5, valid RUNNER, all fields valid | Yes | Yes |
 | Valid unique ZIP5, another field invalid | Yes | No |
-| Valid duplicate ZIP5 | Yes | No |
+| First valid-format in-scope ZIP5 occurrence | Yes | Yes if all fields valid; otherwise No |
+| Later duplicate ZIP5 occurrence | Yes (ZIP5 counted once) | No |
 | Invalid/missing ZIP5 | No | No |
 | Malformed RUNNER | No | No |
 | Other distributor | Excluded | No |
@@ -86,7 +87,7 @@ A valid identifier consists of both a valid unique or duplicated ZIP5 as appropr
 
 When a valid ZIP5 has another invalid field, keep the existing card and do not mark it Missing. When another field is invalid, the row must not create or update company-owned or local card data.
 
-Duplicate ZIP5 values are not partial updates: no duplicate row may create or update a card. They count as present for Missing Detection only when the row has a valid duplicate ZIP5 and valid matching RUNNER.
+Normalized duplicate ZIP5 values keep the first occurrence only in selected-sheet and then row order. Later occurrences are ignored duplicates and count as invalid rows. The ZIP5 counts as present once for Missing Detection. If the first occurrence has an invalid non-identity field, later occurrences cannot replace or update it. Duplicate occurrences are counted only among in-scope rows with valid-format ZIP5 and valid matching RUNNER.
 
 Malformed RUNNER values such as `x25` or `X9` are invalid rows. `X09` is the preserved fixed-width example where zero-padding is required. A correctly formatted code for another distributor remains excluded.
 
@@ -114,9 +115,9 @@ Invalid-row confirmation is required to exclude invalid rows only; it never conv
 
 ## 7. Selected worksheet and reconciliation safety
 
-The distributor chooses the worksheet to import. Only the selected worksheet is imported; the app must not automatically import or merge every worksheet and must not force selection of all worksheets.
+The distributor may select one or more worksheets. Only selected worksheets are parsed, imported, and used for Missing reconciliation; they define the complete scope. Unselected worksheets have zero impact. A card existing only in an unselected sheet may be flagged Missing like any card absent from the selected scope; this only sets the review flag and never changes custody. Selected-sheet order is the user's tick order and is preserved in preview, duplicate resolution, batch sheetName, and mapping JSON.
 
-Missing-record reconciliation is scoped to the selected worksheet for each successful import. Cards present only in unselected worksheets must not be marked Missing simply because they do not appear in the selected worksheet. The reconciliation scope must use the exact selected worksheet and must not silently expand to the workbook.
+Missing-record reconciliation is scoped to the selected worksheets for each successful import. The reconciliation scope must not silently expand to unselected worksheets.
 
 This is a reconciliation safety constraint. It requires the implementation to preserve the currently selected-sheet behavior while ensuring that absence means absence from the approved selected snapshot scope, not absence from the entire workbook.
 
@@ -228,7 +229,7 @@ validation summaries. It does not show workbook-wide totals or excluded
 distributor counts. Validation issues are aggregated by category rather than
 displayed as a list of individual source rows. Invalid rows may be explicitly
 confirmed for exclusion. Duplicate ZIP5 values are reported and the import
-continues, but duplicate rows cannot create or update cards. Missing or ambiguous
+continues; later duplicate occurrences cannot create or update cards, while the first in-scope occurrence remains eligible according to D1/D2. Missing or ambiguous
 required `ZIP5` or `RUNNER` mappings block commit.
 
 For database synchronization, only ZIP5-matched valid rows for the configured
@@ -240,17 +241,17 @@ lifecycle state. The flag is cleared when the card appears again or is
 explicitly resolved; missing cards remain available for review. Manual cards
 and cards owned by another runner are excluded from missing-record marking.
 
-The distributor selects exactly one worksheet for the import. Header detection
-and manual mappings apply only to that selected worksheet. Only rows in the
-selected worksheet are parsed, validated, and reconciled. Rows belonging to
-another runner are ignored and are never counted as invalid or imported;
+The distributor may select one or more worksheets for the import. Header
+detection and manual mappings apply to each selected worksheet. Only rows in
+the selected worksheets are parsed, validated, and reconciled. Rows belonging
+to another runner are ignored and are never counted as invalid or imported;
 mapped rows with an empty RUNNER value remain invalid. Workbook decode happens
 once per selected file and parsing and scope aggregation use background
 processing.
 
-There is no multi-sheet selection behavior and no cross-sheet duplicate or
-reconciliation rule. Duplicate handling applies only to duplicate ZIP5 values
-within the one selected worksheet.
+Normalized duplicate ZIP5 values are resolved first-wins across selected
+worksheets in selected-sheet order and then row order. There is no merge or
+replacement from later occurrences.
 
 ## 13. Implemented safety hardening (Task 5.1)
 
@@ -289,11 +290,11 @@ mapping and required-field collisions remain blocking until resolved.
 
 D1-D8 are approved business decisions. They are not all implemented yet:
 
-- D1 and D2 define separate presence and update eligibility and duplicate reconciliation behavior.
+- D1 and D2 define separate presence and update eligibility; D2 uses first-occurrence-wins across selected worksheets.
 - D3 requires malformed RUNNER values to be invalid scope rows and aggregated in validation feedback.
 - D4 requires an unconditional zero-identifiable-card block.
 - D5 requires a local restore prompt for previously Removed cards.
-- D6 requires reconciliation safety for the selected worksheet.
+- D6 requires reconciliation safety for the selected worksheets.
 - D7 separates Original Address, Confirmed Address, and Customer Location. It requires Original Address updates only from valid Excel `ADDRESS` values and preserves Confirmed Address history and Customer Location from Excel re-imports.
 - D8 requires a manually selected snapshot date, older-snapshot confirmation, and transaction-success date update.
 

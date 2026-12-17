@@ -161,7 +161,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importSheetDuplicateNote =>
-      'Duplicate cards were found. If they appear in more than one selected sheet, deselect one of the sheets or exclude these rows.';
+      'Duplicate ZIP5 values use the first occurrence in selected-sheet and row order; later occurrences are ignored and cannot create or update cards.';
 
   @override
   String get importDuplicateRows => 'Duplicate records';

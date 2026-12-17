@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:collection';
 import 'package:crypto/crypto.dart';
 
 import 'package:drift/drift.dart';
@@ -24,20 +25,28 @@ DecodedWorkbook Function() _decodeWorkbookJob(
 }
 
 ImportParseResult Function() _parseSheetJob(
-  DecodedWorkbook workbook,
+  List<List<String>> rows,
+  List<String> availableSheets,
   String sheetName,
   int? headerRowNumber,
   Map<int, String?>? manualMappings,
   String? scopedRunner,
 ) {
-  return () => parseDecodedTable(
-    workbook: workbook,
-    sheetName: sheetName,
-    headerRowNumber: headerRowNumber,
-    manualMappings: manualMappings,
-    markDuplicates: false,
-    scopedRunner: scopedRunner,
-  );
+  return () {
+    final workbook = DecodedWorkbook(
+      sheetNames: availableSheets,
+      defaultSheetName: sheetName,
+      sheets: <String, List<List<String>>>{sheetName: rows},
+    );
+    return parseDecodedTable(
+      workbook: workbook,
+      sheetName: sheetName,
+      headerRowNumber: headerRowNumber,
+      manualMappings: manualMappings,
+      markDuplicates: false,
+      scopedRunner: scopedRunner,
+    );
+  };
 }
 
 ImportScopeResult Function() _computeImportScopeJob(
@@ -94,7 +103,7 @@ class CardImportService implements CardImportRepository {
   DecodedWorkbook? _decoded;
   String? _cachedFingerprint;
   String? _cachedFileName;
-  final Set<String> _selectedSheetNames = <String>{};
+  final LinkedHashSet<String> _selectedSheetNames = LinkedHashSet<String>();
   final Map<String, Map<int, String?>> _manualMappings =
       <String, Map<int, String?>>{};
   final Map<String, int?> _headerOverrides = <String, int?>{};
@@ -237,21 +246,22 @@ class CardImportService implements CardImportRepository {
     }
   }
 
-  void selectSheets(Set<String> sheetNames) {
+  void selectSheets(Iterable<String> sheetNames) {
     if (_decoded == null) return;
     final available = _decoded!.sheetNames.toSet();
     final retained = sheetNames
         .where((name) => available.contains(name))
-        .toSet();
+        .toList();
     if (retained.isEmpty) return;
     _selectedSheetNames
       ..clear()
       ..addAll(retained);
+    final retainedSet = retained.toSet();
     for (final name in _manualMappings.keys.toList(growable: false)) {
-      if (!retained.contains(name)) _manualMappings.remove(name);
+      if (!retainedSet.contains(name)) _manualMappings.remove(name);
     }
     for (final name in _headerOverrides.keys.toList(growable: false)) {
-      if (!retained.contains(name)) _headerOverrides.remove(name);
+      if (!retainedSet.contains(name)) _headerOverrides.remove(name);
     }
   }
 
@@ -337,7 +347,8 @@ class CardImportService implements CardImportRepository {
     final override = _headerOverrides[sheetName];
     final parsed = await _runner(
       _parseSheetJob(
-        workbook,
+        workbook.sheets[sheetName] ?? const <List<String>>[],
+        workbook.sheetNames,
         sheetName,
         override,
         mappings,
@@ -356,8 +367,7 @@ class CardImportService implements CardImportRepository {
     for (final parsed in parsedSheets) {
       for (final row in parsed.rows) {
         final isRelevant =
-            scope.inScopeRows.contains(row) ||
-            scope.malformedRunnerRows.contains(row);
+            scope.containsInScope(row) || scope.containsMalformedRunner(row);
         if (!isRelevant) continue;
         for (final issue in row.issues) {
           issues.add(
@@ -448,9 +458,7 @@ class CardImportService implements CardImportRepository {
     if (_decoded == null) {
       throw const ImportBlockedException('No workbook is loaded.');
     }
-    final sheetNames = _decoded!.sheetNames
-        .where((name) => _selectedSheetNames.contains(name))
-        .toList(growable: false);
+    final sheetNames = _selectedSheetNames.toList(growable: false);
     final parsedSheets = <ImportParseResult>[];
     for (final sheetName in sheetNames) {
       parsedSheets.add(await _parseSheet(sheetName));
@@ -548,9 +556,7 @@ class CardImportService implements CardImportRepository {
       _parsedCache.clear();
     }
 
-    final sheetNames = _decoded!.sheetNames
-        .where((name) => _selectedSheetNames.contains(name))
-        .toList(growable: false);
+    final sheetNames = _selectedSheetNames.toList(growable: false);
     final parsedSheets = <ImportParseResult>[
       for (final sheetName in sheetNames) _parseSheetSync(sheetName),
     ];
@@ -737,7 +743,7 @@ class CardImportService implements CardImportRepository {
           .where(
             (row) =>
                 row.isValid &&
-                !scope.duplicateRows.contains(row) &&
+                !scope.isDuplicate(row) &&
                 row.normalizedZip5 != null &&
                 _isValidZip5(row.normalizedZip5!),
           )
@@ -760,8 +766,8 @@ class CardImportService implements CardImportRepository {
         ...scope.malformedRunnerRows,
       ];
       for (final row in rowsToPersist) {
-        final isMalformedRunner = scope.malformedRunnerRows.contains(row);
-        final isDuplicate = scope.duplicateRows.contains(row);
+        final isMalformedRunner = scope.containsMalformedRunner(row);
+        final isDuplicate = scope.isDuplicate(row);
         final normalizedZip5 = row.normalizedZip5;
         if (normalizedZip5 != null && _isValidZip5(normalizedZip5)) {
           missingProtectionZip5.add(normalizedZip5);
@@ -781,6 +787,7 @@ class CardImportService implements CardImportRepository {
 
         int? cardId;
         if (!isMalformedRunner &&
+            !isDuplicate &&
             normalizedZip5 != null &&
             existingCards.containsKey(normalizedZip5)) {
           cardId = existingCards[normalizedZip5]!.id;
