@@ -335,8 +335,10 @@ class CardImportService implements CardImportRepository {
     final issues = <RowIssuePreview>[];
     for (final parsed in parsedSheets) {
       for (final row in parsed.rows) {
-        final isInScope = scope.inScopeRows.contains(row);
-        if (!isInScope) continue;
+        final isRelevant =
+            scope.inScopeRows.contains(row) ||
+            scope.malformedRunnerRows.contains(row);
+        if (!isRelevant) continue;
         for (final issue in row.issues) {
           issues.add(
             RowIssuePreview(
@@ -378,7 +380,11 @@ class CardImportService implements CardImportRepository {
       'invalidDate': <SourceCardRow>{},
       'duplicateZip5': scope.duplicateRows,
     };
-    for (final row in [...scope.inScopeRows, ...scope.emptyRunnerRows]) {
+    for (final row in [
+      ...scope.inScopeRows,
+      ...scope.emptyRunnerRows,
+      ...scope.malformedRunnerRows,
+    ]) {
       for (final code in row.issueCodes) {
         switch (code) {
           case ImportIssueCode.missingZip5:

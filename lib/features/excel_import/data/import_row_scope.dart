@@ -6,6 +6,7 @@ class ImportScopeResult {
     required this.scopeRunner,
     required this.inScopeRows,
     required this.emptyRunnerRows,
+    required this.malformedRunnerRows,
     required this.outOfScopeRows,
     required this.duplicateRows,
     required this.validRows,
@@ -18,6 +19,7 @@ class ImportScopeResult {
   final String? scopeRunner;
   final List<SourceCardRow> inScopeRows;
   final List<SourceCardRow> emptyRunnerRows;
+  final List<SourceCardRow> malformedRunnerRows;
   final List<SourceCardRow> outOfScopeRows;
   final Set<SourceCardRow> duplicateRows;
   final int validRows;
@@ -50,6 +52,7 @@ ImportScopeResult computeImportScope({
       scopeRunner: null,
       inScopeRows: const [],
       emptyRunnerRows: const [],
+      malformedRunnerRows: const [],
       outOfScopeRows: rows,
       duplicateRows: const <SourceCardRow>{},
       validRows: 0,
@@ -62,6 +65,7 @@ ImportScopeResult computeImportScope({
 
   final inScope = <SourceCardRow>[];
   final emptyRunnerRows = <SourceCardRow>[];
+  final malformedRunnerRows = <SourceCardRow>[];
   final outOfScope = <SourceCardRow>[];
   var excludedRows = 0;
   for (final row in rows) {
@@ -69,6 +73,9 @@ ImportScopeResult computeImportScope({
     if (runner == null || runner.trim().isEmpty) {
       excludedRows++;
       emptyRunnerRows.add(row);
+    } else if (!isValidDistributorCode(normalizeRunnerCode(runner))) {
+      excludedRows++;
+      malformedRunnerRows.add(row);
     } else if (normalizeRunnerCode(runner) == scopeRunner) {
       inScope.add(row);
     } else {
@@ -93,7 +100,7 @@ ImportScopeResult computeImportScope({
   }
 
   var validRows = 0;
-  var invalidRows = emptyRunnerRows.length;
+  var invalidRows = emptyRunnerRows.length + malformedRunnerRows.length;
   for (final row in inScope) {
     if (row.isValid && !duplicateRows.contains(row)) {
       validRows++;
@@ -106,6 +113,7 @@ ImportScopeResult computeImportScope({
     scopeRunner: scopeRunner,
     inScopeRows: inScope,
     emptyRunnerRows: emptyRunnerRows,
+    malformedRunnerRows: malformedRunnerRows,
     outOfScopeRows: outOfScope,
     duplicateRows: duplicateRows,
     validRows: validRows,

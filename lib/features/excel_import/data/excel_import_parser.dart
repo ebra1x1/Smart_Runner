@@ -660,11 +660,13 @@ class ExcelImportParser {
 
       if (scopedRunner != null) {
         final runner = raw['RUNNER'];
-        if (runner != null &&
-            runner.trim().isNotEmpty &&
-            normalizeRunnerCode(runner) != normalizeRunnerCode(scopedRunner)) {
-          excludedRows++;
-          continue;
+        if (runner != null && runner.trim().isNotEmpty) {
+          final normalizedRunner = normalizeRunnerCode(runner);
+          if (isValidDistributorCode(normalizedRunner) &&
+              normalizedRunner != normalizeRunnerCode(scopedRunner)) {
+            excludedRows++;
+            continue;
+          }
         }
       }
 

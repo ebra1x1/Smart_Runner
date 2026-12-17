@@ -134,6 +134,36 @@ void main() {
     }
   });
 
+  test(
+    'preserves malformed scoped runner rows and excludes valid other runners',
+    () {
+      final bytes = workbookBytes([
+        ['ZIP5', 'RUNNER', 'NAME'],
+        ['AAAAA', 'X9', 'Malformed'],
+        ['BBBBB', 'X50', 'Other distributor'],
+        ['', '', 'Blank runner'],
+      ]);
+
+      final result = parser.parse(
+        fileName: 'scope.xlsx',
+        bytes: bytes,
+        scopedRunner: 'X25',
+      );
+
+      expect(result.rows.map((row) => row.normalizedZip5), contains('AAAAA'));
+      expect(
+        result.rows.map((row) => row.normalizedZip5),
+        isNot(contains('BBBBB')),
+      );
+      expect(
+        result.rows
+            .singleWhere((row) => row.normalizedZip5 == 'AAAAA')
+            .issueCodes,
+        contains(ImportIssueCode.invalidRunner),
+      );
+    },
+  );
+
   test('keeps unknown columns as raw data', () {
     final bytes = workbookBytes([
       ['ZIP5', 'NEW_COLUMN'],

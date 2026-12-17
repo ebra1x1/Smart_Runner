@@ -347,6 +347,40 @@ void main() {
   );
 
   test(
+    'malformed runner rows are invalid and cannot affect import presence',
+    () async {
+      await importCards([
+        ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
+        ['BBBBB', 'X25', 'Existing name', 'Bank B Debit'],
+      ]);
+
+      final summary = await importer.importFile(
+        fileName: 'malformed-runners.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+          ['AAAAA', 'X25', 'Present updated', 'Bank A Debit'],
+          ['BBBBB', 'X9', 'Malformed update', 'Bank B Changed'],
+          ['CCCCC', 'X9', 'Malformed new', 'Bank C Debit'],
+          ['DDDDD', 'X50', 'Other distributor', 'Bank D Debit'],
+        ]),
+      );
+
+      final present = await database.cardsDao.findByZip5('AAAAA');
+      final malformedExisting = await database.cardsDao.findByZip5('BBBBB');
+      final malformedNew = await database.cardsDao.findByZip5('CCCCC');
+      final otherRunner = await database.cardsDao.findByZip5('DDDDD');
+
+      expect(present!.customerNameRaw, 'Present updated');
+      expect(malformedExisting!.customerNameRaw, 'Existing name');
+      expect(malformedExisting.issueTextRaw, 'Bank B Debit');
+      expect(malformedExisting.isMissingFromLatestSnapshot, isTrue);
+      expect(malformedNew, isNull);
+      expect(otherRunner, isNull);
+      expect(summary.notInLatestFile, 1);
+    },
+  );
+
+  test(
     'a present existing card clears Missing through the valid update path',
     () async {
       await importCards([
