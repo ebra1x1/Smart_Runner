@@ -664,7 +664,7 @@ class CardImportService implements CardImportRepository {
   Future<ImportCommitSummary> importFile({
     required Uint8List bytes,
     required String fileName,
-    DateTime? snapshotDate,
+    required DateTime snapshotDate,
     bool confirmOlderSnapshot = false,
   }) async {
     try {
@@ -691,7 +691,7 @@ class CardImportService implements CardImportRepository {
   Future<ImportCommitSummary> _importFile({
     required Uint8List bytes,
     required String fileName,
-    required DateTime? snapshotDate,
+    required DateTime snapshotDate,
     required bool confirmOlderSnapshot,
   }) async {
     await _ensureParsedForImport(bytes, fileName);
@@ -706,13 +706,11 @@ class CardImportService implements CardImportRepository {
         'The import contains blocking mapping or validation issues.',
       );
     }
-    if (snapshotDate != null) {
-      await _ensureSnapshotDateAllowed(
-        snapshotDate,
-        preview.runnerCode,
-        confirmOlderSnapshot,
-      );
-    }
+    await _ensureSnapshotDateAllowed(
+      snapshotDate,
+      preview.runnerCode,
+      confirmOlderSnapshot,
+    );
 
     final parsedSheets = <ImportParseResult>[];
     for (final sheetName in preview.selectedSheetNames) {
@@ -741,13 +739,11 @@ class CardImportService implements CardImportRepository {
           });
 
     final transaction = _db.transaction(() async {
-      if (snapshotDate != null) {
-        await _ensureSnapshotDateAllowed(
-          snapshotDate,
-          preview.runnerCode,
-          confirmOlderSnapshot,
-        );
-      }
+      await _ensureSnapshotDateAllowed(
+        snapshotDate,
+        preview.runnerCode,
+        confirmOlderSnapshot,
+      );
       final batchId = await _db
           .into(_db.importBatches)
           .insert(

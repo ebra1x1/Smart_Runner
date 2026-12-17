@@ -98,6 +98,7 @@ void main() {
     await importer.importFile(
       fileName: name,
       bytes: createWorkbook(fileRows(cards)),
+      snapshotDate: DateTime.utc(2024, 1, 1),
     );
   }
 
@@ -130,6 +131,7 @@ void main() {
             ['AAAAA', 'X25', 'A', 'Bank A Debit'],
           ]),
         ),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       expect(summary.newCards, 1);
@@ -183,6 +185,7 @@ void main() {
           importer.importFile(
             fileName: entry.key,
             bytes: createWorkbook(fileRows(entry.value)),
+            snapshotDate: DateTime.utc(2024, 1, 1),
           ),
           throwsA(isA<ImportBlockedException>()),
           reason: entry.key,
@@ -212,6 +215,7 @@ void main() {
       await importer.importFile(
         fileName: 'invalid-date.xlsx',
         bytes: invalidDateBytes,
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       final duplicateBytes = createWorkbook([
@@ -228,6 +232,7 @@ void main() {
       await importer.importFile(
         fileName: 'duplicates.xlsx',
         bytes: duplicateBytes,
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       expect(await database.select(database.importBatches).get(), hasLength(2));
@@ -256,6 +261,7 @@ void main() {
             ['AAAAA', 'X25', 'A updated', 'Bank A Debit'],
           ]),
         ),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       final after = await cardsRepository.watchCounts().first;
@@ -297,6 +303,7 @@ void main() {
             ['AAAAA', 'X25', 'A updated', 'Bank A Debit'],
           ]),
         ),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
       expect(repeatedSummary.notInLatestFile, 2);
       expect((await cardsRepository.watchCounts().first).notInLatestFile, 2);
@@ -345,6 +352,7 @@ void main() {
             ['BBBBB', 'X25', 'New customer', 'Bank B Debit'],
           ]),
         ),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       expect(summary.newCards, 1);
@@ -383,6 +391,7 @@ void main() {
           ['ZIP5', 'RUNNER', 'NAME', 'Receiving'],
           ['AAAAA', 'X25', 'Changed name', 'not a date'],
         ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       final card = await database.cardsDao.findByZip5('AAAAA');
@@ -426,6 +435,7 @@ void main() {
       final summary = await importer.importFile(
         fileName: 'malformed-runners.xlsx',
         bytes: malformedBytes,
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       final present = await database.cardsDao.findByZip5('AAAAA');
@@ -484,6 +494,7 @@ void main() {
     final summary = await importer.importFile(
       fileName: 'empty-runner.xlsx',
       bytes: bytes,
+      snapshotDate: DateTime.utc(2024, 1, 1),
     );
 
     final present = await database.cardsDao.findByZip5('AAAAA');
@@ -543,6 +554,7 @@ void main() {
       final summary = await importer.importFile(
         fileName: 'mixed-scopes.xlsx',
         bytes: bytes,
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
       expect(summary.invalidRows, preview.invalidRows);
 
@@ -604,6 +616,7 @@ void main() {
           ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
           ['BAD', 'X9', 'Malformed invalid zip', 'Bank B Changed'],
         ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       final bCard = await database.cardsDao.findByZip5('BBBBB');
@@ -638,6 +651,7 @@ void main() {
           ['AAAAA', 'X9', 'Malformed changed name', 'Bank Changed'],
           ['BBBBB', 'X25', 'Valid present', 'Bank B Debit'],
         ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       final card = await database.cardsDao.findByZip5('AAAAA');
@@ -672,6 +686,7 @@ void main() {
             ['AAAAA', 'X25', 'Updated name', 'Bank A Debit'],
           ]),
         ),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       final card = await database.cardsDao.findByZip5('AAAAA');
@@ -702,6 +717,7 @@ void main() {
           ['ZIP5', 'RUNNER', 'NAME', 'Receiving'],
           ['BBBBB', 'X25', 'Changed name', 'not a date'],
         ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       final card = await database.cardsDao.findByZip5('BBBBB');
@@ -730,6 +746,7 @@ void main() {
         ['ZIP5', 'RUNNER', 'NAME', 'Receiving'],
         ['FFFFF', 'X25', 'Changed name', 'not a date'],
       ]),
+      snapshotDate: DateTime.utc(2024, 1, 1),
     );
 
     final card = await database.cardsDao.findByZip5('FFFFF');
@@ -777,6 +794,7 @@ void main() {
           ['CCCCC', 'X25', 'Changed name', 'not a date'],
           ['EEEEE', 'X25', 'Other runner', 'not a date'],
         ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       final cleanCard = await database.cardsDao.findByZip5('CCCCC');
@@ -821,6 +839,7 @@ void main() {
       final summary = await importer.importFile(
         fileName: 'duplicates-present.xlsx',
         bytes: bytes,
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
       expect(summary.notInLatestFile, 0);
 
@@ -848,6 +867,7 @@ void main() {
           ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
           ['AAAAA', 'X25', 'Imported name', 'Company address'],
         ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       final card = await database.cardsDao.findByZip5('AAAAA');
@@ -857,6 +877,77 @@ void main() {
       expect(card.localNotes, 'Distributor note');
     },
   );
+
+  test('older snapshot confirmation stores date and counts once', () async {
+    final bytes = createWorkbook([
+      ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+      ['AAAAA', 'X25', 'Card A', 'Debit'],
+    ]);
+    await importer.importFile(
+      fileName: 'latest.xlsx',
+      bytes: bytes,
+      snapshotDate: DateTime.utc(2024, 3, 1),
+    );
+
+    await expectLater(
+      importer.importFile(
+        fileName: 'older.xlsx',
+        bytes: bytes,
+        snapshotDate: DateTime.utc(2024, 1, 1),
+      ),
+      throwsA(isA<OlderSnapshotDateException>()),
+    );
+
+    await importer.importFile(
+      fileName: 'older.xlsx',
+      bytes: bytes,
+      snapshotDate: DateTime.utc(2024, 1, 1),
+      confirmOlderSnapshot: true,
+    );
+
+    final batches = await database.select(database.importBatches).get();
+    final completed = batches
+        .where((batch) => batch.status == ImportBatchStatus.completed)
+        .toList();
+    expect(completed, hasLength(2));
+    expect(
+      completed.any((batch) => batch.snapshotDate == DateTime.utc(2024, 1, 1)),
+      isTrue,
+    );
+  });
+
+  test('latest successful snapshot date remains maximum', () async {
+    final bytes = createWorkbook([
+      ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+      ['AAAAA', 'X25', 'Card A', 'Debit'],
+    ]);
+    await importer.importFile(
+      fileName: 'max.xlsx',
+      bytes: bytes,
+      snapshotDate: DateTime.utc(2024, 3, 1),
+    );
+    await importer.importFile(
+      fileName: 'older-confirmed.xlsx',
+      bytes: bytes,
+      snapshotDate: DateTime.utc(2024, 1, 1),
+      confirmOlderSnapshot: true,
+    );
+
+    await expectLater(
+      importer.importFile(
+        fileName: 'still-older.xlsx',
+        bytes: bytes,
+        snapshotDate: DateTime.utc(2024, 2, 1),
+      ),
+      throwsA(isA<OlderSnapshotDateException>()),
+    );
+
+    await importer.importFile(
+      fileName: 'equal.xlsx',
+      bytes: bytes,
+      snapshotDate: DateTime.utc(2024, 3, 1),
+    );
+  });
 
   test('a failed transaction leaves no partial import data', () async {
     await database.customStatement(

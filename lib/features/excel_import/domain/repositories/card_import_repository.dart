@@ -10,7 +10,7 @@ abstract interface class CardImportRepository {
   Future<ImportCommitSummary> importFile({
     required Uint8List bytes,
     required String fileName,
-    DateTime? snapshotDate,
+    required DateTime snapshotDate,
     bool confirmOlderSnapshot = false,
   });
 }

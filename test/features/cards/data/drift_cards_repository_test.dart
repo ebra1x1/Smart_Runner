@@ -467,6 +467,7 @@ void main() {
           ['AA111', 'X25', 'Ahmed', 'Street 1', 'Under Delivery'],
           ['BB222', 'X25', 'Mona', 'Street 2', 'Under Delivery'],
         ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
       final first = (await repository.watchCards(const CardsQuery()).first)
           .firstWhere((c) => c.zip5 == 'AA111');
@@ -479,6 +480,7 @@ void main() {
           ['AA111', 'X25', 'Ahmed R.', 'Street 1', 'Under Delivery'],
           ['CC333', 'X25', 'Karim', 'Street 3', 'Under Delivery'],
         ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       final cards = await repository.watchCards(const CardsQuery()).first;

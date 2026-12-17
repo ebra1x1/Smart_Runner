@@ -345,7 +345,7 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     _refreshPreview();
   }
 
-  Future<void> _commit({bool confirmOlderSnapshot = false}) async {
+  Future<void> _commit() async {
     if (_importing ||
         _showingOlderSnapshotDialog ||
         _parsing ||
@@ -363,12 +363,59 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       _processingStage = 'saving';
     });
     try {
-      final summary = await _service.importFile(
-        bytes: _bytes!,
-        fileName: _fileName!,
-        snapshotDate: _snapshotDate,
-        confirmOlderSnapshot: confirmOlderSnapshot,
-      );
+      ImportCommitSummary summary;
+      try {
+        summary = await _service.importFile(
+          bytes: _bytes!,
+          fileName: _fileName!,
+          snapshotDate: _snapshotDate!,
+        );
+      } on OlderSnapshotDateException catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _importing = false;
+          _showingOlderSnapshotDialog = true;
+        });
+        final localizations = MaterialLocalizations.of(context);
+        final continueImport = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(dialogContext.l10n.olderSnapshotTitle),
+            content: Text(
+              dialogContext.l10n.olderSnapshotMessage(
+                localizations.formatMediumDate(error.selectedSnapshotDate),
+                localizations.formatMediumDate(
+                  error.previousSuccessfulSnapshotDate,
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(dialogContext.l10n.olderSnapshotCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(dialogContext.l10n.olderSnapshotContinue),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        setState(() => _showingOlderSnapshotDialog = false);
+        if (continueImport != true) return;
+        setState(() {
+          _importing = true;
+          _processingStage = 'saving';
+        });
+        summary = await _service.importFile(
+          bytes: _bytes!,
+          fileName: _fileName!,
+          snapshotDate: _snapshotDate!,
+          confirmOlderSnapshot: true,
+        );
+      }
       if (!mounted) return;
       setState(() {
         _summary = summary;
@@ -379,41 +426,6 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         _lastImportedSummary = summary;
       });
       _loadedInPage = false;
-    } on OlderSnapshotDateException catch (error) {
-      if (!mounted) return;
-      setState(() => _showingOlderSnapshotDialog = true);
-      final localizations = MaterialLocalizations.of(context);
-      final continueImport = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(dialogContext.l10n.olderSnapshotTitle),
-          content: Text(
-            dialogContext.l10n.olderSnapshotMessage(
-              localizations.formatMediumDate(error.selectedSnapshotDate),
-              localizations.formatMediumDate(
-                error.previousSuccessfulSnapshotDate,
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(dialogContext.l10n.olderSnapshotCancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(dialogContext.l10n.olderSnapshotContinue),
-            ),
-          ],
-        ),
-      );
-      if (mounted) {
-        setState(() => _showingOlderSnapshotDialog = false);
-      }
-      if (continueImport == true) {
-        await _commit(confirmOlderSnapshot: true);
-      }
     } catch (error) {
       if (!mounted) return;
       setState(

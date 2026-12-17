@@ -381,6 +381,7 @@ void main() {
     final first = await service.importFile(
       fileName: 'cards.xlsx',
       bytes: bytes,
+      snapshotDate: DateTime.utc(2024, 1, 1),
     );
     expect(first.newCards, 1);
 
@@ -403,6 +404,7 @@ void main() {
     final second = await service.importFile(
       fileName: 'cards.xlsx',
       bytes: bytes,
+      snapshotDate: DateTime.utc(2024, 1, 1),
     );
     expect(second.newCards, 0);
 
@@ -426,7 +428,11 @@ void main() {
         ['ZIP5', 'RUNNER', 'NAME', 'SorDate', 'Final'],
         ['AAAAA', 'X25', 'Card A', '03/12/2026 05:25', '14/01/2027'],
       ]);
-      await service.importFile(fileName: 'overdue.xlsx', bytes: overdue);
+      await service.importFile(
+        fileName: 'overdue.xlsx',
+        bytes: overdue,
+        snapshotDate: DateTime.utc(2024, 1, 1),
+      );
 
       await (database.update(database.cards)
             ..where((row) => row.normalizedZip5.equals('AAAAA')))
@@ -439,6 +445,7 @@ void main() {
       final summary = await service.importFile(
         fileName: 'other.xlsx',
         bytes: differentSubset,
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       expect(summary.notInLatestFile, 1);
@@ -558,6 +565,7 @@ void main() {
         ['AAAAA', 'X25', 'Included'],
         ['BBBBB', 'X50', 'Other distributor'],
       ]),
+      snapshotDate: DateTime.utc(2024, 1, 1),
     );
     expect(summary.newCards, 1);
     expect(await database.cardsDao.findByZip5('AAAAA'), isNotNull);
@@ -590,7 +598,11 @@ void main() {
       ['ZIP5', 'RUNNER', 'NAME', 'Final'],
       ['CCCCC', 'X25', 'Original name', '14/01/2027'],
     ]);
-    await service.importFile(fileName: 'initial.xlsx', bytes: initial);
+    await service.importFile(
+      fileName: 'initial.xlsx',
+      bytes: initial,
+      snapshotDate: DateTime.utc(2024, 1, 1),
+    );
 
     final emptyFields = workbookBytes([
       ['ZIP5', 'RUNNER', 'NAME', 'Final'],
@@ -599,6 +611,7 @@ void main() {
     final summary = await service.importFile(
       fileName: 'empty.xlsx',
       bytes: emptyFields,
+      snapshotDate: DateTime.utc(2024, 1, 1),
     );
 
     expect(summary.changedCards, 0);
@@ -683,6 +696,7 @@ void main() {
       final summary = await service.importFile(
         fileName: 'multi.xlsx',
         bytes: bytes,
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
       expect(summary.sheetName, 'Sheet B');
       expect(summary.newCards, 1);
@@ -710,6 +724,7 @@ void main() {
           ['BBBBB', 'X25', 'B'],
           ['CCCCC', 'X25', 'C'],
         ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
       await service.importFile(
         fileName: 'bd.xlsx',
@@ -718,6 +733,7 @@ void main() {
           ['BBBBB', 'X25', 'B updated'],
           ['DDDDD', 'X25', 'D'],
         ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       expect(await database.cardsDao.findByZip5('AAAAA'), isNotNull);
@@ -754,6 +770,7 @@ void main() {
     final summary = await service.importFile(
       fileName: 'scope.xlsx',
       bytes: bytes,
+      snapshotDate: DateTime.utc(2024, 1, 1),
     );
     expect(summary.invalidRows, 0);
     expect(summary.newCards, 1);
@@ -791,6 +808,7 @@ void main() {
     final summary = await service.importFile(
       fileName: 'duplicates.xlsx',
       bytes: bytes,
+      snapshotDate: DateTime.utc(2024, 1, 1),
     );
     expect(summary.duplicateRows, 1);
     expect(await database.cardsDao.findByZip5('AAAAA'), isNotNull);
@@ -825,6 +843,7 @@ void main() {
     final summary = await service.importFile(
       fileName: 'two.xlsx',
       bytes: bytes,
+      snapshotDate: DateTime.utc(2024, 1, 1),
     );
     expect(summary.sheetName, 'Sheet A | Sheet B');
     expect(summary.newCards, 2);
@@ -1057,6 +1076,7 @@ void main() {
     final summary = await service.importFile(
       fileName: 'header.xlsx',
       bytes: bytes,
+      snapshotDate: DateTime.utc(2024, 1, 1),
     );
     expect(summary.newCards, 1);
   });
@@ -1078,6 +1098,7 @@ void main() {
           ['AAAAA', 'X25', 'Present'],
           ['BBBBB', 'X25', 'Missing next'],
         ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       final mixedBytes = workbookBytes([
@@ -1103,6 +1124,7 @@ void main() {
       final summary = await service.importFile(
         fileName: 'mixed.xlsx',
         bytes: mixedBytes,
+        snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
       expect(summary.notInLatestFile, 1);
