@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 
 import 'package:drift/drift.dart';
 import 'package:smart_runner/core/database/app_database.dart';
+import 'package:smart_runner/core/database/converters/date_converters.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
 import 'package:smart_runner/core/settings/distributor_codes.dart';
@@ -950,22 +951,26 @@ class CardImportService implements CardImportRepository {
     bool confirmed,
   ) async {
     if (runnerCode == null) return;
-    final batches =
-        await (_db.select(_db.importBatches)..where(
-              (batch) =>
-                  batch.runnerCode.equals(runnerCode) &
-                  batch.status.equals(ImportBatchStatus.completed.name) &
-                  batch.sheetKind.equals(ImportSheetKind.cards.name),
-            ))
-            .get();
-    DateTime? previous;
-    for (final batch in batches) {
-      final candidate = batch.snapshotDate;
-      if (candidate != null &&
-          (previous == null || candidate.isAfter(previous))) {
-        previous = candidate;
-      }
-    }
+    final row = await _db
+        .customSelect(
+          'SELECT MAX(snapshot_date) AS snapshot_date '
+          'FROM import_batches '
+          'WHERE runner_code = ? '
+          'AND status = ? '
+          'AND sheet_kind = ? '
+          'AND snapshot_date IS NOT NULL',
+          variables: [
+            Variable.withString(runnerCode),
+            Variable.withString(ImportBatchStatus.completed.name),
+            Variable.withString(ImportSheetKind.cards.name),
+          ],
+          readsFrom: {_db.importBatches},
+        )
+        .getSingle();
+    final previousString = row.readNullable<String>('snapshot_date');
+    final previous = previousString == null
+        ? null
+        : const DateOnlyConverter().fromSql(previousString);
     final selectedDay = DateTime.utc(
       selected.year,
       selected.month,

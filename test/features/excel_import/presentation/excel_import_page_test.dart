@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:excel/excel.dart' as xlsx;
 // ignore: depend_on_referenced_packages
@@ -8,8 +7,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smart_runner/core/database/app_database.dart';
+import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
+import 'package:smart_runner/features/excel_import/domain/entities/import_commit_summary.dart';
 import 'package:smart_runner/features/excel_import/domain/entities/import_preview.dart';
 import 'package:smart_runner/features/excel_import/presentation/pages/excel_import_page.dart';
 
@@ -19,6 +20,22 @@ Uint8List _headerOnlyWorkbook() {
     xlsx.TextCellValue('ZIP5'),
     xlsx.TextCellValue('RUNNER'),
     xlsx.TextCellValue('NAME'),
+  ]);
+  return Uint8List.fromList(workbook.encode()!);
+}
+
+Uint8List _cardsWorkbook(String zip5) {
+  final workbook = xlsx.Excel.createExcel();
+  final sheet = workbook[workbook.getDefaultSheet()!];
+  sheet.appendRow([
+    xlsx.TextCellValue('ZIP5'),
+    xlsx.TextCellValue('RUNNER'),
+    xlsx.TextCellValue('NAME'),
+  ]);
+  sheet.appendRow([
+    xlsx.TextCellValue(zip5),
+    xlsx.TextCellValue('X25'),
+    xlsx.TextCellValue('Card'),
   ]);
   return Uint8List.fromList(workbook.encode()!);
 }
@@ -45,12 +62,13 @@ class _MemoryFilePicker extends FilePickerPlatform {
 }
 
 final class _MemoryPlatformFile extends PlatformFile {
-  _MemoryPlatformFile(this.bytes);
+  _MemoryPlatformFile(this.bytes, [this.fileName = 'header-only.xlsx']);
 
   final Uint8List bytes;
+  final String fileName;
 
   @override
-  String get name => 'header-only.xlsx';
+  String get name => fileName;
 
   @override
   Uri get uri => Uri.dataFromBytes(bytes);
@@ -73,6 +91,27 @@ final class _MemoryPlatformFile extends PlatformFile {
   }
 }
 
+class _SequenceFilePicker extends FilePickerPlatform {
+  _SequenceFilePicker(this.files);
+
+  final List<_MemoryPlatformFile> files;
+
+  @override
+  Future<List<PlatformFile>> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async => [files.removeAt(0)];
+}
+
 Future<T> _synchronousRunner<T>(T Function() computation) async =>
     computation();
 
@@ -86,6 +125,56 @@ class _FailingImportService extends CardImportService {
     required Uint8List bytes,
     required String fileName,
   }) async => throw StateError('customer national id 29801011234567');
+}
+
+class _RecordingImportService extends CardImportService {
+  _RecordingImportService({required super.database})
+    : super(currentRunnerCode: 'X25', runner: _synchronousRunner);
+
+  final List<bool> confirmationRequests = [];
+
+  @override
+  Future<ImportCommitSummary> importFile({
+    required Uint8List bytes,
+    required String fileName,
+    required DateTime snapshotDate,
+    bool confirmOlderSnapshot = false,
+  }) {
+    confirmationRequests.add(confirmOlderSnapshot);
+    return super.importFile(
+      bytes: bytes,
+      fileName: fileName,
+      snapshotDate: snapshotDate,
+      confirmOlderSnapshot: confirmOlderSnapshot,
+    );
+  }
+}
+
+Future<void> _selectInitialSnapshotDate(
+  WidgetTester tester,
+  AppLocalizations l10n,
+) async {
+  await tester.tap(find.text(l10n.snapshotDateSelect));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+}
+
+Future<int> _seedCompletedBatch(
+  AppDatabase database, {
+  required DateTime snapshotDate,
+}) {
+  return database
+      .into(database.importBatches)
+      .insert(
+        ImportBatchesCompanion.insert(
+          sourceFileName: const Value('previous.xlsx'),
+          snapshotDate: Value(snapshotDate),
+          runnerCode: const Value('X25'),
+          sheetKind: ImportSheetKind.cards,
+          status: ImportBatchStatus.completed,
+        ),
+      );
 }
 
 void main() {
@@ -161,5 +250,182 @@ void main() {
     )!;
     expect(find.text(l10n.importUnexpectedError), findsOneWidget);
     expect(find.textContaining('29801011234567'), findsNothing);
+  });
+
+  testWidgets('selecting a different workbook resets snapshot date', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: _synchronousRunner,
+    );
+    final previousPicker = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = _SequenceFilePicker([
+      _MemoryPlatformFile(_cardsWorkbook('AAAAA'), 'first.xlsx'),
+      _MemoryPlatformFile(_cardsWorkbook('BBBBB'), 'second.xlsx'),
+    ]);
+    addTearDown(() => FilePickerPlatform.instance = previousPicker);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ExcelImportPage(importService: service),
+      ),
+    );
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ExcelImportPage)),
+    )!;
+    await tester.tap(find.text(l10n.importSelectFile));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(l10n.snapshotDateSelect));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(l10n.snapshotDateSelected('')), findsOneWidget);
+
+    await tester.tap(find.text(l10n.importSelectFile));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(l10n.snapshotDateSelected('')), findsNothing);
+  });
+
+  testWidgets('older snapshot cancel and continue are database safe', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await _seedCompletedBatch(database, snapshotDate: DateTime.utc(2024, 3, 1));
+    await database.cardsDao.addManualCard(
+      zip5Raw: 'AAAAA',
+      normalizedZip5: 'AAAAA',
+      custodyStart: DateTime.utc(2024, 1, 1),
+    );
+
+    final service = _RecordingImportService(database: database);
+    final previousPicker = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = _MemoryFilePicker(_cardsWorkbook('AAAAA'));
+    addTearDown(() => FilePickerPlatform.instance = previousPicker);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ExcelImportPage(importService: service),
+      ),
+    );
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ExcelImportPage)),
+    )!;
+    await tester.tap(find.text(l10n.importSelectFile));
+    await tester.pumpAndSettle();
+    await _selectInitialSnapshotDate(tester, l10n);
+
+    final commitFinder = find.widgetWithText(FilledButton, l10n.importCommit);
+    await tester.ensureVisible(commitFinder);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(commitFinder).onPressed, isNotNull);
+    await tester.tap(commitFinder);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.olderSnapshotTitle), findsOneWidget);
+    final dialogLocalizations = MaterialLocalizations.of(
+      tester.element(find.byType(AlertDialog)),
+    );
+    expect(
+      find.text(
+        l10n.olderSnapshotMessage(
+          dialogLocalizations.formatMediumDate(DateTime(2024, 1, 1)),
+          dialogLocalizations.formatMediumDate(DateTime(2024, 3, 1)),
+        ),
+      ),
+      findsOneWidget,
+    );
+
+    final batchesBeforeCancel = await database
+        .select(database.importBatches)
+        .get();
+    await tester.tap(find.text(l10n.olderSnapshotCancel));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.olderSnapshotTitle), findsNothing);
+
+    final batchesAfterCancel = await database
+        .select(database.importBatches)
+        .get();
+    expect(batchesAfterCancel.length, batchesBeforeCancel.length);
+    final cardAfterCancel = await database.cardsDao.findByZip5('AAAAA');
+    expect(cardAfterCancel, isNotNull);
+
+    final retryCommitFinder = find.widgetWithText(
+      FilledButton,
+      l10n.importCommit,
+    );
+    await tester.ensureVisible(retryCommitFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(retryCommitFinder);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.olderSnapshotTitle), findsOneWidget);
+    await tester.tap(find.text(l10n.olderSnapshotContinue));
+    await tester.pumpAndSettle();
+
+    expect(service.confirmationRequests, [false, false, true]);
+    expect(find.text(l10n.importSuccess), findsOneWidget);
+    final batchesAfterContinue = await database
+        .select(database.importBatches)
+        .get();
+    expect(
+      batchesAfterContinue
+          .where((batch) => batch.status == ImportBatchStatus.completed)
+          .length,
+      2,
+    );
+    expect(
+      batchesAfterContinue.any(
+        (batch) =>
+            batch.sourceFileName == 'header-only.xlsx' &&
+            batch.snapshotDate == DateTime.utc(2024, 1, 1),
+      ),
+      isTrue,
+    );
+  });
+
+  testWidgets('equal snapshot date imports without warning', (tester) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await _seedCompletedBatch(database, snapshotDate: DateTime.utc(2024, 1, 1));
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: _synchronousRunner,
+    );
+    final previousPicker = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = _MemoryFilePicker(_cardsWorkbook('AAAAA'));
+    addTearDown(() => FilePickerPlatform.instance = previousPicker);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ExcelImportPage(importService: service),
+      ),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ExcelImportPage)),
+    )!;
+    await tester.tap(find.text(l10n.importSelectFile));
+    await tester.pumpAndSettle();
+    await _selectInitialSnapshotDate(tester, l10n);
+    final commitFinder = find.widgetWithText(FilledButton, l10n.importCommit);
+    await tester.ensureVisible(commitFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(commitFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.olderSnapshotTitle), findsNothing);
+    expect(find.text(l10n.importSuccess), findsOneWidget);
   });
 }

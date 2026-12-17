@@ -110,6 +110,9 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     final isNew =
         _workbookFingerprint != fingerprint || _workbookFileName != fileName;
     setState(() {
+      if (isNew) {
+        _snapshotDate = null;
+      }
       _workbookFingerprint = fingerprint;
       _workbookFileName = fileName;
       _sheetSelectionOrder = List<String>.from(preview.selectedSheetNames);
@@ -545,7 +548,7 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
               : () async {
                   final picked = await showDatePicker(
                     context: context,
-                    initialDate: _snapshotDate ?? DateTime.now(),
+                    initialDate: _snapshotDate ?? DateTime(2024, 1, 1),
                     firstDate: DateTime(2000),
                     lastDate: DateTime(2100),
                   );
