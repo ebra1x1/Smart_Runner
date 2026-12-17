@@ -31,6 +31,7 @@
   "notFoundAction": "العودة إلى اليوم",
   "errorStartup": "تعذّر تشغيل التطبيق. من فضلك أغلقه ثم افتحه مرة أخرى.",
   "errorUnexpected": "حدث خطأ غير متوقع. حاول مرة أخرى.",
+  "importUnexpectedError": "تعذّر إكمال استيراد ملف Excel. حاول مرة أخرى.",
   "importSelectFile": "اختيار ملف إكسيل",
   "importProcessingReading": "جارٍ قراءة ملف الإكسيل...",
   "importProcessingParsing": "جارٍ تحليل المصنف والتحقق من البيانات...",

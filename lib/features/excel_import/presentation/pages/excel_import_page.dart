@@ -3,14 +3,16 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smart_runner/core/localization/l10n_extension.dart';
+import 'package:smart_runner/core/logging/app_logger.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/excel_import/domain/entities/import_commit_summary.dart';
 import 'package:smart_runner/features/excel_import/domain/entities/import_preview.dart';
 
 class ExcelImportPage extends StatefulWidget {
-  const ExcelImportPage({super.key, this.importService});
+  const ExcelImportPage({super.key, this.importService, this.logger});
 
   final CardImportService? importService;
+  final AppLogger? logger;
 
   @override
   State<ExcelImportPage> createState() => _ExcelImportPageState();
@@ -22,6 +24,15 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       (throw StateError(
         'CardImportService was not provided to ExcelImportPage.',
       ));
+  AppLogger? get _logger => widget.logger;
+
+  void _logUnexpected(Object error, StackTrace stackTrace) {
+    _logger?.error(
+      'Excel import operation failed',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
 
   Uint8List? _bytes;
   String? _fileName;
@@ -117,11 +128,13 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     final previousSummary = _summary;
     final previousConfirmed = _confirmedInvalidRows;
 
+    var pickerSucceeded = false;
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['xlsx'],
       );
+      pickerSucceeded = true;
       if (!mounted || generation != _generation) return;
       if (result.isEmpty) {
         setState(() {
@@ -135,10 +148,11 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       Uint8List bytes;
       try {
         bytes = await result.single.readAsBytes();
-      } catch (error) {
+      } catch (error, stackTrace) {
         if (!mounted || generation != _generation) return;
+        _logUnexpected(error, stackTrace);
         setState(() {
-          _error = error.toString();
+          _error = context.l10n.importUnexpectedError;
           _processingStage = null;
           _parsing = false;
           _loadingFile = false;
@@ -193,15 +207,18 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         _parsing = false;
       });
       _markNewWorkbook(bytes, fileName, loaded.preview);
-    } catch (error) {
+    } catch (error, stackTrace) {
       if (!mounted || generation != _generation) return;
+      if (!pickerSucceeded) _logUnexpected(error, stackTrace);
       setState(() {
         _bytes = previousBytes;
         _fileName = previousFileName;
         _preview = previousPreview;
         _summary = previousSummary;
         _confirmedInvalidRows = previousConfirmed;
-        _error = error.toString();
+        _error = error is ImportBlockedException
+            ? context.l10n.importBlockingError
+            : context.l10n.importUnexpectedError;
         _processingStage = null;
         _parsing = false;
         _loadingFile = false;
@@ -233,7 +250,11 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       });
     } catch (error) {
       if (!mounted || generation != _generation) return;
-      setState(() => _error = error.toString());
+      setState(
+        () => _error = error is ImportBlockedException
+            ? context.l10n.importBlockingError
+            : context.l10n.importUnexpectedError,
+      );
     } finally {
       if (mounted && generation == _generation) {
         setState(() => _parsing = false);
@@ -297,10 +318,10 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         _parsing = false;
         _synchronizeHeaderControllers(preview, newWorkbook: false);
       });
-    } catch (error) {
+    } catch (_) {
       if (!mounted || generation != _generation) return;
       setState(() {
-        _error = error.toString();
+        _error = context.l10n.importUnexpectedError;
         _headerErrors[sheetName] = l10n.importHeaderApplyFailed;
         _headerDirty[sheetName] = false;
         if (_preview != null) {
@@ -351,7 +372,11 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       _loadedInPage = false;
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error.toString());
+      setState(
+        () => _error = error is ImportBlockedException
+            ? context.l10n.importBlockingError
+            : context.l10n.importUnexpectedError,
+      );
     } finally {
       if (mounted) setState(() => _importing = false);
     }

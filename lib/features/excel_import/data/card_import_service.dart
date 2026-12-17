@@ -69,6 +69,7 @@ class CardImportService implements CardImportRepository {
     AppSettingsRepository? settingsRepository,
     BackgroundRunner? runner,
   }) : _db = database,
+       _logger = logger,
        _currentRunnerCode = currentRunnerCode == null
            ? null
            : (isValidDistributorCode(normalizeRunnerCode(currentRunnerCode))
@@ -81,9 +82,14 @@ class CardImportService implements CardImportRepository {
                isolateBackgroundRunner(computation));
 
   final AppDatabase _db;
+  final AppLogger? _logger;
   final AppSettingsRepository? _settingsRepository;
   final BackgroundRunner _runner;
   String? _currentRunnerCode;
+
+  void _logUnexpected(Object error, StackTrace stackTrace, String message) {
+    _logger?.error(message, error: error, stackTrace: stackTrace);
+  }
 
   DecodedWorkbook? _decoded;
   String? _cachedFingerprint;
@@ -201,9 +207,9 @@ class CardImportService implements CardImportRepository {
 
     try {
       final info = await loadWorkbook(bytes: bytes, fileName: fileName);
-      final preview = await buildPreview();
+      final preview = await _buildPreview();
       return (info: info, preview: preview);
-    } catch (_) {
+    } catch (error, stackTrace) {
       _decoded = previousDecoded;
       _cachedFingerprint = previousFingerprint;
       _cachedFileName = previousFileName;
@@ -220,6 +226,13 @@ class CardImportService implements CardImportRepository {
         ..clear()
         ..addAll(previousParsedCache);
       _currentRunnerCode = previousRunnerCode;
+      if (error is! ImportBlockedException) {
+        _logUnexpected(
+          error,
+          stackTrace,
+          'Excel workbook loading or preview failed',
+        );
+      }
       rethrow;
     }
   }
@@ -280,8 +293,8 @@ class CardImportService implements CardImportRepository {
     }
 
     try {
-      return await buildPreview();
-    } catch (_) {
+      return await _buildPreview();
+    } catch (error, stackTrace) {
       if (previousOverride == null) {
         _headerOverrides.remove(sheetName);
       } else {
@@ -295,6 +308,13 @@ class CardImportService implements CardImportRepository {
       _parsedCache
         ..clear()
         ..addAll(previousParsedCache);
+      if (error is! ImportBlockedException) {
+        _logUnexpected(
+          error,
+          stackTrace,
+          'Excel import preview configuration failed',
+        );
+      }
       rethrow;
     }
   }
@@ -413,6 +433,17 @@ class CardImportService implements CardImportRepository {
   }
 
   Future<ImportPreview> buildPreview() async {
+    try {
+      return await _buildPreview();
+    } on ImportBlockedException {
+      rethrow;
+    } catch (error, stackTrace) {
+      _logUnexpected(error, stackTrace, 'Excel import preview failed');
+      rethrow;
+    }
+  }
+
+  Future<ImportPreview> _buildPreview() async {
     await _resolveConfiguredRunner();
     if (_decoded == null) {
       throw const ImportBlockedException('No workbook is loaded.');
@@ -628,8 +659,26 @@ class CardImportService implements CardImportRepository {
     required Uint8List bytes,
     required String fileName,
   }) async {
+    try {
+      return await _importFile(bytes: bytes, fileName: fileName);
+    } on ImportBlockedException {
+      rethrow;
+    } catch (error, stackTrace) {
+      _logger?.error(
+        'Excel import persistence failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  Future<ImportCommitSummary> _importFile({
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
     await _ensureParsedForImport(bytes, fileName);
-    final preview = await buildPreview();
+    final preview = await _buildPreview();
     if (preview.identifiableCardCount == 0) {
       throw const ImportBlockedException(
         'The selected import scope contains no identifiable cards.',

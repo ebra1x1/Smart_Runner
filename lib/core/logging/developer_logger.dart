@@ -26,11 +26,11 @@ class DeveloperLogger implements AppLogger {
   @override
   void debug(String message) {
     if (isProduction) return;
-    _sink(LogLevel.debug, message);
+    _sinkSafely(LogLevel.debug, message);
   }
 
   @override
-  void info(String message) => _sink(LogLevel.info, message);
+  void info(String message) => _sinkSafely(LogLevel.info, message);
 
   @override
   void warning(String message, {Object? error, StackTrace? stackTrace}) =>
@@ -49,7 +49,25 @@ class DeveloperLogger implements AppLogger {
     final Object? safeError = isProduction && error != null
         ? error.runtimeType.toString()
         : error;
-    _sink(level, message, error: safeError, stackTrace: stackTrace);
+    _sinkSafely(
+      level,
+      message,
+      error: safeError,
+      stackTrace: isProduction ? null : stackTrace,
+    );
+  }
+
+  void _sinkSafely(
+    LogLevel level,
+    String message, {
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    try {
+      _sink(level, message, error: error, stackTrace: stackTrace);
+    } catch (_) {
+      // Logging must never disrupt application control flow.
+    }
   }
 }
 

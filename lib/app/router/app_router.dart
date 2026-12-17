@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:smart_runner/app/router/not_found_page.dart';
 import 'package:smart_runner/app/router/route_names.dart';
 import 'package:smart_runner/app/shell/app_shell.dart';
+import 'package:smart_runner/core/logging/app_logger.dart';
 import 'package:smart_runner/features/cards/presentation/pages/card_details_page.dart';
 import 'package:smart_runner/features/cards/presentation/pages/cards_page.dart';
 import 'package:smart_runner/features/closing/presentation/pages/closing_page.dart';
@@ -22,6 +23,7 @@ import 'package:smart_runner/features/today/presentation/pages/today_page.dart';
 GoRouter createAppRouter({
   String initialLocation = RoutePaths.today,
   CardImportService Function()? createImportService,
+  AppLogger Function()? createLogger,
 }) {
   return GoRouter(
     initialLocation: initialLocation,
@@ -94,8 +96,10 @@ GoRouter createAppRouter({
       GoRoute(
         path: RoutePaths.excelImport,
         name: RouteNames.excelImport,
-        builder: (context, state) =>
-            ExcelImportPage(importService: createImportService?.call()),
+        builder: (context, state) => ExcelImportPage(
+          importService: createImportService?.call(),
+          logger: createLogger?.call(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.settings,

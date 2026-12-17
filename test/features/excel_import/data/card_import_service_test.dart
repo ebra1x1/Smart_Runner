@@ -41,6 +41,51 @@ void main() {
 
   tearDown(() => database.close());
 
+  test(
+    'unexpected workbook failures are logged once at the service boundary',
+    () async {
+      final logger = RecordingLogger();
+      final failingService = CardImportService(
+        database: database,
+        currentRunnerCode: 'X25',
+        logger: logger,
+        runner: <T>(T Function() computation) async =>
+            throw StateError('sensitive imported value'),
+      );
+
+      await expectLater(
+        failingService.loadWorkbookAndBuildPreview(
+          bytes: createWorkbook([
+            ['ZIP5', 'RUNNER'],
+            ['12345', 'X25'],
+          ]),
+          fileName: 'sensitive.xlsx',
+        ),
+        throwsStateError,
+      );
+
+      expect(logger.errors, hasLength(1));
+    },
+  );
+
+  test(
+    'expected blocked preview conditions are not logged as unexpected',
+    () async {
+      final logger = RecordingLogger();
+      final blockedService = CardImportService(
+        database: database,
+        logger: logger,
+        runner: <T>(T Function() computation) async => computation(),
+      );
+
+      await expectLater(
+        blockedService.buildPreview(),
+        throwsA(isA<ImportBlockedException>()),
+      );
+      expect(logger.errors, isEmpty);
+    },
+  );
+
   List<List<String>> fileRows(List<List<String>> cards) => [
     ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
     ...cards,

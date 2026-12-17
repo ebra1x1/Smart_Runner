@@ -16,24 +16,43 @@ class AppErrorHandler {
   final AppLogger _logger;
   final bool _isProduction;
 
-  FlutterExceptionHandler? _previousFlutterHandler;
-  ErrorCallback? _previousPlatformHandler;
+  static AppErrorHandler? _installedOwner;
+  static FlutterExceptionHandler? _installedPreviousFlutterHandler;
+  static ErrorCallback? _installedPreviousPlatformHandler;
+  static FlutterExceptionHandler? _installedFlutterHandler;
+  static ErrorCallback? _installedPlatformHandler;
   bool _installed = false;
 
   void install() {
-    if (_installed) return;
-    _previousFlutterHandler = FlutterError.onError;
-    _previousPlatformHandler = PlatformDispatcher.instance.onError;
-    FlutterError.onError = handleFlutterError;
-    PlatformDispatcher.instance.onError = handleAsyncError;
+    if (_installed || identical(_installedOwner, this)) return;
+    if (_installedOwner != null) return;
+    _installedPreviousFlutterHandler = FlutterError.onError;
+    _installedPreviousPlatformHandler = PlatformDispatcher.instance.onError;
+    _installedOwner = this;
+    _installedFlutterHandler = handleFlutterError;
+    _installedPlatformHandler = handleAsyncError;
+    FlutterError.onError = _installedFlutterHandler;
+    PlatformDispatcher.instance.onError = _installedPlatformHandler;
     _installed = true;
   }
 
   void uninstall() {
-    if (!_installed) return;
-    FlutterError.onError = _previousFlutterHandler;
-    PlatformDispatcher.instance.onError = _previousPlatformHandler;
+    if (!_installed || !identical(_installedOwner, this)) return;
+    if (identical(FlutterError.onError, _installedFlutterHandler)) {
+      FlutterError.onError = _installedPreviousFlutterHandler;
+    }
+    if (identical(
+      PlatformDispatcher.instance.onError,
+      _installedPlatformHandler,
+    )) {
+      PlatformDispatcher.instance.onError = _installedPreviousPlatformHandler;
+    }
+    _installedOwner = null;
     _installed = false;
+    _installedPreviousFlutterHandler = null;
+    _installedPreviousPlatformHandler = null;
+    _installedFlutterHandler = null;
+    _installedPlatformHandler = null;
   }
 
   void handleFlutterError(FlutterErrorDetails details) {
@@ -49,7 +68,11 @@ class AppErrorHandler {
     );
     // Keep the full, readable report in the console while developing.
     if (!_isProduction) {
-      FlutterError.presentError(details);
+      try {
+        FlutterError.presentError(details);
+      } catch (_) {
+        // Diagnostics must not replace application error handling.
+      }
     }
   }
 

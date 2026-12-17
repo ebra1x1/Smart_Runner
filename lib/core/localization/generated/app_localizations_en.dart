@@ -106,6 +106,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorUnexpected => 'Something went wrong. Please try again.';
 
   @override
+  String get importUnexpectedError =>
+      'The Excel import could not be completed. Please try again.';
+
+  @override
   String get importSelectFile => 'Select Excel file';
 
   @override

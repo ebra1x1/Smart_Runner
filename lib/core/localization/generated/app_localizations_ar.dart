@@ -106,6 +106,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorUnexpected => 'حدث خطأ غير متوقع. حاول مرة أخرى.';
 
   @override
+  String get importUnexpectedError =>
+      'تعذّر إكمال استيراد ملف Excel. حاول مرة أخرى.';
+
+  @override
   String get importSelectFile => 'اختيار ملف إكسيل';
 
   @override

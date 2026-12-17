@@ -281,6 +281,12 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Please try again.'**
   String get errorUnexpected;
 
+  /// No description provided for @importUnexpectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'The Excel import could not be completed. Please try again.'**
+  String get importUnexpectedError;
+
   /// No description provided for @importSelectFile.
   ///
   /// In en, this message translates to:

@@ -34,6 +34,7 @@
   "notFoundAction": "Back to Today",
   "errorStartup": "The app could not start. Please close it and open it again.",
   "errorUnexpected": "Something went wrong. Please try again.",
+  "importUnexpectedError": "The Excel import could not be completed. Please try again.",
   "importSelectFile": "Select Excel file",
   "importProcessingReading": "Reading Excel file...",
   "importProcessingParsing": "Parsing and validating workbook...",
