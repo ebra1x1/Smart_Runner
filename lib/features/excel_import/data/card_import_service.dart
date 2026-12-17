@@ -702,7 +702,8 @@ class CardImportService implements CardImportRepository {
       var newCards = 0;
       var changedCards = 0;
       var unchangedCards = 0;
-      final presentZip5 = <String>{};
+      final missingProtectionZip5 = <String>{};
+      final missingClearingZip5 = <String>{};
       final snapshotCompanions = <CardSourceSnapshotsCompanion>[];
 
       final rowsToPersist = <SourceCardRow>[
@@ -714,7 +715,10 @@ class CardImportService implements CardImportRepository {
         final isDuplicate = scope.duplicateRows.contains(row);
         final normalizedZip5 = row.normalizedZip5;
         if (normalizedZip5 != null && _isValidZip5(normalizedZip5)) {
-          presentZip5.add(normalizedZip5);
+          missingProtectionZip5.add(normalizedZip5);
+          if (!isMalformedRunner) {
+            missingClearingZip5.add(normalizedZip5);
+          }
         }
         if (isDuplicate) duplicateRows++;
 
@@ -804,9 +808,12 @@ class CardImportService implements CardImportRepository {
         });
       }
 
-      await _clearMissingForPresentCards(presentZip5, preview.runnerCode!);
+      await _clearMissingForPresentCards(
+        missingClearingZip5,
+        preview.runnerCode!,
+      );
       final missingCount = await _markCardsMissingFromLatestFile(
-        presentZip5,
+        missingProtectionZip5,
         preview.runnerCode!,
       );
 

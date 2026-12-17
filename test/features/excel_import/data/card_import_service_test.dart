@@ -443,6 +443,43 @@ void main() {
   );
 
   test(
+    'malformed RUNNER rows preserve existing Missing state and timestamp',
+    () async {
+      await importCards([
+        ['AAAAA', 'X25', 'Original name', 'Bank A Debit'],
+        ['BBBBB', 'X25', 'Present valid', 'Bank B Debit'],
+      ]);
+      final timestamp = DateTime(2020, 1, 2, 3, 4);
+      await (database.update(
+        database.cards,
+      )..where((card) => card.normalizedZip5.equals('AAAAA'))).write(
+        CardsCompanion(
+          custodyStatus: const Value(CustodyStatus.notInLatestFile),
+          isMissingFromLatestSnapshot: const Value(true),
+          updatedAt: Value(timestamp),
+        ),
+      );
+
+      await importer.importFile(
+        fileName: 'malformed-preserves-missing.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+          ['AAAAA', 'X9', 'Malformed changed name', 'Bank Changed'],
+          ['BBBBB', 'X25', 'Valid present', 'Bank B Debit'],
+        ]),
+      );
+
+      final card = await database.cardsDao.findByZip5('AAAAA');
+      expect(card!.customerNameRaw, 'Original name');
+      expect(card.issueTextRaw, 'Bank A Debit');
+      expect(card.runnerRaw, 'X25');
+      expect(card.custodyStatus, CustodyStatus.notInLatestFile);
+      expect(card.isMissingFromLatestSnapshot, isTrue);
+      expect(card.updatedAt, timestamp);
+    },
+  );
+
+  test(
     'a present existing card clears Missing through the valid update path',
     () async {
       await importCards([
