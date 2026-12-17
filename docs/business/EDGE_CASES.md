@@ -37,7 +37,7 @@ Expected behaviour is based **only on confirmed requirements**. Anything else is
 - **Missing:** Next step when no other number exists. Per R2 phone numbers are printed on the card and entered manually.
 
 ## EC-09 Incorrect address
-- **Expected:** Delivery attempt outcome "incorrect/unclear address". The original address is untouched; a local corrected address may be added. No change to official status. (CONFIRMED S)
+- **Expected:** Delivery attempt outcome "incorrect/unclear address". The Original Address and Confirmed Address remain distinct; a Confirmed Address or route/helper address may be added locally when appropriate. No change to official status. (CONFIRMED S; APPROVED D7)
 - **Missing:** Whether the company must be informed and how.
 
 ## EC-10 Customer changes the address
@@ -57,7 +57,7 @@ Expected behaviour is based **only on confirmed requirements**. Anything else is
 - **Missing:** What happens if manual company-like fields differ from the Excel values.
 
 ## EC-14 Conflicting company and local data
-- **Expected:** Local changes are never silently overwritten. Original company address is never overwritten. Both values are kept and shown. (CONFIRMED S)
+- **Expected:** Local address decisions are never silently overwritten by Excel. Original Address, Confirmed Address, and Customer Location remain separate. Valid Excel `ADDRESS` changes update only Original Address. (CONFIRMED S; APPROVED D7)
 - **Missing:** General conflict policy for fields other than address (PROPOSED: show both, local flagged, user chooses).
 
 ## EC-15 Two records with the same possible card identifier

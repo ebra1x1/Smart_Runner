@@ -131,21 +131,26 @@ The snapshot date must be entered by the distributor. It must never be populated
 
 The database must not invent an ordering rule for two successful snapshots with the same selected date. Identical-date ordering remains unresolved.
 
-## Company/branch address history
+## D7 customer address model
 
-The current model has `Cards.companyAddressRaw`, but it represents the company-provided card/customer address in the existing implementation and has no separate company/branch-address history table.
+The approved model requires three separate customer address concepts:
 
-The approved D7 rule concerns a distinct company/branch address, not the customer or route address. The existing model must not be relabeled or reused to implement D7 without a clear schema distinction.
+1. **Original Address** — sourced from Excel `ADDRESS`.
+2. **Confirmed Address** — sourced from direct confirmation by the customer through phone or WhatsApp.
+3. **Customer Location** — optional Google Maps or GPS coordinates.
 
-There is currently no supported implementation for address history. A future schema may add a dedicated company/branch address history entity or equivalent normalized fields. It must preserve:
+The current model has `Cards.companyAddressRaw`, which stores the imported company/customer original address, and `LocalAddresses`, which stores local corrected/route addresses. It does not document or verify all three approved concepts separately, and it has no verified confirmed-address history or customer-location entity.
 
-- the current address;
-- the old address;
-- the new address;
-- the change timestamp; and
-- source `Excel Import`.
+Approved future documentation/data-model requirements:
 
-An empty or invalid imported address must not overwrite the current address. Customer address corrections and route addresses remain separate local data and must not be overwritten by this Excel import rule.
+- Excel `ADDRESS` may update only Original Address when it is valid and non-empty.
+- Empty or invalid Excel addresses must not erase the existing Original Address.
+- Confirmed Address updates are local distributor/customer actions, never Excel updates.
+- A Confirmed Address change must preserve the previous value, new value, change timestamp, and source in Address History.
+- Customer Location must remain independent and optional.
+- Excel re-import must not modify Confirmed Address, Address History, or Customer Location.
+
+These are business requirements, not claims that a migration or schema already exists.
 
 ## Dates
 
@@ -177,7 +182,8 @@ comparison.
 The import transaction writes batch, rows and snapshots only after preview
 validation. Invalid rows are stored as issues only when the user explicitly
 allows them to be excluded. Existing cards retain locally owned fields and
-the first imported company address. Missing runner-owned cards retain their
+the first imported valid Original Address. Confirmed Address, Address History,
+and Customer Location are never modified by Excel re-import. Missing runner-owned cards retain their
 custody state and receive a separate snapshot-missing marker; no official
 lifecycle transition is applied.
 

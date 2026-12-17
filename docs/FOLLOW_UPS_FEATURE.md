@@ -15,8 +15,9 @@ company statuses or create WhatsApp, dialing or notification integrations.
   to `unknown` and newly created attempts require a phone-call or WhatsApp
   selection in the UI.
 - `CardPhones` stores locally added phone numbers.
-- `LocalAddresses` stores corrected addresses; the company address remains
-  immutable.
+- `LocalAddresses` stores local corrected/route addresses. It remains separate
+  from the Excel Original Address, the customer-confirmed address, and
+  optional Customer Location.
 - `Appointments` stores one logical appointment per card. Source and
   `createdVia` are preserved and the address is separate from the company
   address.

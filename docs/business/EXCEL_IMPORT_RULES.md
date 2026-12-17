@@ -12,7 +12,7 @@ Updated after R5 (2026-12-03) and approved Excel import decisions D1-D8 (2026-12
 | `ISSUETXT` | Bank name and card type, e.g. Debit | CONFIRMED (S) |
 | `RUNNER` | Distributor/runner code | CONFIRMED (S). The file may contain cards for other distributors. |
 | `NAME` | Customer full name | CONFIRMED (S) |
-| `ADDRESS` | Original customer address (company-provided, immutable) | CONFIRMED (S) |
+| `ADDRESS` | Original customer address registered by the bank/company. It may be incomplete or outdated and is updated by a valid Excel import. | CONFIRMED (S); approved D7 |
 | `SorResult` | Spec: card status (e.g. Under Delivery). Owner: values look like `29-11-2026 3:30`. | Contradiction → C-02; UNKNOWN (OQ-015) |
 | `SorDate` | Date and time of the most recent custody transfer; 12-hour clock; the only column with a time | CONFIRMED (S, R1, R2, R3) |
 | `CcResult` | Call center result: `عدم رد` · `خارج نطاق الخدمة` · `عدم رد/خارج نطاق الخدمة` · `تأجيل الاتصال` · `أخرى` | CONFIRMED (R1). Whether the list is closed: UNKNOWN (OQ-016) |
@@ -40,7 +40,7 @@ Updated after R5 (2026-12-03) and approved Excel import decisions D1-D8 (2026-12
 | R7 | Statements about column meaning must not be inferred beyond the table above. | CONFIRMED (S) |
 | R8 | Dates are day-month-year without time, except `SorDate` (12-hour time). Keep it raw; no rule depends on the time. | CONFIRMED (R4) |
 | R9 | The file is pulled every day and lists all cards in the distributor's custody at export time. | CONFIRMED (R3) |
-| R10 | Local fields set by the distributor (delivery destination type, appointment, route address, notes, delivery data, voucher and closing status) are never overwritten by an import. | CONFIRMED (S, R5) |
+| R10 | Local fields set by the distributor (delivery destination type, appointment, route address, confirmed address, customer location, address history, notes, delivery data, voucher and closing status) are never overwritten or deleted by an import. | CONFIRMED (S, R5); approved D7 |
 | R11 | Presence in the snapshot and eligibility to update card data are separate decisions. | APPROVED D1-D2 |
 | R12 | A non-empty malformed `RUNNER` is invalid, not an excluded other-distributor row. `X9` is invalid; the configured format is fixed-width, for example `X09`. | APPROVED D3 |
 | R13 | The distributor manually selects the worksheet and snapshot date. Reconciliation is limited to the selected worksheet. | APPROVED D6, D8 |
@@ -57,11 +57,11 @@ Updated after R5 (2026-12-03) and approved Excel import decisions D1-D8 (2026-12
 | **Previously removed card reappears** | The distributor is asked whether to restore it to custody. If confirmed, restore it to the appropriate custody state and record the local restoration action. If declined, keep it Removed. Restore is local and never represents an official bank transfer or automatic reopening of custody. | APPROVED D5 |
 | **Manually added card** | Added by the distributor for custody changes after the file was pulled. Marked as manually added; `Receiving` and `Final` cannot be entered; the distributor sets its start date. A later file with the same `ZIP5` is reconciled into one card; company values come from the file, local data is kept. | CONFIRMED (R3, R4). Other minimum fields: OQ-028 |
 | **Transferred card** | Card age (from `Receiving`) is not reset. `FirstDay` stays; `SorDate` reflects the latest transfer. | CONFIRMED (S, R2); handling of a changed `SorDate` PROPOSED |
-| **Changed company data** | New company values are stored. Previous value should stay retrievable. | Update CONFIRMED; history PROPOSED |
+| **Changed company data** | New company-owned values are stored. For Excel `ADDRESS`, update only Original Address from a valid non-empty value. | Update CONFIRMED; ADDRESS D7 APPROVED |
 | **Changed local data** | Never silently overwritten. | CONFIRMED (S) |
-| **Company vs local conflict** (e.g. address) | Keep both. Original company address stays; local correction shown as an override. Conflicts shown to the user. | CONFIRMED (S) for address; general policy PROPOSED |
-| **Address changed after a customer call** | Local corrected address stored, original kept, later files never overwrite it. The card's company address never changes. | CONFIRMED (S, R4, R5) |
-| **Route address** | A helper address with a distinguishing mark written by the distributor and stored with the card data like the main address; imports never touch it. | CONFIRMED (R5). Relation to the local corrected address: OQ-056 |
+| **Original Address conflict** | Keep the Excel `ADDRESS` value as the Original Address. If it is valid and non-empty, import it there; do not use it to overwrite a Confirmed Address or Customer Location. | APPROVED D7 |
+| **Confirmed Address changed after a customer call** | Store the new address as the current Confirmed Address, preserve the previous value in Address History with timestamp and source, and never let a later Excel import overwrite or delete it. | APPROVED D7 |
+| **Route address** | A helper address with a distinguishing mark written by the distributor and used for route planning. It remains separate from Original Address and Confirmed Address; imports never touch it. | CONFIRMED (R5). Relation to the local corrected address: OQ-056 |
 | **Duplicate card references** | Continue the import. Report the duplicate ZIP5 in the aggregated validation summary. Count valid duplicated ZIP5 values as present, but do not create or update a card from any duplicate row. | APPROVED D2 |
 | **Unknown columns** | Preserve and expose for mapping. | CONFIRMED (S) |
 | **Missing values** | Missing `ZIP5` rejects presence and update. Missing or malformed `RUNNER` rejects presence and update. Empty `RUNNER` remains invalid. | APPROVED D1-D3 |
@@ -140,18 +140,42 @@ Update the last successful snapshot date only after the entire import transactio
 
 No ordering rule is defined for snapshots with identical dates. This ambiguity remains unresolved and must not be resolved by guessing or adding a hidden ordering rule.
 
-## 10. Company/branch address
+## 10. D7 customer address management
 
-This rule concerns the company/branch address, not the customer's local or route address.
+D7 defines three separate customer address concepts:
 
-A valid non-empty new company/branch address may update the current company/branch address. Historical addresses remain available. Each valid change records:
+### A. Original Address
 
-- the old address;
+- Source: the Excel `ADDRESS` column.
+- Represents the address originally registered by the bank/company.
+- May be incomplete, outdated, or inaccurate.
+- A valid, non-empty Excel address updates the Original Address.
+- An empty or invalid Excel address must not erase or overwrite an existing Original Address.
+- The Original Address is the bank/company record, not necessarily the address used for actual delivery.
+
+### B. Confirmed Address
+
+- Source: the distributor obtains it directly from the customer by phone call or WhatsApp.
+- Represents the detailed address confirmed by the customer.
+- It is the primary address used for delivery and route planning.
+- Excel Import must never create, overwrite, or delete it.
+- When the distributor confirms a new address, the previous Confirmed Address must remain in Address History and the new value becomes the current Confirmed Address.
+
+Address History must preserve, for each Confirmed Address change:
+
+- the previous address;
 - the new address;
 - the change timestamp; and
-- the source `Excel Import`.
+- the source.
 
-An empty or invalid address must never overwrite the current company/branch address.
+### C. Customer Location
+
+- Source: an optional Google Maps link or GPS coordinates provided by the customer.
+- Represents the customer's geographic location for navigation and route planning.
+- It is independent of Original Address and Confirmed Address.
+- Excel Import must never overwrite or delete it.
+
+Re-importing Excel must not modify Confirmed Address, Address History, or Customer Location.
 
 ## 11. Blocking questions
 
@@ -270,7 +294,7 @@ D1-D8 are approved business decisions. They are not all implemented yet:
 - D4 requires an unconditional zero-identifiable-card block.
 - D5 requires a local restore prompt for previously Removed cards.
 - D6 requires reconciliation safety for the selected worksheet.
-- D7 requires company/branch address history and the source `Excel Import`.
+- D7 separates Original Address, Confirmed Address, and Customer Location. It requires Original Address updates only from valid Excel `ADDRESS` values and preserves Confirmed Address history and Customer Location from Excel re-imports.
 - D8 requires a manually selected snapshot date, older-snapshot confirmation, and transaction-success date update.
 
 The current importer supports parts of D1-D3 and D6 in preview/code at varying levels, but the implementation must be verified and completed according to these exact documented rules before they are considered implemented.

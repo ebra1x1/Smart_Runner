@@ -50,7 +50,7 @@ Illustration (PROPOSED, derived from the rules above, to be confirmed with the o
 | D4 | The bank period varies per bank and card type and equals `Final` − `Receiving`. | CONFIRMED (R1, R2) |
 | D5 | A mandatory appointment that the distributor cannot keep and the customer is not reached: the distributor chooses to return the card to the company or keep it while time remains. The R1 flow (Returned status + inform group supervisor) is optional. | CONFIRMED (R1, R4, R5); C-09 resolved |
 | D6 | Appointments are not in the Excel; the distributor marks them manually. | CONFIRMED (R3, R4) |
-| D7 | `SorDate` is the latest custody transfer, not the start of card age. | CONFIRMED (S, R2) |
+| DL-7 | `SorDate` is the latest custody transfer, not the start of card age. | CONFIRMED (S, R2) |
 | D8 | The count starts at `SorDate`, counting that day as day 1, in working days. | CONFIRMED (R3, R4, R5) |
 | D9 | A Returned card the company re-issues is counted again from its new `SorDate`. | CONFIRMED (R3) |
 | D10 | A card the distributor holds does not receive a new appointment from the company; the distributor may move it after agreeing another day with the customer. | CONFIRMED (R3, R4) |

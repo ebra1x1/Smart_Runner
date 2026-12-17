@@ -25,7 +25,7 @@ The page receives `onOpenCard`, so the feature never imports the router.
 - Cards missing from the latest file keep their place, with an icon + text badge and an explicit "this does not mean delivered or returned" hint.
 - Missing cards can be selected individually or in bulk from the currently loaded list; bulk removal is confirmed and atomically marks eligible cards removed without deleting their local data.
 - The in-custody count includes cards awaiting missing-file review; the missing count is a subset, not a separate removed-card count.
-- Details: company data (raw, exactly as imported), custody, then local data (notes, corrected/route addresses, phones, appointment, attempt counts, closing/voucher) shown only when it exists.
+- Details: company data (raw, exactly as imported), custody, then local data (notes, corrected/route addresses, phones, appointment, attempt counts, closing/voucher) shown only when it exists. Address presentation must keep Original Address, Confirmed Address, and Customer Location separate.
 
 ## Follow-up summaries and filters
 

@@ -76,7 +76,7 @@ The import work includes:
 - More detailed validation summaries/messages.
 - Tests covering parser, import scope, repository/service behavior, and UI-related behavior.
 
-### Recent commits reviewed
+### Relevant commits to inspect
 
 - `520047c` — `fix(excel-import): harden workbook handling and header row updates`
 - `1bd1a49` — `feat: enhance Excel import validation with detailed error messages and summaries`
@@ -119,20 +119,20 @@ The following decisions are approved and take precedence over older conflicting 
 - **D4 — Zero identifiable cards:** block the entire import if the selected scope has no valid ZIP5 with a valid matching distributor code. No card, snapshot, or Missing status may change. No low-count threshold or additional confirmation is permitted.
 - **D5 — Previously Removed cards:** when a Removed card reappears, ask whether to restore custody. If confirmed, restore locally and record the action; if declined, keep Removed. Never describe restoration as an official bank transfer.
 - **D6 — Selected worksheet:** only the distributor-selected worksheet is imported and reconciled. Unselected worksheets must not cause Missing marks.
-- **D7 — Company/branch address:** update the current company/branch address only for a valid new non-empty address. Preserve history and record old address, new address, change timestamp, and source `Excel Import`. This is not the customer or route address.
+- **D7 — Customer address management:** Excel `ADDRESS` updates only the bank/company's Original Address when it is valid and non-empty. Confirmed Address is obtained from the customer and is never overwritten by Excel; changing it preserves the previous value in Address History with timestamp and source. Customer Location is optional Google Maps/GPS data and remains independent. Re-importing Excel never modifies Confirmed Address, Address History, or Customer Location.
 - **D8 — Snapshot date:** ask for the Excel snapshot extraction date, store it on the successful import, compare it with the last successful snapshot date, and require explicit confirmation for an older date. Update the last successful date only after the transaction succeeds. No substitute date or identical-date ordering rule is permitted.
 
 Presence versus update eligibility is explicit:
 
-| Row condition | Present | Update card |
-|---|---:|---:|
-| Valid unique ZIP5, valid RUNNER, all fields valid | Yes | Yes |
-| Valid unique ZIP5, another field invalid | Yes | No |
-| Valid duplicate ZIP5 | Yes | No |
-| Invalid/missing ZIP5 | No | No |
-| Malformed RUNNER | No | No |
-| Other distributor | Excluded | No |
-| Empty RUNNER | No | No |
+| Row condition                                     |  Present | Update card |
+| ------------------------------------------------- | -------: | ----------: |
+| Valid unique ZIP5, valid RUNNER, all fields valid |      Yes |         Yes |
+| Valid unique ZIP5, another field invalid          |      Yes |          No |
+| Valid duplicate ZIP5                              |      Yes |          No |
+| Invalid/missing ZIP5                              |       No |          No |
+| Malformed RUNNER                                  |       No |          No |
+| Other distributor                                 | Excluded |          No |
+| Empty RUNNER                                      |       No |          No |
 
 Import safety also requires exact-workbook, selected-sheet, header-row, mapping, and snapshot-date confirmation inputs. Changing any input invalidates affected confirmations. Local import or restoration never represents official bank completion.
 
@@ -145,7 +145,7 @@ Excel Import parsing, preview, card merge, reconciliation, and transactional per
 - zero-identifiable-card blocking requires implementation;
 - Removed-card restoration requires implementation;
 - selected-sheet reconciliation safety requires implementation/verification;
-- company/branch address history requires a future schema and workflow;
+- customer address data separation and history require a future schema and workflow;
 - manually selected snapshot dates require implementation and a future schema field.
 
 ## 7. Next Required Step
@@ -160,17 +160,17 @@ Start by:
 2. Read the project `docs/` thoroughly. These documents contain agreed business rules and must take precedence over assumptions.
 3. Review the full diffs for `520047c`, `1bd1a49`, and `e056763`, then inspect the related parser, import service, preview UI, models, and tests.
 4. Verify the known safety points:
-   - Rows with a blank `RUNNER` must not be treated as cards belonging to the configured runner or as evidence that the runner has cards in the snapshot.
-   - Manual column mappings must use the actual `columnIndex`, so duplicate header names do not map to the wrong column.
-   - Conflicting/ambiguous mappings must block committing the import.
-   - Manual header-row selection must validate the row number, invalidate stale parse/preview state, and re-parse consistently.
-   - Validation feedback for large workbooks must be summarized; do not render thousands of individual warnings in the UI.
-   - Invalid rows must not silently become valid imported cards, and import must remain transactional/safe.
-   - Valid ZIP5 rows with unrelated invalid fields remain present but are not updated.
-   - Duplicate ZIP5 rows remain present for reconciliation but cannot create or update cards.
-   - Malformed RUNNER values are invalid and aggregated.
-   - A zero-identifiable-card scope blocks all database changes.
-   - Selected-worksheet reconciliation, Removed-card restoration, company/branch address history, and snapshot-date handling reflect D5-D8.
+    - Rows with a blank `RUNNER` must not be treated as cards belonging to the configured runner or as evidence that the runner has cards in the snapshot.
+    - Manual column mappings must use the actual `columnIndex`, so duplicate header names do not map to the wrong column.
+    - Conflicting/ambiguous mappings must block committing the import.
+    - Manual header-row selection must validate the row number, invalidate stale parse/preview state, and re-parse consistently.
+    - Validation feedback for large workbooks must be summarized; do not render thousands of individual warnings in the UI.
+    - Invalid rows must not silently become valid imported cards, and import must remain transactional/safe.
+    - Valid ZIP5 rows with unrelated invalid fields remain present but are not updated.
+    - Duplicate ZIP5 rows remain present for reconciliation but cannot create or update cards.
+    - Malformed RUNNER values are invalid and aggregated.
+    - A zero-identifiable-card scope blocks all database changes.
+    - Selected-worksheet reconciliation, Removed-card restoration, customer address management, and snapshot-date handling reflect D5-D8.
 5. Add or adjust regression tests for every confirmed issue.
 6. Run formatting, static analysis, and the relevant/full test suite. Fix regressions introduced by the task.
 7. If a representative real Excel file is available, verify the full flow: load → detect/select sheet and header row → map columns → preview → validate → commit → inspect resulting database state.
@@ -193,6 +193,6 @@ Start by:
 ## 9. Unresolved Decisions
 
 - The ordering rule for successful imports with identical manually selected snapshot dates is unresolved.
-- The implementation-specific company/branch address history schema is deferred; do not modify migrations or infer a customer-address change from D7.
+- The implementation-specific schema for Original Address, Confirmed Address, Address History, and Customer Location is deferred; do not modify migrations or infer another address entity not defined by D7.
 - The exact local structure for recording Removed-card restoration remains to be designed and implemented.
 - OQ-047, OQ-052, OQ-053, and OQ-058 remain unresolved and must not be guessed.

@@ -154,9 +154,19 @@ update card data.
 
 Approved D1-D8 are business requirements. The current implementation's verified behavior must
 not be overstated: malformed RUNNER scope, zero-card blocking, duplicate presence handling,
-selected-sheet reconciliation safety, Removed-card restoration, company/branch address history,
+selected-sheet reconciliation safety, Removed-card restoration, customer address management,
 and manually selected snapshot dates require implementation verification or future development
 before they are considered complete.
+
+The approved customer address model separates:
+
+- **Original Address:** the Excel `ADDRESS` value for the bank/company's original record;
+- **Confirmed Address:** the customer-confirmed delivery address, maintained by the distributor;
+- **Customer Location:** optional Google Maps/GPS coordinates, independent of both addresses.
+
+This separation is a business requirement. The current `LocalAddresses`/`Cards.companyAddressRaw`
+model must not be assumed to implement all three concepts. Confirmed Address history and
+Customer Location are not currently verified as implemented data features.
 
 ## 13. Task 6 follow-ups feature
 
