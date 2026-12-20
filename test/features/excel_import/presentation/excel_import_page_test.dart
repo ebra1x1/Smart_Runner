@@ -430,6 +430,7 @@ void main() {
       find.textContaining('Previous successful snapshot date'),
       findsWidgets,
     );
+    expect(tester.widget<FilledButton>(commitFinder).onPressed, isNull);
 
     final batchesBeforeCancel = await database
         .select(database.importBatches)
@@ -451,6 +452,7 @@ void main() {
     );
     await tester.ensureVisible(retryCommitFinder);
     await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(retryCommitFinder).onPressed, isNotNull);
     await tester.tap(retryCommitFinder);
     await tester.pumpAndSettle();
     expect(find.text(l10n.olderSnapshotTitle), findsOneWidget);

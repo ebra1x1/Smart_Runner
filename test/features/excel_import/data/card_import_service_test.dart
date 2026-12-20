@@ -1029,6 +1029,24 @@ void main() {
   );
 
   test('future snapshot date is rejected before writing', () async {
+    await database.cardsDao.addManualCard(
+      zip5Raw: 'EXIST',
+      normalizedZip5: 'EXIST',
+      custodyStart: DateTime.utc(2024, 1, 1),
+    );
+    await database
+        .into(database.importBatches)
+        .insert(
+          ImportBatchesCompanion.insert(
+            sourceFileName: const Value('existing.xlsx'),
+            snapshotDate: Value(DateTime.utc(2024, 1, 1)),
+            runnerCode: const Value('X25'),
+            sheetKind: ImportSheetKind.cards,
+            status: ImportBatchStatus.completed,
+          ),
+        );
+    final cardsBefore = await database.select(database.cards).get();
+    final batchesBefore = await database.select(database.importBatches).get();
     final tomorrow = DateTime.now().add(const Duration(days: 1));
     await expectLater(
       importer.importFile(
@@ -1041,7 +1059,91 @@ void main() {
       ),
       throwsA(isA<FutureSnapshotDateException>()),
     );
-    expect(await database.select(database.importBatches).get(), isEmpty);
-    expect(await database.select(database.cards).get(), isEmpty);
+    expect(
+      await database.select(database.importBatches).get(),
+      hasLength(batchesBefore.length),
+    );
+    final cardsAfter = await database.select(database.cards).get();
+    expect(cardsAfter, hasLength(cardsBefore.length));
+    expect(cardsAfter.single, cardsBefore.single);
+  });
+
+  test('today snapshot date is accepted', () async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    await importer.importFile(
+      fileName: 'today.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+        ['AAAAA', 'X25', 'A', 'Debit'],
+      ]),
+      snapshotDate: today,
+    );
+
+    final completed = (await database.select(database.importBatches).get())
+        .where((batch) => batch.status == ImportBatchStatus.completed)
+        .toList();
+    expect(completed, hasLength(1));
+    expect(completed.single.snapshotDate?.year, today.year);
+    expect(completed.single.snapshotDate?.month, today.month);
+    expect(completed.single.snapshotDate?.day, today.day);
+    expect(await database.select(database.cards).get(), isNotEmpty);
+  });
+
+  test(
+    'past snapshot date is accepted when there is no newer success',
+    () async {
+      await importer.importFile(
+        fileName: 'past.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+          ['AAAAA', 'X25', 'A', 'Debit'],
+        ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
+      );
+
+      final completed = (await database.select(database.importBatches).get())
+          .where((batch) => batch.status == ImportBatchStatus.completed)
+          .toList();
+      expect(completed, hasLength(1));
+      expect(completed.single.snapshotDate, DateTime.utc(2024, 1, 1));
+    },
+  );
+
+  test('only completed snapshots affect latest snapshot date', () async {
+    await database
+        .into(database.importBatches)
+        .insert(
+          ImportBatchesCompanion.insert(
+            sourceFileName: const Value('in-progress.xlsx'),
+            snapshotDate: Value(DateTime.utc(2025, 1, 1)),
+            runnerCode: const Value('X25'),
+            sheetKind: ImportSheetKind.cards,
+            status: ImportBatchStatus.inProgress,
+          ),
+        );
+
+    await importer.importFile(
+      fileName: 'completed.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+        ['AAAAA', 'X25', 'A', 'Debit'],
+      ]),
+      snapshotDate: DateTime.utc(2024, 4, 1),
+    );
+    await importer.importFile(
+      fileName: 'newer-than-completed.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+        ['AAAAA', 'X25', 'A', 'Debit'],
+      ]),
+      snapshotDate: DateTime.utc(2024, 5, 1),
+    );
+
+    final batches = await database.select(database.importBatches).get();
+    expect(
+      batches.where((batch) => batch.status == ImportBatchStatus.completed),
+      hasLength(2),
+    );
   });
 }
