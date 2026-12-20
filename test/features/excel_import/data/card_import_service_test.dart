@@ -10,12 +10,16 @@ import 'package:smart_runner/features/excel_import/data/card_import_service.dart
 
 import '../../../helpers/test_helpers.dart';
 
-Uint8List createWorkbook(List<List<String>> rows) {
+Uint8List createWorkbook(List<List<String?>> rows) {
   final workbook = xlsx.Excel.createExcel();
   final sheet = workbook[workbook.getDefaultSheet()!];
   for (final row in rows) {
     sheet.appendRow(
-      row.map<xlsx.CellValue?>((cell) => xlsx.TextCellValue(cell)).toList(),
+      row
+          .map<xlsx.CellValue?>(
+            (cell) => cell == null ? null : xlsx.TextCellValue(cell),
+          )
+          .toList(),
     );
   }
   return Uint8List.fromList(workbook.encode()!);
@@ -1145,5 +1149,185 @@ void main() {
       batches.where((batch) => batch.status == ImportBatchStatus.completed),
       hasLength(2),
     );
+  });
+
+  test('valid address updates existing card and changed count', () async {
+    await importer.importFile(
+      fileName: 'old-address.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+        ['AAAAA', 'X25', 'A', 'Old Address'],
+      ]),
+      snapshotDate: DateTime.utc(2024, 1, 1),
+    );
+
+    final summary = await importer.importFile(
+      fileName: 'new-address.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+        ['AAAAA', 'X25', 'A', 'New Address'],
+      ]),
+      snapshotDate: DateTime.utc(2024, 1, 1),
+    );
+
+    final card = (await database.select(database.cards).get()).single;
+    expect(card.companyAddressRaw, 'New Address');
+    expect(summary.changedCards, 1);
+  });
+
+  test('same address does not change card or changed count', () async {
+    await importer.importFile(
+      fileName: 'first.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+        ['AAAAA', 'X25', 'A', 'Cairo'],
+      ]),
+      snapshotDate: DateTime.utc(2024, 1, 1),
+    );
+
+    final summary = await importer.importFile(
+      fileName: 'second.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+        ['AAAAA', 'X25', 'A', 'Cairo'],
+      ]),
+      snapshotDate: DateTime.utc(2024, 1, 1),
+    );
+
+    final card = (await database.select(database.cards).get()).single;
+    expect(card.companyAddressRaw, 'Cairo');
+    expect(summary.changedCards, 0);
+  });
+
+  test('blank addresses preserve existing original address', () async {
+    await importer.importFile(
+      fileName: 'first.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+        ['AAAAA', 'X25', 'A', 'Existing Address'],
+      ]),
+      snapshotDate: DateTime.utc(2024, 1, 1),
+    );
+
+    for (final address in <String?>[null, '', '   ']) {
+      final summary = await importer.importFile(
+        fileName: 'blank-$address.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+          ['AAAAA', 'X25', 'A', address],
+        ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
+      );
+      final card = (await database.select(database.cards).get()).single;
+      expect(card.companyAddressRaw, 'Existing Address');
+      expect(summary.changedCards, 0);
+    }
+  });
+
+  test('non-empty addresses are accepted and trimmed', () async {
+    for (final (address, expected) in <(String, String)>[
+      ('-', '-'),
+      ('N/A', 'N/A'),
+      ('???', '???'),
+      (' Cairo ', 'Cairo'),
+    ]) {
+      await importer.importFile(
+        fileName: '$expected.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+          ['AAAAA', 'X25', 'A', address],
+        ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
+      );
+      final card = (await database.select(database.cards).get()).single;
+      expect(card.companyAddressRaw, expected);
+    }
+  });
+
+  test('new cards import without requiring a valid address', () async {
+    for (final (zip, address) in <(String, String?)>[
+      ('AAAAA', 'Valid Address'),
+      ('BBBBB', null),
+      ('CCCCC', ''),
+      ('DDDDD', '   '),
+    ]) {
+      await importer.importFile(
+        fileName: '$zip.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+          [zip, 'X25', 'A', address],
+        ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
+      );
+    }
+
+    final cards = await database.select(database.cards).get();
+    expect(cards, hasLength(4));
+    expect(
+      cards
+          .singleWhere((card) => card.normalizedZip5 == 'AAAAA')
+          .companyAddressRaw,
+      'Valid Address',
+    );
+    for (final zip in ['BBBBB', 'CCCCC', 'DDDDD']) {
+      expect(
+        cards
+            .singleWhere((card) => card.normalizedZip5 == zip)
+            .companyAddressRaw,
+        isNull,
+      );
+    }
+  });
+
+  test('address import leaves local addresses unchanged', () async {
+    await importer.importFile(
+      fileName: 'first.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+        ['AAAAA', 'X25', 'A', 'Old Address'],
+      ]),
+      snapshotDate: DateTime.utc(2024, 1, 1),
+    );
+    final card = (await database.select(database.cards).get()).single;
+    await database
+        .into(database.localAddresses)
+        .insert(
+          LocalAddressesCompanion.insert(
+            cardId: card.id,
+            kind: LocalAddressKind.corrected,
+            address: 'Local Address',
+          ),
+        );
+
+    await importer.importFile(
+      fileName: 'second.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+        ['AAAAA', 'X25', 'A', 'New Address'],
+      ]),
+      snapshotDate: DateTime.utc(2024, 1, 1),
+    );
+
+    final updated = (await database.select(database.cards).get()).single;
+    final localAddresses = await database.select(database.localAddresses).get();
+    expect(updated.companyAddressRaw, 'New Address');
+    expect(localAddresses, hasLength(1));
+    expect(localAddresses.single.address, 'Local Address');
+  });
+
+  test('raw import data preserves surrounding address whitespace', () async {
+    await importer.importFile(
+      fileName: 'raw-address.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+        ['AAAAA', 'X25', 'A', '  Cairo  '],
+      ]),
+      snapshotDate: DateTime.utc(2024, 1, 1),
+    );
+
+    final card = (await database.select(database.cards).get()).single;
+    final importRow = (await database.select(database.importRows).get()).single;
+    expect(card.companyAddressRaw, 'Cairo');
+    expect(importRow.rawJson, contains('  Cairo  '));
   });
 }

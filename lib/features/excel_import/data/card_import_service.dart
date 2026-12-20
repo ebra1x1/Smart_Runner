@@ -1045,7 +1045,7 @@ class CardImportService implements CardImportRepository {
             issueTextRaw: Value(row.value('ISSUETXT')),
             runnerRaw: Value(row.value('RUNNER')),
             customerNameRaw: Value(row.value('NAME')),
-            companyAddressRaw: Value(row.value('ADDRESS')),
+            companyAddressRaw: Value(_trimmedAddress(row)),
             sorResultRaw: Value(row.value('SorResult')),
             sorDateRaw: Value(row.value('SorDate')),
             sorDate: Value(row.sorDate),
@@ -1085,10 +1085,7 @@ class CardImportService implements CardImportRepository {
         existing.issueTextRaw,
         row.value('ISSUETXT'),
       ),
-      companyAddressRaw:
-          existing.companyAddressRaw == null && row.value('ADDRESS') != null
-          ? Value(row.value('ADDRESS'))
-          : const Value.absent(),
+      companyAddressRaw: _addressUpdate(existing.companyAddressRaw, row),
       runnerRaw: _nullableRawUpdate(existing.runnerRaw, row.value('RUNNER')),
       customerNameRaw: _nullableRawUpdate(
         existing.customerNameRaw,
@@ -1241,11 +1238,24 @@ class CardImportService implements CardImportRepository {
     return Value(incoming);
   }
 
+  String? _trimmedAddress(SourceCardRow row) {
+    final address = row.value('ADDRESS')?.trim();
+    return address == null || address.isEmpty ? null : address;
+  }
+
+  Value<String?> _addressUpdate(String? existing, SourceCardRow row) {
+    final incoming = _trimmedAddress(row);
+    if (incoming == null || incoming == existing) {
+      return const Value.absent();
+    }
+    return Value(incoming);
+  }
+
   bool _hasCompanyChange(Card existing, SourceCardRow row) {
+    final incomingAddress = _trimmedAddress(row);
     final incoming = <String?>[
       row.value('ISSUE'),
       row.value('ISSUETXT'),
-      row.value('ADDRESS'),
       row.value('RUNNER'),
       row.value('NAME'),
       row.value('SorResult'),
@@ -1260,18 +1270,19 @@ class CardImportService implements CardImportRepository {
     ];
     return (incoming[0] != null && existing.issueRaw != incoming[0]) ||
         (incoming[1] != null && existing.issueTextRaw != incoming[1]) ||
-        (existing.companyAddressRaw == null && incoming[2] != null) ||
-        (incoming[3] != null && existing.runnerRaw != incoming[3]) ||
-        (incoming[4] != null && existing.customerNameRaw != incoming[4]) ||
-        (incoming[5] != null && existing.sorResultRaw != incoming[5]) ||
-        (incoming[6] != null && existing.sorDateRaw != incoming[6]) ||
-        (incoming[7] != null && existing.ccResultRaw != incoming[7]) ||
-        (incoming[8] != null && existing.ccAppRaw != incoming[8]) ||
-        (incoming[9] != null && existing.issueTypeRaw != incoming[9]) ||
-        (incoming[10] != null && existing.receivingRaw != incoming[10]) ||
-        (incoming[11] != null && existing.firstDayRaw != incoming[11]) ||
-        (incoming[12] != null && existing.finalRaw != incoming[12]) ||
-        (incoming[13] != null && existing.finalGovRaw != incoming[13]);
+        (incomingAddress != null &&
+            existing.companyAddressRaw != incomingAddress) ||
+        (incoming[2] != null && existing.runnerRaw != incoming[2]) ||
+        (incoming[3] != null && existing.customerNameRaw != incoming[3]) ||
+        (incoming[4] != null && existing.sorResultRaw != incoming[4]) ||
+        (incoming[5] != null && existing.sorDateRaw != incoming[5]) ||
+        (incoming[6] != null && existing.ccResultRaw != incoming[6]) ||
+        (incoming[7] != null && existing.ccAppRaw != incoming[7]) ||
+        (incoming[8] != null && existing.issueTypeRaw != incoming[8]) ||
+        (incoming[9] != null && existing.receivingRaw != incoming[9]) ||
+        (incoming[10] != null && existing.firstDayRaw != incoming[10]) ||
+        (incoming[11] != null && existing.finalRaw != incoming[11]) ||
+        (incoming[12] != null && existing.finalGovRaw != incoming[12]);
   }
 }
 
