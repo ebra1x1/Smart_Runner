@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:excel/excel.dart' as xlsx;
@@ -1330,4 +1332,69 @@ void main() {
     expect(card.companyAddressRaw, 'Cairo');
     expect(importRow.rawJson, contains('  Cairo  '));
   });
+
+  test(
+    'persisted source snapshot preserves raw row when address is updated',
+    () async {
+      await importer.importFile(
+        fileName: 'first-address.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+          ['AAAAA', 'X25', 'Original name', 'Old Address'],
+        ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
+      );
+
+      await importer.importFile(
+        fileName: 'updated-address.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+          ['AAAAA', 'X25', 'Original name', '  Cairo  '],
+        ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
+      );
+
+      final card = (await database.select(database.cards).get()).single;
+      final snapshots = await database
+          .select(database.cardSourceSnapshots)
+          .get();
+      final latestSnapshot = snapshots.last;
+      final rawRow = jsonDecode(latestSnapshot.rawJson) as Map<String, dynamic>;
+
+      expect(card.companyAddressRaw, 'Cairo');
+      expect(rawRow['ADDRESS'], '  Cairo  ');
+      expect(rawRow['ZIP5'], 'AAAAA');
+      expect(rawRow['RUNNER'], 'X25');
+      expect(rawRow['NAME'], 'Original name');
+    },
+  );
+
+  test(
+    'valid address fills existing card with null company address and counts changed',
+    () async {
+      await importer.importFile(
+        fileName: 'null-address.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+          ['AAAAA', 'X25', 'A', null],
+        ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
+      );
+      final existing = (await database.select(database.cards).get()).single;
+      expect(existing.companyAddressRaw, isNull);
+
+      final summary = await importer.importFile(
+        fileName: 'incoming-address.xlsx',
+        bytes: createWorkbook([
+          ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS'],
+          ['AAAAA', 'X25', 'A', '  New Address  '],
+        ]),
+        snapshotDate: DateTime.utc(2024, 1, 1),
+      );
+
+      final updated = (await database.select(database.cards).get()).single;
+      expect(updated.companyAddressRaw, 'New Address');
+      expect(summary.changedCards, 1);
+    },
+  );
 }
