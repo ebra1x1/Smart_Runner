@@ -264,6 +264,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get futureSnapshotDateError =>
+      'لا يمكن أن يكون تاريخ اللقطة في المستقبل. يرجى اختيار اليوم أو تاريخًا سابقًا.';
+
+  @override
   String get olderSnapshotTitle => 'تاريخ لقطة أقدم';
 
   @override

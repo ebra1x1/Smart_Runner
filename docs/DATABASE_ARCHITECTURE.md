@@ -124,13 +124,17 @@ preserved in reconciliation, preview, duplicate resolution, joined batch sheetNa
 mapping JSON. The import batch must retain selected sheet names and must not reconcile
 against unselected worksheets.
 
-The implementation currently stores `ImportBatches.sourceFileName`, `sheetName`, runner scope, row counts, mapping JSON, and status. It does not currently have a snapshot-extraction date or a last-successful-snapshot-date field.
+The implementation stores the selected snapshot date on import batches, including successful
+imports, and determines the latest successful snapshot date from completed card batches rather
+than from failed or in-progress imports. The snapshot date is required and manually selected by
+the distributor; it must never be populated from file creation/modification metadata, `SorDate`,
+`Receiving`, or `FirstDay`. Future dates are rejected. An older selected date requires explicit
+confirmation; declining cancels the transaction. The date and other batch changes are committed
+in the same transaction, and failed imports do not advance the latest successful snapshot date.
 
-Approved future requirement: add an explicitly selected snapshot date to the successful import record and retain the last successfully imported snapshot date outside or beside batch data. These values must be updated only after the complete Drift transaction succeeds.
-
-The snapshot date must be entered by the distributor. It must never be populated from file creation/modification metadata, `SorDate`, `Receiving`, or `FirstDay`. An older selected date requires explicit confirmation; decline cancels the transaction.
-
-The database must not invent an ordering rule for two successful snapshots with the same selected date. Identical-date ordering remains unresolved.
+This D8 behavior is implemented. The database must not invent an ordering rule for two successful
+snapshots with the same selected date. Identical-date ordering remains unresolved. This does not
+mark unrelated D1-D7 requirements as complete.
 
 ## D7 customer address model
 

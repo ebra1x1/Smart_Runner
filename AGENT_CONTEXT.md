@@ -120,7 +120,7 @@ The following decisions are approved and take precedence over older conflicting 
 - **D5 — Previously Removed cards:** when a Removed card reappears, ask whether to restore custody. If confirmed, restore locally and record the action; if declined, keep Removed. Never describe restoration as an official bank transfer.
 - **D6 — Selected worksheets:** the distributor may select one or more worksheets. Only selected worksheets are imported and reconciled and define the complete scope. Unselected sheets have zero impact, except cards present only there may be flagged Missing as absent from the selected scope; this never changes custody. Preserve tick order.
 - **D7 — Customer address management:** Excel `ADDRESS` updates only the bank/company's Original Address when it is valid and non-empty. Confirmed Address is obtained from the customer and is never overwritten by Excel; changing it preserves the previous value in Address History with timestamp and source. Customer Location is optional Google Maps/GPS data and remains independent. Re-importing Excel never modifies Confirmed Address, Address History, or Customer Location.
-- **D8 — Snapshot date:** ask for the Excel snapshot extraction date, store it on the successful import, compare it with the last successful snapshot date, and require explicit confirmation for an older date. Update the last successful date only after the transaction succeeds. No substitute date or identical-date ordering rule is permitted.
+- **D8 — Snapshot date:** the distributor manually selects a required snapshot extraction date. Future dates are rejected, the date is stored with successful imports, and an older date requires explicit confirmation. The latest successful snapshot date advances only after a successful completed import; failed imports do not advance it. No substitute date or identical-date ordering rule is permitted. The ordering rule for successful imports with identical manually selected snapshot dates remains unresolved.
 
 Presence versus update eligibility is explicit:
 
@@ -139,7 +139,7 @@ Import safety also requires exact-workbook, selected-sheet, header-row, mapping,
 
 ## 6. Current Development Position
 
-Excel Import parsing, preview, card merge, reconciliation, and transactional persistence are implemented and have focused tests. D1-D8 are approved business requirements, but not every rule is currently implemented or verified:
+Excel Import parsing, preview, card merge, reconciliation, and transactional persistence are implemented and have focused tests. D1-D8 are approved business requirements, but not every rule is currently implemented or verified. D8 snapshot-date handling is implemented for manual required selection, future-date rejection, successful-batch storage, older-date confirmation, and failed-import latest-date behavior; ordering for identical selected dates remains unresolved:
 
 - malformed RUNNER handling and aggregated scope behavior require verification;
 - duplicate presence handling requires verification against D2;
@@ -147,7 +147,7 @@ Excel Import parsing, preview, card merge, reconciliation, and transactional per
 - Removed-card restoration requires implementation;
 - selected-sheet reconciliation safety requires implementation/verification;
 - customer address data separation and history require a future schema and workflow;
-- manually selected snapshot dates require implementation and a future schema field.
+- D1-D7 completion must not be inferred from D8 implementation.
 
 ## 7. Next Required Step
 

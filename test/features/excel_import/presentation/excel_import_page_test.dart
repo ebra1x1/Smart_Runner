@@ -150,6 +150,21 @@ class _RecordingImportService extends CardImportService {
   }
 }
 
+class _FutureSnapshotImportService extends CardImportService {
+  _FutureSnapshotImportService({required super.database})
+    : super(currentRunnerCode: 'X25', runner: _synchronousRunner);
+
+  @override
+  Future<ImportCommitSummary> importFile({
+    required Uint8List bytes,
+    required String fileName,
+    required DateTime snapshotDate,
+    bool confirmOlderSnapshot = false,
+  }) async {
+    throw FutureSnapshotDateException(snapshotDate: snapshotDate);
+  }
+}
+
 Future<void> _selectInitialSnapshotDate(
   WidgetTester tester,
   AppLocalizations l10n, {
@@ -266,6 +281,48 @@ void main() {
     expect(find.text(l10n.importUnexpectedError), findsOneWidget);
     expect(find.textContaining('29801011234567'), findsNothing);
   });
+
+  testWidgets(
+    'future snapshot date uses localized validation without database writes',
+    (tester) async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final service = _FutureSnapshotImportService(database: database);
+      final previousPicker = FilePickerPlatform.instance;
+      FilePickerPlatform.instance = _MemoryFilePicker(_cardsWorkbook('AAAAA'));
+      addTearDown(() => FilePickerPlatform.instance = previousPicker);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ExcelImportPage(importService: service),
+        ),
+      );
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(ExcelImportPage)),
+      )!;
+      await tester.tap(find.text(l10n.importSelectFile));
+      await tester.pumpAndSettle();
+      await _selectInitialSnapshotDate(tester, l10n);
+
+      final commitFinder = find.widgetWithText(FilledButton, l10n.importCommit);
+      await tester.ensureVisible(commitFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(commitFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.futureSnapshotDateError), findsOneWidget);
+      expect(find.text(l10n.importUnexpectedError), findsNothing);
+      expect(
+        find.textContaining(l10n.snapshotDateSelected('')),
+        findsOneWidget,
+      );
+      expect(commitFinder, findsOneWidget);
+      expect((await database.select(database.importBatches).get()).length, 0);
+    },
+  );
 
   testWidgets('selecting a different workbook resets snapshot date', (
     tester,

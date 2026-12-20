@@ -155,8 +155,13 @@ update card data.
 Approved D1-D8 are business requirements. D2 duplicate resolution is first-occurrence-wins
 across selected worksheets, and D6 allows multi-sheet selection with selected-sheet tick order
 preserved. Remaining behavior must not be overstated: malformed RUNNER scope, zero-card blocking,
-Removed-card restoration, customer address management, and manually selected snapshot dates
-require implementation verification or future development before they are considered complete.
+Removed-card restoration, and customer address management require implementation verification
+or future development before they are considered complete.
+
+D8 snapshot-date handling is implemented as follows: the distributor manually selects a required
+date, future dates are rejected, successful imports store the date, and older dates require
+explicit confirmation. Failed imports do not advance the latest successful snapshot date.
+Identical-date ordering remains unresolved. This D8 status does not imply completion of D1-D7.
 
 The approved customer address model separates:
 

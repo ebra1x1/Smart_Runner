@@ -557,6 +557,12 @@ abstract class AppLocalizations {
   /// **'Selected snapshot date: {date}'**
   String snapshotDateSelected(String date);
 
+  /// No description provided for @futureSnapshotDateError.
+  ///
+  /// In en, this message translates to:
+  /// **'The snapshot date cannot be in the future. Please select today or an earlier date.'**
+  String get futureSnapshotDateError;
+
   /// No description provided for @olderSnapshotTitle.
   ///
   /// In en, this message translates to:

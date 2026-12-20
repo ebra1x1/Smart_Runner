@@ -86,6 +86,7 @@
   "snapshotDateSelect": "Select extraction date",
   "snapshotDateSelected": "Selected snapshot date: {date}",
   "@snapshotDateSelected": {"placeholders": {"date": {"type": "String"}}},
+  "futureSnapshotDateError": "The snapshot date cannot be in the future. Please select today or an earlier date.",
   "olderSnapshotTitle": "Older snapshot date",
   "olderSnapshotMessage": "Selected snapshot date: {selected}\nPrevious successful snapshot date: {previous}\nImporting an older snapshot may affect latest-file reconciliation.",
   "@olderSnapshotMessage": {"placeholders": {"selected": {"type": "String"}, "previous": {"type": "String"}}},

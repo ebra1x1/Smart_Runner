@@ -373,6 +373,13 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
           fileName: _fileName!,
           snapshotDate: _snapshotDate!,
         );
+      } on FutureSnapshotDateException {
+        if (!mounted) return;
+        setState(() {
+          _importing = false;
+          _error = context.l10n.futureSnapshotDateError;
+        });
+        return;
       } on OlderSnapshotDateException catch (error) {
         if (!mounted) return;
         setState(() {

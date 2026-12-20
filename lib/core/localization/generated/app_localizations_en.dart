@@ -263,6 +263,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get futureSnapshotDateError =>
+      'The snapshot date cannot be in the future. Please select today or an earlier date.';
+
+  @override
   String get olderSnapshotTitle => 'Older snapshot date';
 
   @override
