@@ -129,7 +129,7 @@ If the distributor confirms restoration, restore the appropriate custody state a
 
 ## 9. Snapshot date
 
-The distributor must select the date when the Excel snapshot was extracted. This date is stored with the successful import record; file creation/modification timestamps, `SorDate`, `Receiving`, and `FirstDay` are not substitutes.
+The distributor must manually select the date when the Excel snapshot was extracted. The date is required and is not populated from file creation/modification timestamps, `SorDate`, `Receiving`, or `FirstDay`. Today and past dates are allowed. Future dates are prohibited.
 
 Before a successful transaction, compare the selected date with the last successfully imported snapshot date:
 
@@ -137,7 +137,7 @@ Before a successful transaction, compare the selected date with the last success
 - If the distributor declines, cancel the import without modifying cards or snapshots.
 - If the distributor confirms, allow import according to the approved reconciliation rules.
 
-Update the last successful snapshot date only after the entire import transaction succeeds.
+This date is stored with the successful import record. Update the latest successful snapshot date only after the entire import transaction succeeds. A failed import must not advance the latest successful snapshot date.
 
 No ordering rule is defined for snapshots with identical dates. This ambiguity remains unresolved and must not be resolved by guessing or adding a hidden ordering rule.
 
@@ -296,6 +296,6 @@ D1-D8 are approved business decisions. They are not all implemented yet:
 - D5 requires a local restore prompt for previously Removed cards.
 - D6 requires reconciliation safety for the selected worksheets.
 - D7 separates Original Address, Confirmed Address, and Customer Location. It requires Original Address updates only from valid Excel `ADDRESS` values and preserves Confirmed Address history and Customer Location from Excel re-imports.
-- D8 requires a manually selected snapshot date, older-snapshot confirmation, and transaction-success date update.
+- D8 defines manual snapshot-date selection, prohibition of future dates, allowance of today and past dates, older-snapshot confirmation, failed-import preservation of the latest successful date, and unresolved identical-date ordering.
 
 The current importer supports parts of D1-D3 and D6 in preview/code at varying levels, but the implementation must be verified and completed according to these exact documented rules before they are considered implemented.

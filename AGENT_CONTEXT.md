@@ -76,16 +76,11 @@ The import work includes:
 - More detailed validation summaries/messages.
 - Tests covering parser, import scope, repository/service behavior, and UI-related behavior.
 
-### Relevant commits to inspect
+### Current review basis
 
-- `520047c` — `fix(excel-import): harden workbook handling and header row updates`
-- `1bd1a49` — `feat: enhance Excel import validation with detailed error messages and summaries`
-- `e056763` — `feat: enhance Excel import functionality with manual header row selection and improved UI interactions`
-
-The actual repository code and tests are the source of truth. Before further
-development, inspect the complete diffs for `520047c`, `1bd1a49`, and `e056763`
-in the locally checked-out repository. Do not report a commit as reviewed until
-its diff and surrounding implementation have been inspected.
+The actual repository code and tests are the source of truth. Review the current
+branch diff and surrounding implementation rather than relying on stale historical
+commit references.
 
 ## 4. Git and Repository Synchronization
 
@@ -159,7 +154,7 @@ Start by:
 
 1. Inspect the current repository state, branch, working tree, and recent commits. Do not overwrite or discard user changes.
 2. Read the project `docs/` thoroughly. These documents contain agreed business rules and must take precedence over assumptions.
-3. Review the full diffs for `520047c`, `1bd1a49`, and `e056763`, then inspect the related parser, import service, preview UI, models, and tests.
+3. Inspect the current parser, import service, preview UI, models, tests, and branch diff directly; do not rely on stale historical commit references.
 4. Verify the known safety points:
     - Rows with a blank `RUNNER` must not be treated as cards belonging to the configured runner or as evidence that the runner has cards in the snapshot.
     - Manual column mappings must use the actual `columnIndex`, so duplicate header names do not map to the wrong column.
@@ -171,7 +166,8 @@ Start by:
     - Duplicate ZIP5 rows remain present for reconciliation but cannot create or update cards.
     - Malformed RUNNER values are invalid and aggregated.
     - A zero-identifiable-card scope blocks all database changes.
-    - Selected-worksheet reconciliation, Removed-card restoration, customer address management, and snapshot-date handling reflect D5-D8.
+    - Selected-worksheet reconciliation, Removed-card restoration, and customer address management reflect D5-D7.
+    - D8 snapshot-date behavior remains covered for required manual selection, future-date rejection, older-date confirmation, successful-date storage, and failed-import latest-date preservation; identical-date ordering remains unresolved.
 5. Add or adjust regression tests for every confirmed issue.
 6. Run formatting, static analysis, and the relevant/full test suite. Fix regressions introduced by the task.
 7. If a representative real Excel file is available, verify the full flow: load → detect/select sheet and header row → map columns → preview → validate → commit → inspect resulting database state.

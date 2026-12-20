@@ -283,7 +283,7 @@ void main() {
   });
 
   testWidgets(
-    'future snapshot date uses localized validation without database writes',
+    'future snapshot exception preserves preview and localized UI state',
     (tester) async {
       final database = AppDatabase(NativeDatabase.memory());
       addTearDown(database.close);
@@ -310,16 +310,34 @@ void main() {
       final commitFinder = find.widgetWithText(FilledButton, l10n.importCommit);
       await tester.ensureVisible(commitFinder);
       await tester.pumpAndSettle();
+      expect(find.text('${l10n.importIdentifiableCards}: 1'), findsOneWidget);
+      expect(tester.widget<FilledButton>(commitFinder).onPressed, isNotNull);
+
+      final today = DateTime.now();
+      final todayOnly = DateTime(today.year, today.month, today.day);
+      final localizations = MaterialLocalizations.of(
+        tester.element(find.byType(ExcelImportPage)),
+      );
+      expect(
+        find.text(
+          l10n.snapshotDateSelected(localizations.formatMediumDate(todayOnly)),
+        ),
+        findsOneWidget,
+      );
+
       await tester.tap(commitFinder);
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.futureSnapshotDateError), findsOneWidget);
       expect(find.text(l10n.importUnexpectedError), findsNothing);
       expect(
-        find.textContaining(l10n.snapshotDateSelected('')),
+        find.text(
+          l10n.snapshotDateSelected(localizations.formatMediumDate(todayOnly)),
+        ),
         findsOneWidget,
       );
-      expect(commitFinder, findsOneWidget);
+      expect(find.text('${l10n.importIdentifiableCards}: 1'), findsOneWidget);
+      expect(tester.widget<FilledButton>(commitFinder).onPressed, isNotNull);
       expect((await database.select(database.importBatches).get()).length, 0);
     },
   );
