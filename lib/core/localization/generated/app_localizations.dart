@@ -587,6 +587,48 @@ abstract class AppLocalizations {
   /// **'Continue with older snapshot'**
   String get olderSnapshotContinue;
 
+  /// No description provided for @removedCardRestorationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Previously Removed cards'**
+  String get removedCardRestorationTitle;
+
+  /// No description provided for @removedCardRestorationMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This card is previously Removed and appears again in the selected snapshot. Confirming changes local custody to In custody and records local history. Declining keeps it Removed.'**
+  String get removedCardRestorationMessage;
+
+  /// No description provided for @removedCardRestorationLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This decision is local to Smart Runner and does not change any official company/bank record.'**
+  String get removedCardRestorationLocalOnly;
+
+  /// No description provided for @removedCardRestorationConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm local restoration'**
+  String get removedCardRestorationConfirm;
+
+  /// No description provided for @removedCardRestorationDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get removedCardRestorationDecline;
+
+  /// No description provided for @removedCardRestorationConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision: restore locally'**
+  String get removedCardRestorationConfirmed;
+
+  /// No description provided for @removedCardRestorationDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision: keep Removed'**
+  String get removedCardRestorationDeclined;
+
   /// No description provided for @importCommit.
   ///
   /// In en, this message translates to:

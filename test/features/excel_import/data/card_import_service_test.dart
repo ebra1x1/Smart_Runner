@@ -27,6 +27,25 @@ Uint8List createWorkbook(List<List<String?>> rows) {
   return Uint8List.fromList(workbook.encode()!);
 }
 
+Uint8List createMultiSheetWorkbook(Map<String, List<List<String>>> sheets) {
+  final workbook = xlsx.Excel.createExcel();
+  final defaultName = workbook.getDefaultSheet()!;
+  var index = 0;
+  for (final entry in sheets.entries) {
+    if (index == 0 && entry.key != defaultName) {
+      workbook.rename(defaultName, entry.key);
+    }
+    final sheet = workbook[entry.key];
+    for (final row in entry.value) {
+      sheet.appendRow(
+        row.map<xlsx.CellValue?>((cell) => xlsx.TextCellValue(cell)).toList(),
+      );
+    }
+    index++;
+  }
+  return Uint8List.fromList(workbook.encode()!);
+}
+
 void main() {
   late AppDatabase database;
   late CardImportService importer;
@@ -108,6 +127,344 @@ void main() {
     );
   }
 
+  test(
+    'confirmed restoration changes local custody and creates history',
+    () async {
+      await importCards([
+        ['ABCDE', 'X25', 'Customer', 'Card'],
+      ]);
+      final card = await database.cardsDao.findByZip5('ABCDE');
+      expect(card, isNotNull);
+      await (database.update(
+        database.cards,
+      )..where((c) => c.id.equals(card!.id))).write(
+        const CardsCompanion(custodyStatus: Value(CustodyStatus.removed)),
+      );
+
+      final bytes = createWorkbook(
+        fileRows([
+          ['ABCDE', 'X25', 'Customer', 'Card'],
+        ]),
+      );
+      final loadResult = await importer.loadWorkbookAndBuildPreview(
+        bytes: bytes,
+        fileName: 'restore.xlsx',
+      );
+      final preview = loadResult.preview;
+      expect(preview.restorationCandidates, hasLength(1));
+
+      await importer.importFile(
+        bytes: bytes,
+        fileName: 'restore.xlsx',
+        snapshotDate: DateTime.utc(2024, 1, 2),
+        restorationDecisions: {card!.id: true},
+        restorationDecisionToken: preview.restorationDecisionToken,
+      );
+
+      final restored = await database.cardsDao.findByZip5('ABCDE');
+      final histories = await database
+          .select(database.cardRestorationHistories)
+          .get();
+      expect(restored!.custodyStatus, CustodyStatus.inCustody);
+      expect(histories, hasLength(1));
+      expect(histories.single.cardId, card.id);
+    },
+  );
+
+  test(
+    'declined restoration keeps local Removed custody and no history',
+    () async {
+      await importCards([
+        ['FGHIJ', 'X25', 'Customer', 'Card'],
+      ]);
+      final card = await database.cardsDao.findByZip5('FGHIJ');
+      expect(card, isNotNull);
+      await (database.update(
+        database.cards,
+      )..where((c) => c.id.equals(card!.id))).write(
+        const CardsCompanion(custodyStatus: Value(CustodyStatus.removed)),
+      );
+
+      final bytes = createWorkbook(
+        fileRows([
+          ['FGHIJ', 'X25', 'Customer', 'Card'],
+        ]),
+      );
+      final declineLoad = await importer.loadWorkbookAndBuildPreview(
+        bytes: bytes,
+        fileName: 'decline.xlsx',
+      );
+      final preview = declineLoad.preview;
+      await importer.importFile(
+        bytes: bytes,
+        fileName: 'decline.xlsx',
+        snapshotDate: DateTime.utc(2024, 1, 2),
+        restorationDecisions: {card!.id: false},
+        restorationDecisionToken: preview.restorationDecisionToken,
+      );
+
+      final declined = await database.cardsDao.findByZip5('FGHIJ');
+      final histories = await database
+          .select(database.cardRestorationHistories)
+          .get();
+      expect(declined!.custodyStatus, CustodyStatus.removed);
+      expect(histories, isEmpty);
+    },
+  );
+
+  test('history insertion failure rolls back confirmed restoration', () async {
+    await importCards([
+      ['JKLMN', 'X25', 'Customer', 'Card'],
+    ]);
+    final card = await database.cardsDao.findByZip5('JKLMN');
+    await (database.update(
+      database.cards,
+    )..where((c) => c.id.equals(card!.id))).write(
+      const CardsCompanion(custodyStatus: Value(CustodyStatus.removed)),
+    );
+
+    final bytes = createWorkbook(
+      fileRows([
+        ['JKLMN', 'X25', 'Customer', 'Card'],
+      ]),
+    );
+    final loadResult = await importer.loadWorkbookAndBuildPreview(
+      bytes: bytes,
+      fileName: 'rollback.xlsx',
+    );
+    await database.customStatement(
+      'CREATE TRIGGER fail_restoration_history '
+      'BEFORE INSERT ON card_restoration_histories '
+      "BEGIN SELECT RAISE(FAIL, 'injected restoration history failure'); END;",
+    );
+
+    await expectLater(
+      importer.importFile(
+        bytes: bytes,
+        fileName: 'rollback.xlsx',
+        snapshotDate: DateTime.utc(2024, 1, 2),
+        restorationDecisions: {card!.id: true},
+        restorationDecisionToken: loadResult.preview.restorationDecisionToken,
+      ),
+      throwsA(anything),
+    );
+
+    final unchanged = await database.cardsDao.findByZip5('JKLMN');
+    final histories = await database
+        .select(database.cardRestorationHistories)
+        .get();
+    expect(unchanged!.custodyStatus, CustodyStatus.removed);
+    expect(histories, isEmpty);
+  });
+
+  test('stale restoration candidate is not overwritten or recorded', () async {
+    await importCards([
+      ['PQRST', 'X25', 'Customer', 'Card'],
+    ]);
+    final card = await database.cardsDao.findByZip5('PQRST');
+    await (database.update(
+      database.cards,
+    )..where((c) => c.id.equals(card!.id))).write(
+      const CardsCompanion(custodyStatus: Value(CustodyStatus.removed)),
+    );
+    final bytes = createWorkbook(
+      fileRows([
+        ['PQRST', 'X25', 'Customer', 'Card'],
+      ]),
+    );
+    final loadResult = await importer.loadWorkbookAndBuildPreview(
+      bytes: bytes,
+      fileName: 'stale.xlsx',
+    );
+    await (database.update(
+      database.cards,
+    )..where((c) => c.id.equals(card!.id))).write(
+      const CardsCompanion(custodyStatus: Value(CustodyStatus.inCustody)),
+    );
+
+    await expectLater(
+      importer.importFile(
+        bytes: bytes,
+        fileName: 'stale.xlsx',
+        snapshotDate: DateTime.utc(2024, 1, 2),
+        restorationDecisions: {card!.id: true},
+        restorationDecisionToken: loadResult.preview.restorationDecisionToken,
+      ),
+      throwsA(isA<ImportBlockedException>()),
+    );
+    final unchanged = await database.cardsDao.findByZip5('PQRST');
+    final histories = await database
+        .select(database.cardRestorationHistories)
+        .get();
+    expect(unchanged!.custodyStatus, CustodyStatus.inCustody);
+    expect(histories, isEmpty);
+  });
+
+  test('restore remove restore lifecycle creates two history events', () async {
+    await importCards([
+      ['LIFE1', 'X25', 'Customer', 'Card'],
+    ]);
+    final card = await database.cardsDao.findByZip5('LIFE1');
+    final originalRunner = card!.runnerRaw;
+    final originalAddress = card.companyAddressRaw;
+    await (database.update(
+      database.cards,
+    )..where((c) => c.id.equals(card.id))).write(
+      const CardsCompanion(
+        custodyStatus: Value(CustodyStatus.removed),
+        localNotes: Value('Preserve lifecycle notes'),
+      ),
+    );
+    await database
+        .into(database.localAddresses)
+        .insert(
+          LocalAddressesCompanion.insert(
+            cardId: card.id,
+            kind: LocalAddressKind.corrected,
+            address: 'Preserve confirmed address',
+          ),
+        );
+    await database
+        .into(database.cardPhones)
+        .insert(
+          CardPhonesCompanion.insert(
+            cardId: card.id,
+            phone: '01000000000',
+            source: PhoneSource.manual,
+          ),
+        );
+    final bytes = createWorkbook(
+      fileRows([
+        ['LIFE1', 'X25', 'Customer', 'Card'],
+      ]),
+    );
+
+    final firstLoad = await importer.loadWorkbookAndBuildPreview(
+      bytes: bytes,
+      fileName: 'lifecycle-first.xlsx',
+    );
+    await importer.importFile(
+      bytes: bytes,
+      fileName: 'lifecycle-first.xlsx',
+      snapshotDate: DateTime.utc(2024, 1, 2),
+      restorationDecisions: {card.id: true},
+      restorationDecisionToken: firstLoad.preview.restorationDecisionToken,
+    );
+    var restored = await database.cardsDao.findByZip5('LIFE1');
+    expect(restored!.custodyStatus, CustodyStatus.inCustody);
+
+    await (database.update(database.cards)..where((c) => c.id.equals(card.id)))
+        .write(const CardsCompanion(isMissingFromLatestSnapshot: Value(true)));
+    expect(await cardsRepository.removeMissingCardsFromCustody([card.id]), 1);
+    final removedAgain = await database.cardsDao.findByZip5('LIFE1');
+    expect(removedAgain!.custodyStatus, CustodyStatus.removed);
+
+    final secondLoad = await importer.loadWorkbookAndBuildPreview(
+      bytes: bytes,
+      fileName: 'lifecycle-second.xlsx',
+    );
+    expect(secondLoad.preview.restorationCandidates, hasLength(1));
+    await importer.importFile(
+      bytes: bytes,
+      fileName: 'lifecycle-second.xlsx',
+      snapshotDate: DateTime.utc(2024, 1, 3),
+      restorationDecisions: {card.id: true},
+      restorationDecisionToken: secondLoad.preview.restorationDecisionToken,
+    );
+
+    restored = await database.cardsDao.findByZip5('LIFE1');
+    final histories = await (database.select(
+      database.cardRestorationHistories,
+    )..where((history) => history.cardId.equals(card.id))).get();
+    expect(restored!.custodyStatus, CustodyStatus.inCustody);
+    expect(restored.runnerRaw, originalRunner);
+    expect(restored.companyAddressRaw, originalAddress);
+    expect(restored.localNotes, 'Preserve lifecycle notes');
+    expect(
+      (await (database.select(
+            database.localAddresses,
+          )..where((address) => address.cardId.equals(card.id))).get())
+          .single
+          .address,
+      'Preserve confirmed address',
+    );
+    expect(
+      (await (database.select(
+        database.cardPhones,
+      )..where((phone) => phone.cardId.equals(card.id))).get()).single.phone,
+      '01000000000',
+    );
+    expect(histories, hasLength(2));
+    expect(histories.map((history) => history.id).toSet(), hasLength(2));
+    expect(
+      histories.every((history) => history.restoredAt.year > 2000),
+      isTrue,
+    );
+  });
+
+  test(
+    'removed restoration candidates require matching runner ownership',
+    () async {
+      await importCards([
+        ['RUN01', 'X25', 'Same runner', 'Card'],
+      ]);
+      final sameRunnerCard = await database.cardsDao.findByZip5('RUN01');
+      await (database.update(
+        database.cards,
+      )..where((c) => c.id.equals(sameRunnerCard!.id))).write(
+        const CardsCompanion(custodyStatus: Value(CustodyStatus.removed)),
+      );
+      final sameRunnerBytes = createWorkbook(
+        fileRows([
+          ['RUN01', 'X25', 'Same runner', 'Card'],
+        ]),
+      );
+      final sameRunner = await importer.loadWorkbookAndBuildPreview(
+        bytes: sameRunnerBytes,
+        fileName: 'same-runner.xlsx',
+      );
+      expect(sameRunner.preview.restorationCandidates, hasLength(1));
+
+      await (database.update(database.cards)
+            ..where((c) => c.id.equals(sameRunnerCard!.id)))
+          .write(const CardsCompanion(runnerRaw: Value('  X25  ')));
+      final trimmedRunner = await importer.loadWorkbookAndBuildPreview(
+        bytes: sameRunnerBytes,
+        fileName: 'trimmed-runner.xlsx',
+      );
+      expect(trimmedRunner.preview.restorationCandidates, hasLength(1));
+
+      await (database.update(database.cards)
+            ..where((c) => c.id.equals(sameRunnerCard!.id)))
+          .write(const CardsCompanion(runnerRaw: Value('x25')));
+      final lowercaseRunner = await importer.loadWorkbookAndBuildPreview(
+        bytes: sameRunnerBytes,
+        fileName: 'lowercase-runner.xlsx',
+      );
+      expect(lowercaseRunner.preview.restorationCandidates, isEmpty);
+
+      await (database.update(database.cards)
+            ..where((c) => c.id.equals(sameRunnerCard!.id)))
+          .write(const CardsCompanion(runnerRaw: Value('X26')));
+      final differentRunner = await importer.loadWorkbookAndBuildPreview(
+        bytes: sameRunnerBytes,
+        fileName: 'different-runner.xlsx',
+      );
+      expect(differentRunner.preview.restorationCandidates, isEmpty);
+
+      final lowercaseImportBytes = createWorkbook(
+        fileRows([
+          ['RUN01', 'x25', 'Lowercase import runner', 'Card'],
+        ]),
+      );
+      final lowercaseImport = await importer.loadWorkbookAndBuildPreview(
+        bytes: lowercaseImportBytes,
+        fileName: 'lowercase-import.xlsx',
+      );
+      expect(lowercaseImport.preview.restorationCandidates, isEmpty);
+    },
+  );
+
   Future<
     ({
       List<Card> cards,
@@ -142,6 +499,198 @@ void main() {
 
       expect(summary.newCards, 1);
       expect(await database.cardsDao.findByZip5('AAAAA'), isNotNull);
+    },
+  );
+
+  test('duplicate ZIP5 produces one candidate and one history event', () async {
+    await importCards([
+      ['UVWXY', 'X25', 'Customer', 'Card'],
+    ]);
+    final card = await database.cardsDao.findByZip5('UVWXY');
+    await (database.update(
+      database.cards,
+    )..where((c) => c.id.equals(card!.id))).write(
+      const CardsCompanion(custodyStatus: Value(CustodyStatus.removed)),
+    );
+    final bytes = createWorkbook([
+      ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+      ['UVWXY', 'X25', 'Customer', 'Card'],
+      ['UVWXY', 'X25', 'Customer duplicate', 'Card duplicate'],
+    ]);
+    final loadResult = await importer.loadWorkbookAndBuildPreview(
+      bytes: bytes,
+      fileName: 'duplicate-restoration.xlsx',
+    );
+    expect(loadResult.preview.restorationCandidates, hasLength(1));
+
+    await importer.importFile(
+      bytes: bytes,
+      fileName: 'duplicate-restoration.xlsx',
+      snapshotDate: DateTime.utc(2024, 1, 2),
+      restorationDecisions: {card!.id: true},
+      restorationDecisionToken: loadResult.preview.restorationDecisionToken,
+    );
+
+    final histories = await database
+        .select(database.cardRestorationHistories)
+        .get();
+    expect(
+      histories.where((history) => history.cardId == card.id),
+      hasLength(1),
+    );
+  });
+
+  test(
+    'decline remains explicit when the removed card is re-imported',
+    () async {
+      await importCards([
+        ['ZABCD', 'X25', 'Customer', 'Card'],
+      ]);
+      final card = await database.cardsDao.findByZip5('ZABCD');
+      await (database.update(
+        database.cards,
+      )..where((c) => c.id.equals(card!.id))).write(
+        const CardsCompanion(custodyStatus: Value(CustodyStatus.removed)),
+      );
+      final bytes = createWorkbook(
+        fileRows([
+          ['ZABCD', 'X25', 'Customer', 'Card'],
+        ]),
+      );
+
+      final first = await importer.loadWorkbookAndBuildPreview(
+        bytes: bytes,
+        fileName: 'decline-repeat.xlsx',
+      );
+      await importer.importFile(
+        bytes: bytes,
+        fileName: 'decline-repeat.xlsx',
+        snapshotDate: DateTime.utc(2024, 1, 2),
+        restorationDecisions: {card!.id: false},
+        restorationDecisionToken: first.preview.restorationDecisionToken,
+      );
+      final second = await importer.loadWorkbookAndBuildPreview(
+        bytes: bytes,
+        fileName: 'decline-repeat.xlsx',
+      );
+
+      expect(second.preview.restorationCandidates, hasLength(1));
+      final unchanged = await database.cardsDao.findByZip5('ZABCD');
+      expect(unchanged!.custodyStatus, CustodyStatus.removed);
+    },
+  );
+
+  test(
+    'restoration candidates honor selected worksheet and runner scope',
+    () async {
+      await importCards([
+        ['SHEET', 'X25', 'Selected', 'Card'],
+        ['UNSLT', 'X25', 'Unselected', 'Card'],
+      ]);
+      await database.cardsDao.addManualCard(
+        zip5Raw: 'OTHXR',
+        normalizedZip5: 'OTHXR',
+        custodyStart: DateTime.utc(2024, 1, 1),
+      );
+      final otherRunnerCard = await database.cardsDao.findByZip5('OTHXR');
+      await (database.update(
+        database.cards,
+      )..where((c) => c.id.equals(otherRunnerCard!.id))).write(
+        const CardsCompanion(
+          runnerRaw: Value('X26'),
+          custodyStatus: Value(CustodyStatus.removed),
+        ),
+      );
+      for (final zip5 in ['SHEET', 'UNSLT', 'OTHXR']) {
+        final card = await database.cardsDao.findByZip5(zip5);
+        if (zip5 == 'OTHXR') continue;
+        await (database.update(
+          database.cards,
+        )..where((c) => c.id.equals(card!.id))).write(
+          const CardsCompanion(custodyStatus: Value(CustodyStatus.removed)),
+        );
+      }
+      final bytes = createMultiSheetWorkbook({
+        'Selected Sheet': [
+          ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+          ['SHEET', 'X25', 'Selected', 'Card'],
+        ],
+        'Unselected Sheet': [
+          ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+          ['UNSLT', 'X25', 'Unselected', 'Card'],
+          ['OTHXR', 'X26', 'Other runner', 'Card'],
+        ],
+      });
+
+      await importer.loadWorkbookAndBuildPreview(
+        bytes: bytes,
+        fileName: 'scoped-restoration.xlsx',
+      );
+      importer.selectSheets(['Selected Sheet']);
+      final preview = await importer.buildPreview();
+
+      expect(preview.restorationCandidates, hasLength(1));
+      expect(preview.restorationCandidates.single.normalizedZip5, 'SHEET');
+      importer.selectSheets(['Unselected Sheet']);
+      final changedScope = await importer.buildPreview();
+      expect(
+        changedScope.restorationDecisionToken,
+        isNot(preview.restorationDecisionToken),
+      );
+    },
+  );
+
+  test(
+    'restoration decision token binds to workbook content and scope',
+    () async {
+      await importCards([
+        ['TOKEN', 'X25', 'Customer', 'Card'],
+      ]);
+      final card = await database.cardsDao.findByZip5('TOKEN');
+      await (database.update(
+        database.cards,
+      )..where((c) => c.id.equals(card!.id))).write(
+        const CardsCompanion(custodyStatus: Value(CustodyStatus.removed)),
+      );
+      final firstBytes = createWorkbook(
+        fileRows([
+          ['TOKEN', 'X25', 'Customer', 'Card'],
+        ]),
+      );
+      final first = await importer.loadWorkbookAndBuildPreview(
+        bytes: firstBytes,
+        fileName: 'same-name.xlsx',
+      );
+      final changedBytes = createWorkbook(
+        fileRows([
+          ['TOKEN', 'X25', 'Changed customer', 'Card'],
+        ]),
+      );
+      final changed = await importer.loadWorkbookAndBuildPreview(
+        bytes: changedBytes,
+        fileName: 'same-name.xlsx',
+      );
+
+      expect(
+        changed.preview.restorationDecisionToken,
+        isNot(first.preview.restorationDecisionToken),
+      );
+      await expectLater(
+        importer.importFile(
+          bytes: changedBytes,
+          fileName: 'same-name.xlsx',
+          snapshotDate: DateTime.utc(2024, 1, 2),
+          restorationDecisions: {card!.id: true},
+          restorationDecisionToken: first.preview.restorationDecisionToken,
+        ),
+        throwsA(isA<ImportBlockedException>()),
+      );
+      final unchanged = await database.cardsDao.findByZip5('TOKEN');
+      final histories = await database
+          .select(database.cardRestorationHistories)
+          .get();
+      expect(unchanged!.custodyStatus, CustodyStatus.removed);
+      expect(histories, isEmpty);
     },
   );
 

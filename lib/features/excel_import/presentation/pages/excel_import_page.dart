@@ -48,6 +48,8 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
   String? _processingStage;
   int _generation = 0;
   bool _loadedInPage = false;
+  final Map<int, bool> _restorationDecisions = <int, bool>{};
+  String _restorationDecisionToken = '';
   List<String> _sheetSelectionOrder = <String>[];
   final Map<String, TextEditingController> _headerControllers =
       <String, TextEditingController>{};
@@ -253,6 +255,8 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       setState(() {
         _preview = preview;
         _confirmedInvalidRows = false;
+        _restorationDecisions.clear();
+        _restorationDecisionToken = preview.restorationDecisionToken;
         _synchronizeHeaderControllers(preview, newWorkbook: false);
       });
     } catch (error) {
@@ -320,6 +324,8 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       setState(() {
         _preview = preview;
         _confirmedInvalidRows = false;
+        _restorationDecisions.clear();
+        _restorationDecisionToken = preview.restorationDecisionToken;
         _headerDirty[sheetName] = false;
         _headerControllers[sheetName]?.text = oneBased.toString();
         _processingStage = null;
@@ -357,6 +363,9 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         _preview == null ||
         _snapshotDate == null ||
         !_preview!.canCommit ||
+        _preview!.restorationCandidates.any(
+          (candidate) => !_restorationDecisions.containsKey(candidate.cardId),
+        ) ||
         (_preview!.hasInvalidRows && !_confirmedInvalidRows)) {
       return;
     }
@@ -372,6 +381,8 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
           bytes: _bytes!,
           fileName: _fileName!,
           snapshotDate: _snapshotDate!,
+          restorationDecisions: _restorationDecisions,
+          restorationDecisionToken: _restorationDecisionToken,
         );
       } on FutureSnapshotDateException {
         if (!mounted) return;
@@ -424,6 +435,8 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
           fileName: _fileName!,
           snapshotDate: _snapshotDate!,
           confirmOlderSnapshot: true,
+          restorationDecisions: _restorationDecisions,
+          restorationDecisionToken: _restorationDecisionToken,
         );
       }
       if (!mounted) return;
@@ -622,6 +635,62 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         Text(
           '${l10n.importIdentifiableCards}: ${preview.identifiableCardCount}',
         ),
+        if (preview.restorationCandidates.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            l10n.removedCardRestorationTitle,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          Text(l10n.removedCardRestorationLocalOnly),
+          for (final candidate in preview.restorationCandidates) ...[
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${candidate.normalizedZip5}${candidate.customerName == null ? '' : ' - ${candidate.customerName}'}',
+                    ),
+                    Text(l10n.removedCardRestorationMessage),
+                    Row(
+                      children: [
+                        FilledButton(
+                          onPressed: _importing
+                              ? null
+                              : () => setState(
+                                  () =>
+                                      _restorationDecisions[candidate.cardId] =
+                                          true,
+                                ),
+                          child: Text(l10n.removedCardRestorationConfirm),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          onPressed: _importing
+                              ? null
+                              : () => setState(
+                                  () =>
+                                      _restorationDecisions[candidate.cardId] =
+                                          false,
+                                ),
+                          child: Text(l10n.removedCardRestorationDecline),
+                        ),
+                      ],
+                    ),
+                    if (_restorationDecisions.containsKey(candidate.cardId))
+                      Text(
+                        _restorationDecisions[candidate.cardId] == true
+                            ? l10n.removedCardRestorationConfirmed
+                            : l10n.removedCardRestorationDeclined,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
         if (preview.runnerCode != null &&
             preview.identifiableCardCount == 0) ...[
           const SizedBox(height: 8),

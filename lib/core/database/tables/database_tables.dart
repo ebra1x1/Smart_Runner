@@ -141,6 +141,15 @@ class CardSourceSnapshots extends Table {
   DateTimeColumn get capturedAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+@DataClassName('CardRestorationHistory')
+class CardRestorationHistories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get cardId => integer().references(Cards, #id)();
+  IntColumn get importBatchId =>
+      integer().nullable().references(ImportBatches, #id)();
+  DateTimeColumn get restoredAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 class CardPhones extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get cardId => integer().references(Cards, #id)();

@@ -43,6 +43,18 @@ class ValidationIssueSummary {
   final int count;
 }
 
+class RemovedCardRestorationCandidate {
+  const RemovedCardRestorationCandidate({
+    required this.cardId,
+    required this.normalizedZip5,
+    this.customerName,
+  });
+
+  final int cardId;
+  final String normalizedZip5;
+  final String? customerName;
+}
+
 class SheetPreview {
   const SheetPreview({
     required this.sheetName,
@@ -90,6 +102,8 @@ class ImportPreview {
     required this.runnerCode,
     this.rowIssues = const [],
     this.validationSummaries = const [],
+    this.restorationCandidates = const [],
+    this.restorationDecisionToken = '',
     this.requiresDistributorConfiguration = false,
   });
 
@@ -108,6 +122,8 @@ class ImportPreview {
   final bool requiresDistributorConfiguration;
   final List<RowIssuePreview> rowIssues;
   final List<ValidationIssueSummary> validationSummaries;
+  final List<RemovedCardRestorationCandidate> restorationCandidates;
+  final String restorationDecisionToken;
 
   bool get canCommit =>
       runnerCode != null &&

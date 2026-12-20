@@ -24,7 +24,6 @@ const expectedImportColumns = <String>{
 };
 
 String normalizeZip5(String raw) => raw.trim().toUpperCase();
-String normalizeRunnerCode(String raw) => raw.trim();
 
 enum HeaderMappingKind { exact, alias, unknown }
 

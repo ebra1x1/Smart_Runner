@@ -79,9 +79,23 @@ Repeated import:
 
 ### Previously Removed cards
 
-`CustodyStatus.removed` exists in the current enum, but no Excel reappearance restore workflow or restoration-history table is currently implemented.
+`CustodyStatus.removed` is supported. Schema version 7 adds
+`CardRestorationHistories` for local restoration events. Each row references
+the restored card and, when available, the import batch that caused the
+decision, and preserves its restoration timestamp.
 
-When a Removed card reappears in the selected snapshot, the future workflow must prompt for restoration. Confirmation changes only local custody state and records the local restoration action. Decline leaves the card Removed. The workflow must never imply an official bank transfer or official custody reopening.
+When a Removed card reappears in the selected snapshot, the import workflow
+requires an explicit Confirm or Decline decision. Confirmation atomically
+changes the local custody status to `inCustody` and inserts a restoration
+history row. Decline leaves the card Removed and inserts no history row.
+The workflow is local-only and must never imply an official bank transfer or
+official custody reopening.
+
+The confirmed custody update and history insert use the same import database
+transaction and one timestamp. A history-insertion or other restoration
+failure rolls the transaction back. Restoration updates also require the card
+to still be `removed` and check the affected-row count, so stale candidates
+cannot overwrite a newer custody state or create false history.
 
 ### Approved reconciliation constraints
 
@@ -115,6 +129,9 @@ Schema version 5 separates snapshot reconciliation from custody. The migration
 converts legacy `notInLatestFile` markers back to `inCustody`, preserves them in
 the new reconciliation flag, adds runner identity to import batches, and
 backfills last-seen batch references from source snapshots.
+
+Schema version 7 adds `CardRestorationHistories`; the v6-to-v7 migration
+creates the table and card-history index without fabricating history records.
 
 ## Selected worksheet and snapshot date
 

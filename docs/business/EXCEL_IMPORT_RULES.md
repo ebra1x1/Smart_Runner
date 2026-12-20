@@ -127,6 +127,12 @@ If a card is in the local Removed custody state and appears again in a valid sel
 
 If the distributor confirms restoration, restore the appropriate custody state and record the local restoration action. If the distributor declines, keep the card Removed. A local restoration is not evidence of an official bank transfer and must not be described as official completion.
 
+Restoration decisions are required for every matching previously Removed card
+in the selected snapshot scope before commit. Confirmed status and history
+changes are persisted in the import transaction; declined cards remain
+Removed. Schema version 7 persists these decisions in local
+`CardRestorationHistories`; no official company/bank status is changed.
+
 ## 9. Snapshot date
 
 The distributor must manually select the date when the Excel snapshot was extracted. The date is required and is not populated from file creation/modification timestamps, `SorDate`, `Receiving`, or `FirstDay`. Today and past dates are allowed. Future dates are prohibited.

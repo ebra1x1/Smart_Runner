@@ -15,6 +15,7 @@ part 'app_database.g.dart';
     ImportBatches,
     ImportRows,
     CardSourceSnapshots,
+    CardRestorationHistories,
     CardPhones,
     LocalAddresses,
     Appointments,
@@ -32,7 +33,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? openDatabaseConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -65,6 +66,13 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 6) {
         await m.addColumn(importBatches, importBatches.snapshotDate);
+      }
+      if (from < 7) {
+        await m.createTable(cardRestorationHistories);
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_card_restoration_histories_card '
+          'ON card_restoration_histories(card_id)',
+        );
       }
       if (from < 2) {
         await m.createTable(followUps);

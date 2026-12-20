@@ -282,6 +282,29 @@ class AppLocalizationsAr extends AppLocalizations {
   String get olderSnapshotContinue => 'المتابعة باللقطة الأقدم';
 
   @override
+  String get removedCardRestorationTitle => 'بطاقات محذوفة سابقاً';
+
+  @override
+  String get removedCardRestorationMessage =>
+      'هذه البطاقة كانت بحالة محذوفة وظهرت مرة أخرى في اللقطة المحددة. التأكيد يغير الحيازة المحلية إلى تحت الحيازة ويسجل تاريخاً محلياً. الرفض يبقيها محذوفة.';
+
+  @override
+  String get removedCardRestorationLocalOnly =>
+      'هذا القرار محلي داخل Smart Runner ولا يغير أي سجل رسمي لدى الشركة أو البنك.';
+
+  @override
+  String get removedCardRestorationConfirm => 'تأكيد الاستعادة المحلية';
+
+  @override
+  String get removedCardRestorationDecline => 'رفض';
+
+  @override
+  String get removedCardRestorationConfirmed => 'القرار: استعادة محلية';
+
+  @override
+  String get removedCardRestorationDeclined => 'القرار: الإبقاء محذوفة';
+
+  @override
   String get importCommit => 'استيراد الملف';
 
   @override

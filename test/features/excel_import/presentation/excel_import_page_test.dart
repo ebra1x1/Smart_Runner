@@ -139,6 +139,8 @@ class _RecordingImportService extends CardImportService {
     required String fileName,
     required DateTime snapshotDate,
     bool confirmOlderSnapshot = false,
+    Map<int, bool> restorationDecisions = const {},
+    String restorationDecisionToken = '',
   }) {
     confirmationRequests.add(confirmOlderSnapshot);
     return super.importFile(
@@ -146,6 +148,8 @@ class _RecordingImportService extends CardImportService {
       fileName: fileName,
       snapshotDate: snapshotDate,
       confirmOlderSnapshot: confirmOlderSnapshot,
+      restorationDecisions: restorationDecisions,
+      restorationDecisionToken: restorationDecisionToken,
     );
   }
 }
@@ -160,6 +164,8 @@ class _FutureSnapshotImportService extends CardImportService {
     required String fileName,
     required DateTime snapshotDate,
     bool confirmOlderSnapshot = false,
+    Map<int, bool> restorationDecisions = const {},
+    String restorationDecisionToken = '',
   }) async {
     throw FutureSnapshotDateException(snapshotDate: snapshotDate);
   }

@@ -281,6 +281,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get olderSnapshotContinue => 'Continue with older snapshot';
 
   @override
+  String get removedCardRestorationTitle => 'Previously Removed cards';
+
+  @override
+  String get removedCardRestorationMessage =>
+      'This card is previously Removed and appears again in the selected snapshot. Confirming changes local custody to In custody and records local history. Declining keeps it Removed.';
+
+  @override
+  String get removedCardRestorationLocalOnly =>
+      'This decision is local to Smart Runner and does not change any official company/bank record.';
+
+  @override
+  String get removedCardRestorationConfirm => 'Confirm local restoration';
+
+  @override
+  String get removedCardRestorationDecline => 'Decline';
+
+  @override
+  String get removedCardRestorationConfirmed => 'Decision: restore locally';
+
+  @override
+  String get removedCardRestorationDeclined => 'Decision: keep Removed';
+
+  @override
   String get importCommit => 'Import snapshot';
 
   @override

@@ -513,6 +513,23 @@ class CardImportService implements CardImportRepository {
       0,
       (sum, parsed) => sum + parsed.excludedRows,
     );
+    final restorationCandidates = await _findRestorationCandidates(scope);
+    final restorationDecisionToken = restorationCandidates.isEmpty
+        ? ''
+        : sha256
+              .convert(
+                utf8.encode(
+                  jsonEncode([
+                    _cachedFileName ?? '',
+                    _cachedFingerprint ?? '',
+                    sheetNames,
+                    restorationCandidates
+                        .map((candidate) => candidate.cardId)
+                        .toList(growable: false),
+                  ]),
+                ),
+              )
+              .toString();
     return ImportPreview(
       fileName: _cachedFileName ?? '',
       availableSheets: _decoded!.sheetNames,
@@ -528,8 +545,34 @@ class CardImportService implements CardImportRepository {
       runnerCode: scope.scopeRunner,
       rowIssues: _buildRowIssues(parsedSheets, scope),
       validationSummaries: _buildValidationSummaries(scope),
+      restorationCandidates: restorationCandidates,
+      restorationDecisionToken: restorationDecisionToken,
       requiresDistributorConfiguration: _currentRunnerCode == null,
     );
+  }
+
+  Future<List<RemovedCardRestorationCandidate>> _findRestorationCandidates(
+    ImportScopeResult scope,
+  ) async {
+    final presentZip5 = scope.inScopeRows
+        .where((row) => row.normalizedZip5 != null)
+        .map((row) => row.normalizedZip5!)
+        .toSet();
+    final runnerCode = scope.scopeRunner;
+    if (runnerCode == null) return const [];
+    final removedCards = await _db.cardsDao.findRemovedByZip5s(
+      presentZip5,
+      runnerCode: runnerCode,
+    );
+    return removedCards
+        .map(
+          (card) => RemovedCardRestorationCandidate(
+            cardId: card.id,
+            normalizedZip5: card.normalizedZip5,
+            customerName: card.customerNameRaw,
+          ),
+        )
+        .toList(growable: false);
   }
 
   ImportPreview previewFile({
@@ -667,6 +710,8 @@ class CardImportService implements CardImportRepository {
     required String fileName,
     required DateTime snapshotDate,
     bool confirmOlderSnapshot = false,
+    Map<int, bool> restorationDecisions = const {},
+    String restorationDecisionToken = '',
   }) async {
     try {
       return await _importFile(
@@ -674,6 +719,8 @@ class CardImportService implements CardImportRepository {
         fileName: fileName,
         snapshotDate: snapshotDate,
         confirmOlderSnapshot: confirmOlderSnapshot,
+        restorationDecisions: restorationDecisions,
+        restorationDecisionToken: restorationDecisionToken,
       );
     } on ImportBlockedException {
       rethrow;
@@ -696,6 +743,8 @@ class CardImportService implements CardImportRepository {
     required String fileName,
     required DateTime snapshotDate,
     required bool confirmOlderSnapshot,
+    required Map<int, bool> restorationDecisions,
+    required String restorationDecisionToken,
   }) async {
     final selectedDay = DateTime.utc(
       snapshotDate.year,
@@ -717,6 +766,18 @@ class CardImportService implements CardImportRepository {
     if (!preview.canCommit) {
       throw const ImportBlockedException(
         'The import contains blocking mapping or validation issues.',
+      );
+    }
+    final candidateIds = preview.restorationCandidates
+        .map((candidate) => candidate.cardId)
+        .toSet();
+    final decisionIds = restorationDecisions.keys.toSet();
+    if (preview.restorationCandidates.isNotEmpty &&
+            restorationDecisionToken != preview.restorationDecisionToken ||
+        candidateIds.any((candidateId) => !decisionIds.contains(candidateId)) ||
+        decisionIds.difference(candidateIds).isNotEmpty) {
+      throw const ImportBlockedException(
+        'Restoration decisions must exactly match the previously Removed cards in this preview.',
       );
     }
     await _ensureSnapshotDateAllowed(
@@ -773,6 +834,35 @@ class CardImportService implements CardImportRepository {
               duplicateRows: Value(preview.duplicateRows),
             ),
           );
+
+      for (final candidate in preview.restorationCandidates) {
+        if (restorationDecisions[candidate.cardId] != true) continue;
+        final restoredAt = DateTime.now();
+        final updatedRows =
+            await (_db.update(_db.cards)..where(
+                  (card) =>
+                      card.id.equals(candidate.cardId) &
+                      card.custodyStatus.equalsValue(CustodyStatus.removed),
+                ))
+                .write(
+                  CardsCompanion(
+                    custodyStatus: const Value(CustodyStatus.inCustody),
+                    updatedAt: Value(restoredAt),
+                  ),
+                );
+        if (updatedRows != 1) {
+          throw StaleRestorationCandidateException(candidate.cardId);
+        }
+        await _db
+            .into(_db.cardRestorationHistories)
+            .insert(
+              CardRestorationHistoriesCompanion.insert(
+                cardId: candidate.cardId,
+                importBatchId: Value(batchId),
+                restoredAt: Value(restoredAt),
+              ),
+            );
+      }
 
       final validZips = scope.inScopeRows
           .where(
@@ -1314,4 +1404,14 @@ class FutureSnapshotDateException implements Exception {
   String toString() =>
       'Snapshot date ${snapshotDate.toIso8601String().substring(0, 10)} '
       'is later than today.';
+}
+
+class StaleRestorationCandidateException implements Exception {
+  const StaleRestorationCandidateException(this.cardId);
+
+  final int cardId;
+
+  @override
+  String toString() =>
+      'The card $cardId is no longer in Removed status and cannot be restored.';
 }

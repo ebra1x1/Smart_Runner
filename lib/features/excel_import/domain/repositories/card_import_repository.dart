@@ -12,5 +12,7 @@ abstract interface class CardImportRepository {
     required String fileName,
     required DateTime snapshotDate,
     bool confirmOlderSnapshot = false,
+    Map<int, bool> restorationDecisions = const {},
+    String restorationDecisionToken = '',
   });
 }
