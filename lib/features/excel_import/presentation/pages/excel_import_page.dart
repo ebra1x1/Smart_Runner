@@ -136,6 +136,10 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
     final previousPreview = _preview;
     final previousSummary = _summary;
     final previousConfirmed = _confirmedInvalidRows;
+    final previousRestorationDecisions = Map<int, bool>.from(
+      _restorationDecisions,
+    );
+    final previousRestorationDecisionToken = _restorationDecisionToken;
 
     var pickerSucceeded = false;
     try {
@@ -181,6 +185,9 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
           _preview = _lastImportedPreview;
           _summary = _lastImportedSummary;
           _confirmedInvalidRows = false;
+          _restorationDecisions.clear();
+          _restorationDecisionToken =
+              _lastImportedPreview?.restorationDecisionToken ?? '';
           _processingStage = null;
           _loadingFile = false;
           _parsing = false;
@@ -211,6 +218,8 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         _fileName = fileName;
         _preview = loaded.preview;
         _confirmedInvalidRows = false;
+        _restorationDecisions.clear();
+        _restorationDecisionToken = loaded.preview.restorationDecisionToken;
         _processingStage = null;
         _loadingFile = false;
         _parsing = false;
@@ -225,6 +234,10 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
         _preview = previousPreview;
         _summary = previousSummary;
         _confirmedInvalidRows = previousConfirmed;
+        _restorationDecisions
+          ..clear()
+          ..addAll(previousRestorationDecisions);
+        _restorationDecisionToken = previousRestorationDecisionToken;
         _error = error is ImportBlockedException
             ? context.l10n.importBlockingError
             : context.l10n.importUnexpectedError;
@@ -491,6 +504,8 @@ class _ExcelImportPageState extends State<ExcelImportPage> {
       _lastImportedSummary = null;
       _workbookFingerprint = null;
       _workbookFileName = null;
+      _restorationDecisions.clear();
+      _restorationDecisionToken = '';
     });
   }
 

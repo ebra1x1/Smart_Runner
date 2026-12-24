@@ -436,7 +436,12 @@ void main() {
       find.textContaining('Previous successful snapshot date'),
       findsWidgets,
     );
-    expect(tester.widget<FilledButton>(commitFinder).onPressed, isNull);
+    expect(
+      tester.widget<FilledButton>(commitFinder).onPressed,
+      isNull,
+      reason:
+          'Commit should be blocked until a restoration decision is made for the new candidate.',
+    );
 
     final batchesBeforeCancel = await database
         .select(database.importBatches)
@@ -571,5 +576,245 @@ void main() {
       find.byType(DatePickerDialog),
     );
     expect(reopened.initialDate, today);
+  });
+
+  testWidgets('restoring a removed card imports and records history', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database
+        .into(database.cards)
+        .insert(
+          CardsCompanion.insert(
+            zip5Raw: 'AAAAA',
+            normalizedZip5: 'AAAAA',
+            runnerRaw: const Value('X25'),
+            origin: CardOrigin.imported,
+            itemKind: ItemKind.card,
+            custodyStatus: CustodyStatus.removed,
+            custodyStartSource: const Value(CustodyStartSource.sorDate),
+          ),
+        );
+
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: _synchronousRunner,
+    );
+    final previousPicker = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = _MemoryFilePicker(_cardsWorkbook('AAAAA'));
+    addTearDown(() => FilePickerPlatform.instance = previousPicker);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ExcelImportPage(importService: service),
+      ),
+    );
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ExcelImportPage)),
+    )!;
+    await tester.tap(find.text(l10n.importSelectFile));
+    await tester.pumpAndSettle();
+    await _selectInitialSnapshotDate(tester, l10n);
+
+    expect(find.text(l10n.removedCardRestorationTitle), findsOneWidget);
+    final confirmFinder = find.text(l10n.removedCardRestorationConfirm);
+    await tester.ensureVisible(confirmFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(confirmFinder);
+    await tester.pumpAndSettle();
+
+    final commitFinder = find.widgetWithText(FilledButton, l10n.importCommit);
+    await tester.ensureVisible(commitFinder);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(commitFinder).onPressed, isNotNull);
+    await tester.tap(commitFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.importSuccess), findsOneWidget);
+    final card = await database.cardsDao.findByZip5('AAAAA');
+    expect(card, isNotNull);
+    expect(card!.custodyStatus, CustodyStatus.inCustody);
+    final histories = await database
+        .select(database.cardRestorationHistories)
+        .get();
+    expect(histories, hasLength(1));
+    expect(histories.single.cardId, card.id);
+  });
+
+  testWidgets('declining a removed card keeps it removed after import', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database
+        .into(database.cards)
+        .insert(
+          CardsCompanion.insert(
+            zip5Raw: 'AAAAA',
+            normalizedZip5: 'AAAAA',
+            runnerRaw: const Value('X25'),
+            origin: CardOrigin.imported,
+            itemKind: ItemKind.card,
+            custodyStatus: CustodyStatus.removed,
+            custodyStartSource: const Value(CustodyStartSource.sorDate),
+          ),
+        );
+
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: _synchronousRunner,
+    );
+    final previousPicker = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = _MemoryFilePicker(_cardsWorkbook('AAAAA'));
+    addTearDown(() => FilePickerPlatform.instance = previousPicker);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ExcelImportPage(importService: service),
+      ),
+    );
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ExcelImportPage)),
+    )!;
+    await tester.tap(find.text(l10n.importSelectFile));
+    await tester.pumpAndSettle();
+    await _selectInitialSnapshotDate(tester, l10n);
+
+    final declineFinder = find.text(l10n.removedCardRestorationDecline);
+    await tester.ensureVisible(declineFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(declineFinder);
+    await tester.pumpAndSettle();
+
+    final commitFinder = find.widgetWithText(FilledButton, l10n.importCommit);
+    await tester.ensureVisible(commitFinder);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(commitFinder).onPressed, isNotNull);
+    await tester.tap(commitFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.importSuccess), findsOneWidget);
+    final card = await database.cardsDao.findByZip5('AAAAA');
+    expect(card, isNotNull);
+    expect(card!.custodyStatus, CustodyStatus.removed);
+    final histories = await database
+        .select(database.cardRestorationHistories)
+        .get();
+    expect(histories, isEmpty);
+  });
+
+  testWidgets('picking a second file does not carry old restoration decisions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database
+        .into(database.cards)
+        .insert(
+          CardsCompanion.insert(
+            zip5Raw: 'AAAAA',
+            normalizedZip5: 'AAAAA',
+            runnerRaw: const Value('X25'),
+            origin: CardOrigin.imported,
+            itemKind: ItemKind.card,
+            custodyStatus: CustodyStatus.removed,
+            custodyStartSource: const Value(CustodyStartSource.sorDate),
+          ),
+        );
+    await database
+        .into(database.cards)
+        .insert(
+          CardsCompanion.insert(
+            zip5Raw: 'BBBBB',
+            normalizedZip5: 'BBBBB',
+            runnerRaw: const Value('X25'),
+            origin: CardOrigin.imported,
+            itemKind: ItemKind.card,
+            custodyStatus: CustodyStatus.removed,
+            custodyStartSource: const Value(CustodyStartSource.sorDate),
+          ),
+        );
+
+    final service = CardImportService(
+      database: database,
+      currentRunnerCode: 'X25',
+      runner: _synchronousRunner,
+    );
+    final previousPicker = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = _SequenceFilePicker([
+      _MemoryPlatformFile(_cardsWorkbook('AAAAA'), 'first.xlsx'),
+      _MemoryPlatformFile(_cardsWorkbook('BBBBB'), 'second.xlsx'),
+    ]);
+    addTearDown(() => FilePickerPlatform.instance = previousPicker);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ExcelImportPage(importService: service),
+      ),
+    );
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ExcelImportPage)),
+    )!;
+    await tester.tap(find.text(l10n.importSelectFile));
+    await tester.pumpAndSettle();
+    await _selectInitialSnapshotDate(tester, l10n);
+
+    final confirmFinder = find.text(l10n.removedCardRestorationConfirm);
+    await tester.ensureVisible(confirmFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(confirmFinder);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.removedCardRestorationConfirmed), findsOneWidget);
+
+    // Pick a different workbook with a different removed card candidate.
+    final pickAgain = find.widgetWithText(FilledButton, l10n.importSelectFile);
+    await tester.ensureVisible(pickAgain);
+    await tester.pumpAndSettle();
+    await tester.tap(pickAgain);
+    await tester.pumpAndSettle();
+    // Old decision should not carry over; new candidate requires a decision.
+    expect(find.text(l10n.removedCardRestorationConfirmed), findsNothing);
+    expect(find.text(l10n.removedCardRestorationDeclined), findsNothing);
+    expect(find.textContaining('BBBBB'), findsOneWidget);
+
+    // New workbook reset the snapshot date; pick a date and confirm commit is
+    // blocked until a decision is made for the NEW candidate.
+    await _selectInitialSnapshotDate(tester, l10n);
+    final commitFinder = find.widgetWithText(FilledButton, l10n.importCommit);
+    await tester.ensureVisible(commitFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(commitFinder);
+    await tester.pumpAndSettle();
+
+    // No decision made for BBBBB => commit guard should block; still on preview.
+    expect(find.text(l10n.importSuccess), findsNothing);
+    expect(find.text(l10n.removedCardRestorationTitle), findsOneWidget);
+
+    // Making a decision for the new candidate allows commit to proceed.
+    final confirmAgain = find.text(l10n.removedCardRestorationConfirm);
+    await tester.ensureVisible(confirmAgain);
+    await tester.pumpAndSettle();
+    await tester.tap(confirmAgain);
+    await tester.pumpAndSettle();
+    await tester.tap(commitFinder);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.importSuccess), findsOneWidget);
   });
 }
