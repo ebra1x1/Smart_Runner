@@ -68,10 +68,12 @@ First import:
 
 Repeated import:
 
-- updates company-owned fields
+- updates company-owned fields on eligible rows only
+- updates current Original Address (`companyAddressRaw`) only when Excel `ADDRESS` is valid and non-empty; empty/invalid Excel address does not erase an existing Original Address
 - preserves local fields: destination, local notes, local addresses, phones, appointments, attempts, closing and voucher records
+- never modifies Confirmed Address, Address History, or Customer Location by Excel re-import (D7 approved concepts; separate schema/workflow not fully implemented)
 - reconciles manual cards with the same `ZIP5` by changing origin to `imported`
-- never clears existing company fields when the corresponding Excel cell is empty
+- never clears existing company fields when the corresponding Excel cell is empty (except no special blank overwrite; address follows D7 valid/non-empty rule)
 - never changes custody or official completion status for cards absent from the file
 - keeps the most recent batch in which each card was seen and records snapshot absence separately
 - preserves local notes and all linked local histories
@@ -153,17 +155,21 @@ This D8 behavior is implemented. The database must not invent an ordering rule f
 snapshots with the same selected date. Identical-date ordering remains unresolved. This does not
 mark unrelated D1-D7 requirements as complete.
 
-## D7 customer address model
+## D7 customer address model (approved) vs current schema
 
-The approved model requires three separate customer address concepts:
+The approved D7 model requires three separate customer address concepts:
 
 1. **Original Address** — sourced from Excel `ADDRESS`.
 2. **Confirmed Address** — sourced from direct confirmation by the customer through phone or WhatsApp.
 3. **Customer Location** — optional Google Maps or GPS coordinates.
 
-The current model has `Cards.companyAddressRaw`, which stores the imported company/customer original address, and `LocalAddresses`, which stores local corrected/route addresses. It does not document or verify all three approved concepts separately, and it has no verified confirmed-address history or customer-location entity.
+**Current schema (inspected):**
 
-Approved future documentation/data-model requirements:
+- `Cards.companyAddressRaw` stores the current imported company/original address value (Excel `ADDRESS` source).
+- `LocalAddresses` stores local corrected/route address records (local data) and is not an Excel-import target.
+- There is no verified separate Confirmed Address entity/field, no Address History table, and no Customer Location entity/field in the current schema.
+
+**Approved D7 behavior (must remain true):**
 
 - Excel `ADDRESS` may update only Original Address when it is valid and non-empty.
 - Empty or invalid Excel addresses must not erase the existing Original Address.
@@ -172,7 +178,7 @@ Approved future documentation/data-model requirements:
 - Customer Location must remain independent and optional.
 - Excel re-import must not modify Confirmed Address, Address History, or Customer Location.
 
-These are business requirements, not claims that a migration or schema already exists.
+These are business requirements. Do not claim Confirmed Address, Address History, or Customer Location are implemented until schema and workflows exist and are verified. The current `companyAddressRaw` update behavior is only the Original Address boundary, not full D7 model implementation.
 
 ## Dates
 
@@ -203,11 +209,15 @@ comparison.
 
 The import transaction writes batch, rows and snapshots only after preview
 validation. Invalid rows are stored as issues only when the user explicitly
-allows them to be excluded. Existing cards retain locally owned fields and
-the first imported valid Original Address. Confirmed Address, Address History,
-and Customer Location are never modified by Excel re-import. Missing runner-owned cards retain their
-custody state and receive a separate snapshot-missing marker; no official
-lifecycle transition is applied.
+allows them to be excluded. Existing cards retain locally owned fields.
+For D7, a valid non-empty Excel `ADDRESS` updates the current Original Address
+(`companyAddressRaw`) on eligible rows; empty/invalid Excel address does not
+erase an existing Original Address. Confirmed Address, Address History, and
+Customer Location are approved concepts and must never be modified by Excel
+re-import, but they are not separate implemented schema/workflows in the
+current database. Missing runner-owned cards retain their custody state and
+receive a separate snapshot-missing marker; no official lifecycle transition is
+applied.
 
 The batch stores selected sheet names in user selection order. The column-mapping JSON
 is serialized in that same order. No database schema or migration is added.

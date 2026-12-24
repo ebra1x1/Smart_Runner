@@ -154,11 +154,12 @@ D7 defines three separate customer address concepts:
 ### A. Original Address
 
 - Source: the Excel `ADDRESS` column.
-- Represents the address originally registered by the bank/company.
+- Represents the current bank/company original address record imported from Excel.
 - May be incomplete, outdated, or inaccurate.
-- A valid, non-empty Excel address updates the Original Address.
+- A valid, non-empty Excel address updates the Original Address on eligible imported/updated rows.
 - An empty or invalid Excel address must not erase or overwrite an existing Original Address.
 - The Original Address is the bank/company record, not necessarily the address used for actual delivery.
+- Import-history/raw row snapshots preserve source values; updating the current Original Address does not mean local delivery address concepts are overwritten.
 
 ### B. Confirmed Address
 
@@ -239,9 +240,14 @@ continues; later duplicate occurrences cannot create or update cards, while the 
 required `ZIP5` or `RUNNER` mappings block commit.
 
 For database synchronization, only ZIP5-matched valid rows for the configured
-runner are created or updated. Existing company-address data is preserved;
-locally maintained notes, addresses, phones, appointments, attempts, closing
-and voucher data are not changed. Cards absent from the included snapshot are
+runner are created or updated. A valid, non-empty Excel `ADDRESS` updates the
+card's current Original Address (stored as `companyAddressRaw` in the current
+schema) on eligible rows. Empty or invalid Excel addresses do not erase an
+existing Original Address. Locally maintained notes, corrected/route local
+addresses, phones, appointments, attempts, closing, and voucher data are not
+changed by import. Confirmed Address, Address History, and Customer Location are
+approved D7 concepts but are not current Excel-import targets and must not be
+modified by Excel re-import. Cards absent from the included snapshot are
 flagged as missing from the latest snapshot without changing their custody or
 lifecycle state. The flag is cleared when the card appears again or is
 explicitly resolved; missing cards remain available for review. Manual cards
@@ -294,14 +300,21 @@ mapping and required-field collisions remain blocking until resolved.
 
 ## 14. Approved decisions and implementation status
 
-D1-D8 are approved business decisions. They are not all implemented yet:
+D1-D8 are approved business decisions. Approval does not by itself mean implementation or verification is complete. "Supported by current code inspection" below reflects this documentation reconciliation pass; "Test evidence" reflects inspected regression tests (and any executed tests listed in the task report), not a claim of exhaustive real-file verification.
 
-- D1 and D2 define separate presence and update eligibility; D2 uses first-occurrence-wins across selected worksheets.
-- D3 requires malformed RUNNER values to be invalid scope rows and aggregated in validation feedback.
-- D4 requires an unconditional zero-identifiable-card block.
-- D5 requires a local restore prompt for previously Removed cards.
-- D6 requires reconciliation safety for the selected worksheets.
-- D7 separates Original Address, Confirmed Address, and Customer Location. It requires Original Address updates only from valid Excel `ADDRESS` values and preserves Confirmed Address history and Customer Location from Excel re-imports.
-- D8 defines manual snapshot-date selection, prohibition of future dates, allowance of today and past dates, older-snapshot confirmation, failed-import preservation of the latest successful date, and unresolved identical-date ordering.
+| Decision | Business decision status | Implementation status (code-inspected) | Test evidence (inspected) | Remaining gaps |
+|---|---|---|---|---|
+| D1 | APPROVED | IMPLEMENTED for the inspected parser/import paths: valid ZIP5 + valid matching RUNNER remains present; invalid non-identity fields keep row non-updating; existing card is not marked Missing by that invalid row. | `excel_import_parser_test.dart` invalid-date/issue coverage; `card_import_service_test.dart` "invalid rows with a valid identity do not mark existing cards missing" and related presence/update cases. | Run full relevant suite; real-file verification not claimed. |
+| D2 | APPROVED | IMPLEMENTED: normalized duplicate ZIP5 is first-occurrence-wins across selected worksheets in selected-sheet/row order; later duplicates are issues and cannot create/update. | `excel_import_parser_test.dart` duplicate-inside-file case; `card_import_service_test.dart` cross-sheet duplicate/import cases and duplicate-restoration case. | Real-file multi-sheet verification not claimed. |
+| D3 | APPROVED | IMPLEMENTED: empty/malformed RUNNER rows are invalid scope rows, aggregated in preview/validation summaries, and cannot affect presence/update for other cards. | `card_import_service_test.dart` malformed-runner and empty-runner tests, including missing-preservation and summary/persistence checks. | Verify UI aggregation copy on representative workbook; no row-spam UI claim beyond inspected code. |
+| D4 | APPROVED | IMPLEMENTED: import is blocked when identifiable card count is zero (no valid ZIP5 + valid matching distributor RUNNER). | `card_import_service_test.dart` zero-identifiable blocking cases; `excel_import_page_test.dart` shows localized block and disables commit for zero cards. | Real-file verification not claimed. |
+| D5 | APPROVED | IMPLEMENTED for local workflow: reappearing Removed cards require explicit restore decisions, confirmed restore updates local custody and writes restoration history in same transaction, declined keeps Removed. | `card_import_service_test.dart` restoration confirm/decline/history/stale-candidate/transaction-rollback tests; preview/UI plumbing exists. | No dedicated Card Details restoration-history UI (intentionally deferred). Never official bank transfer. |
+| D6 | APPROVED | IMPLEMENTED for inspected scope rules: selected worksheets only are parsed/imported/reconciled; tick order preserved; unselected sheets do not expand scope. | `card_import_service_test.dart` selected-worksheet restoration scope test and multi-sheet preview/import tests; parser/service selected-sheet handling inspected. | Real-file workbook verification with multiple selected/unselected sheets not claimed. |
+| D7 | APPROVED (business rule) | PARTIALLY IMPLEMENTED: current implementation updates `Cards.companyAddressRaw` only from a valid non-empty Excel `ADDRESS` on eligible rows and preserves local notes/phones/local addresses/appointments/attempts/closing/voucher data; it does not modify `LocalAddresses` or other local tables. Separate Confirmed Address, Address History, and Customer Location entities/workflows are NOT implemented as distinct schema features. | `card_import_service_test.dart` address update/blank/same/trim/local-address-preservation/raw-whitespace tests. | D7 address-separation schema/workflow (Confirmed Address history, Customer Location) remains PENDING design/implementation; do not infer from current `companyAddressRaw` behavior. |
+| D8 | APPROVED (with unresolved identical-date ordering) | IMPLEMENTED for inspected behavior: manual required snapshot date, future-date rejection, older-date confirmation, successful-import storage, latest-successful-date derived from completed imports; failed imports do not advance latest successful date. | `card_import_service_test.dart` snapshot-date tests; `excel_import_page_test.dart` future/older/equal/today picker behavior tests. | Identical manually selected snapshot-date ordering remains UNRESOLVED. |
 
-The current importer supports parts of D1-D3 and D6 in preview/code at varying levels, but the implementation must be verified and completed according to these exact documented rules before they are considered implemented.
+### Notes
+
+- D1-D6 and D8 have implementation evidence in code/tests for the inspected paths, but this documentation task does not claim full verification or real-file signoff.
+- D7 is approved as a business rule. The current code supports the Original Address update/preservation boundary only; it does not implement the full separate Confirmed Address / Address History / Customer Location model.
+- The next required step should focus on verification/real-file checks and the remaining unresolved D7 data-model/workflow work, not on re-implementing already evidenced D1-D6/D8 basics.

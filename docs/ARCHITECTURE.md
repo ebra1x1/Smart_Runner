@@ -152,26 +152,19 @@ delegated to the presentation layer and uses one Drift transaction. The business
 `docs/business/EXCEL_IMPORT_RULES.md` define which rows count as present and whether they can
 update card data.
 
-Approved D1-D8 are business requirements. D2 duplicate resolution is first-occurrence-wins
-across selected worksheets, and D6 allows multi-sheet selection with selected-sheet tick order
-preserved. Remaining behavior must not be overstated: malformed RUNNER scope, zero-card blocking,
-Removed-card restoration, and customer address management require implementation verification
-or future development before they are considered complete.
+Approved D1-D8 are business requirements. Current code/test inspection (this reconciliation pass)
+indicates D1-D6 and D8 behavior is implemented in the inspected paths, with regression tests
+present for key cases. This is not a claim of exhaustive real-file verification.
 
-D8 snapshot-date handling is implemented as follows: the distributor manually selects a required
-date, future dates are rejected, successful imports store the date, and older dates require
-explicit confirmation. Failed imports do not advance the latest successful snapshot date.
-Identical-date ordering remains unresolved. This D8 status does not imply completion of D1-D7.
+Current implementation responsibilities (high level):
 
-The approved customer address model separates:
+- **Scope/identity:** configured distributor code is required; rows are scoped by RUNNER; malformed/empty RUNNER rows are invalid scope rows; duplicate normalized ZIP5 is first-occurrence-wins across selected worksheets in selected-sheet/row order.
+- **Presence vs update:** valid ZIP5 + valid matching RUNNER can count as present even when another field is invalid; invalid rows do not create/update card data; duplicate later occurrences do not create/update.
+- **Safety blocks:** zero identifiable cards blocks commit/import; blocking mapping/validation issues prevent commit; selected snapshot date is required and future dates are rejected; older successful snapshot date requires explicit confirmation.
+- **Reconciliation:** selected worksheets define reconciliation scope; missing-from-latest is reconciliation metadata (not custody/lifecycle completion); removed-card reappearance requires explicit local restore/decline decision and confirmed restore records local history in the same transaction.
+- **D7 address boundary (current):** eligible valid rows may update only `Cards.companyAddressRaw` from a valid non-empty Excel `ADDRESS`; empty/invalid Excel address does not erase existing Original Address. Local notes/local addresses/phones/appointments/attempts/closing/voucher data are preserved. Confirmed Address, Address History, and Customer Location are approved D7 concepts but are not implemented as separate schema/workflows and must not be modified by Excel import.
 
-- **Original Address:** the Excel `ADDRESS` value for the bank/company's original record;
-- **Confirmed Address:** the customer-confirmed delivery address, maintained by the distributor;
-- **Customer Location:** optional Google Maps/GPS coordinates, independent of both addresses.
-
-This separation is a business requirement. The current `LocalAddresses`/`Cards.companyAddressRaw`
-model must not be assumed to implement all three concepts. Confirmed Address history and
-Customer Location are not currently verified as implemented data features.
+Identical manually selected snapshot-date ordering remains unresolved (D8). Avoid duplicating detailed row rules here; use `EXCEL_IMPORT_RULES.md` as the business-rule source of truth.
 
 ## 13. Task 6 follow-ups feature
 

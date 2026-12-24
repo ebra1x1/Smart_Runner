@@ -1,7 +1,11 @@
 # Cards / Custody feature (Task 4)
 
 Replaces the Cards placeholder with a database-backed list and a details page.
-Read-only except for one local field (the distributor's note).
+The Cards list/details UI is mostly read-oriented; the currently supported local
+card actions are editing the distributor note, local missing-card custody review
+actions (including bulk removal of eligible missing cards to local `removed` custody),
+and follow-up related workflows surfaced elsewhere. These are local app actions and
+must not be described as official company/bank delivery/return/transfer completion.
 
 ## Structure (`lib/features/cards/`)
 
@@ -23,11 +27,11 @@ The page receives `onOpenCard`, so the feature never imports the router.
 - Filters: custody (all / in custody / not in latest file) and delivery destination; missing-from-latest is a review subset and does not change custody; filters combine with search.
 - Paging: 50 rows, more are requested near the end of the list.
 - Cards missing from the latest file keep their place, with an icon + text badge and an explicit "this does not mean delivered or returned" hint.
-- Missing cards can be selected individually or in bulk from the currently loaded list; bulk removal is confirmed and atomically marks eligible cards removed without deleting their local data.
+- Missing cards can be selected individually or in bulk from the currently loaded list; bulk removal is confirmed and atomically marks eligible missing cards as local `removed` custody without deleting card/local data. This is a local custody-organization action, not an official delivered/returned/closed company action.
 - The in-custody count includes cards awaiting missing-file review; the missing count is a subset, not a separate removed-card count.
-- A Removed card that reappears in a selected Excel snapshot is not restored automatically. The Excel import preview requires an explicit local Confirm or Decline decision. Confirm changes local custody to in-custody and records local restoration history; Decline keeps the card Removed. These actions are organizational only and must not be presented as official bank/corporate custody transfers.
-- Restoration history persistence is implemented, but there is currently no dedicated Cards-details history section. This UI remains intentionally deferred rather than adding navigation or redesigning Cards.
-- Details: company data (raw, exactly as imported), custody, then local data (notes, corrected/route addresses, phones, appointment, attempt counts, closing/voucher) shown only when it exists. Address presentation must keep Original Address, Confirmed Address, and Customer Location separate.
+- A Removed card that reappears in a selected Excel snapshot is not restored automatically. The Excel import preview requires an explicit local Confirm or Decline decision. Confirm changes local custody to in-custody and records local restoration history; Decline keeps the card Removed. These actions are organizational only and must not be presented as official bank/company custody transfer or completion.
+- Restoration history persistence is implemented in the database/import flow, but there is currently no dedicated Cards-details history section. This UI remains intentionally deferred.
+- Details: company data (raw imported values as stored), custody, then local data (notes, corrected/route addresses, phones, appointment, attempt counts, closing/voucher) shown only when it exists. Address presentation must keep Original Address, Confirmed Address, and Customer Location separate as D7 concepts; current schema stores current Original Address in `companyAddressRaw` and local corrected/route addresses separately, but does not yet implement full Confirmed Address/Address History/Customer Location workflows.
 
 ## Follow-up summaries and filters
 
@@ -44,7 +48,7 @@ The follow-up quick filters are `All`, `Has follow-up`, `Overdue`, and
 filters. `Has follow-up` includes pending reminders of every date; `Overdue`
 requires `dueAt < now`; `Due today` requires the local calendar date to match
 today while still having `dueAt >= now`. Completed reminders do not match.
-- Only local data is edited: notes and reconciliation decisions can update local custody status, but never company fields.
+- Local edits/actions currently supported in Cards are limited and explicit (note edit and missing-card removal/reconciliation-related local custody actions). Company/imported fields are never edited by Cards UI.
 
 ## Deliberate limitations
 
