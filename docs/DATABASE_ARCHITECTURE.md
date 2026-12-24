@@ -1,8 +1,8 @@
 # Database Architecture
 
-Status: Task 3 initial implementation.
+This document describes the current local Drift/SQLite schema and data-ownership boundaries relevant to implemented features.
 
-Smart Runner uses a local Drift/SQLite database. Imports accept `.xlsx` files only.
+Smart Runner uses a local Drift/SQLite database. Excel imports accept `.xlsx` files only.
 
 Rows are merged by `ZIP5`, after trimming surrounding whitespace and converting to uppercase, while preserving the original raw `ZIP5`.
 
@@ -224,10 +224,10 @@ is serialized in that same order. No database schema or migration is added.
 Commits preload cards for normalized ZIP5 values, batch insert source snapshots,
 and run chunked missing-card updates.
 
-## Task 6 local communication data
+## Local communication data
 
 Schema version 2 adds the `FollowUps` table. Reminders reference `Cards.cardId`,
-store a local due date/time and remain independent of card custody status.
+store a local due date/time, and remain independent of card custody status.
 They are not deleted by Excel reconciliation or card removal.
 
 The existing `Appointments`, `ContactAttempts`, `CardPhones`, and

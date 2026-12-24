@@ -1,10 +1,10 @@
-# Cards / Custody feature (Task 4)
+# Cards / Custody feature
 
-Replaces the Cards placeholder with a database-backed list and a details page.
-The Cards list/details UI is mostly read-oriented; the currently supported local
-card actions are editing the distributor note, local missing-card custody review
-actions (including bulk removal of eligible missing cards to local `removed` custody),
-and follow-up related workflows surfaced elsewhere. These are local app actions and
+The Cards feature provides a database-backed custody list and card details page.
+The Cards list/details UI is mostly read-oriented. Currently supported local
+card actions are editing the distributor note and local missing-card custody review
+actions (including bulk removal of eligible missing cards to local `removed` custody).
+Follow-up-related workflows are surfaced from related features. These are local app actions and
 must not be described as official company/bank delivery/return/transfer completion.
 
 ## Structure (`lib/features/cards/`)
@@ -50,11 +50,11 @@ requires `dueAt < now`; `Due today` requires the local calendar date to match
 today while still having `dueAt >= now`. Completed reminders do not match.
 - Local edits/actions currently supported in Cards are limited and explicit (note edit and missing-card removal/reconciliation-related local custody actions). Company/imported fields are never edited by Cards UI.
 
-## Deliberate limitations
+## Current limitations
 
 - No bank-only / card-type-only filter: `ISSUETXT` holds both in one value (OQ-061).
-- No deadline, urgency or priority ordering or calculations (not in scope).
+- No deadline, urgency, or priority ordering/calculations in this feature.
 - `SorResult` is shown only as a raw imported value (C-02).
-- Delivered / returned / removed cards are not offered as filters yet: nothing in the app sets those statuses so far (OQ-062).
-- Attempts are shown as counts; their outcome lists belong to later tasks.
+- Delivered/returned/removed cards are not offered as dedicated list filters; custody/removal behavior is limited to currently implemented local workflows (OQ-062).
+- Attempts are shown as counts; detailed outcome-list UX is limited.
 - Errors are shown with the generic localized message (`errorUnexpected`). Features must not import `app/`, so `AppError` is not used in the cubits; the repository logs failures with static messages.

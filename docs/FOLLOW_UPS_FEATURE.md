@@ -2,9 +2,9 @@
 
 ## Scope
 
-Task 6 implements distributor-owned reminders, local contact history,
-appointment management and local phone/address details. It does not change
-company statuses or create WhatsApp, dialing or notification integrations.
+This feature covers distributor-owned reminders, local contact history,
+appointment management, and local phone/address details. It does not change
+company statuses or create WhatsApp, dialing, or notification integrations.
 
 ## Persistence
 

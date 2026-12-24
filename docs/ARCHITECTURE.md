@@ -127,18 +127,13 @@ stack (cheap placeholders now, revisit when tabs hold lists). Packages: `flutter
 `get_it`, `go_router`, `intl` (required by `flutter_localizations`), `flutter_localizations`
 (SDK), `flutter_lints` (dev). No code generation, no mocking framework.
 
-## 11. Decisions made / deferred
+## 11. Decisions and current limitations
 
-Made: structure above, GetIt-per-run, GoRouter shell, ar/en with Arabic fallback, M3 theme,
-logging privacy rule, Drift database, Cards, Follow-ups, persisted Distributor Code,
-and Excel Import.
-Deferred: Today alert engine, Route, Closing/voucher workflow, final navigation (OQ-043),
-Arabic font, notifications, release `ErrorWidget`, adaptive tablet layouts beyond bar/rail,
-and approved Excel import decisions not yet implemented.
-Provisional because of open Task 1 items: placement of Route, Closing, and Import in navigation (OQ-043);
-tab label "Cards" for "Cards / Custody".
+- **Decided/implemented (current):** feature-first structure, per-run GetIt container, GoRouter shell, Arabic/English localization with Arabic fallback, Material 3 theme, logging privacy rule, Drift/SQLite local persistence, Cards, Follow-ups, persisted Distributor Code setting, and Excel Import.
+- **Deferred/not implemented:** Today alert engine, Route workflow, Closing/voucher workflow, final navigation placement (OQ-043), bundled Arabic font, notifications, release `ErrorWidget.builder`, and adaptive tablet layouts beyond the current bar/rail.
+- **Provisional:** placement of Route, Closing, and Import in navigation (OQ-043); tab label "Cards" for "Cards / Custody".
 
-## 12. Excel Import implementation
+## 12. Excel Import (architecture boundary)
 
 The Excel Import feature is implemented across:
 
@@ -148,30 +143,23 @@ The Excel Import feature is implemented across:
 - `presentation`: file selection, sheet/header/mapping review, validation summaries, and commit UI.
 
 Workbook parsing and preview work is isolated through a background runner. Persistence is not
-delegated to the presentation layer and uses one Drift transaction. The business decisions in
-`docs/business/EXCEL_IMPORT_RULES.md` define which rows count as present and whether they can
-update card data.
+delegated to the presentation layer and uses one Drift transaction.
 
-Approved D1-D8 are business requirements. Current code/test inspection (this reconciliation pass)
-indicates D1-D6 and D8 behavior is implemented in the inspected paths, with regression tests
-present for key cases. This is not a claim of exhaustive real-file verification.
-
-Current implementation responsibilities (high level):
+Architecture responsibilities (high level):
 
 - **Scope/identity:** configured distributor code is required; rows are scoped by RUNNER; malformed/empty RUNNER rows are invalid scope rows; duplicate normalized ZIP5 is first-occurrence-wins across selected worksheets in selected-sheet/row order.
 - **Presence vs update:** valid ZIP5 + valid matching RUNNER can count as present even when another field is invalid; invalid rows do not create/update card data; duplicate later occurrences do not create/update.
-- **Safety blocks:** zero identifiable cards blocks commit/import; blocking mapping/validation issues prevent commit; selected snapshot date is required and future dates are rejected; older successful snapshot date requires explicit confirmation.
-- **Reconciliation:** selected worksheets define reconciliation scope; missing-from-latest is reconciliation metadata (not custody/lifecycle completion); removed-card reappearance requires explicit local restore/decline decision and confirmed restore records local history in the same transaction.
+- **Safety boundaries:** zero identifiable cards blocks commit/import; blocking mapping/validation issues prevent commit; selected snapshot date is required and future dates are rejected; older successful snapshot date requires explicit confirmation.
+- **Reconciliation:** selected worksheets define reconciliation scope; missing-from-latest is reconciliation metadata (not custody/lifecycle completion); removed-card reappearance requires an explicit local restore/decline decision and a confirmed restore records local history in the same transaction.
 - **D7 address boundary (current):** eligible valid rows may update only `Cards.companyAddressRaw` from a valid non-empty Excel `ADDRESS`; empty/invalid Excel address does not erase existing Original Address. Local notes/local addresses/phones/appointments/attempts/closing/voucher data are preserved. Confirmed Address, Address History, and Customer Location are approved D7 concepts but are not implemented as separate schema/workflows and must not be modified by Excel import.
 
-Identical manually selected snapshot-date ordering remains unresolved (D8). Avoid duplicating detailed row rules here; use `EXCEL_IMPORT_RULES.md` as the business-rule source of truth.
+D1-D8 are approved business decisions. Use `docs/business/EXCEL_IMPORT_RULES.md` as the detailed rule source and code/tests as the implementation source of truth. Identical manually selected snapshot-date ordering remains unresolved (D8).
 
-## 13. Task 6 follow-ups feature
+## 13. Follow-ups (architecture boundary)
 
 The Follow-ups feature follows the feature-first structure:
 
-- domain entities and repository contracts for reminders, contact attempts and
-  appointments;
+- domain entities and repository contracts for reminders, contact attempts, and appointments;
 - Drift-backed repository implementation;
 - Cubit state for the main list and stream subscriptions for Card Details;
 - GetIt registration and a RepositoryProvider in the application root.

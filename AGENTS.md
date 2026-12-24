@@ -1,113 +1,248 @@
-﻿# AGENTS.md
+# AGENTS.md
 
-> Project handoff brief for coding agents working in this repository.
-> Last updated: 2026-12-25 (documentation reconciliation on `Import_Excel`).
+Shared engineering instructions for all coding agents working in Smart Runner.
 
-## 1. Project purpose and core constraints
+These instructions describe how to work in this repository. They do not replace business requirements, architecture documentation, or feature specifications.
 
-Smart Runner is a **personal, offline-first Flutter assistant** for a credit-card distributor (runner) working with a bank in Egypt. It helps answer: **"What should I do right now?"** by organizing card custody, delivery/return deadlines, customer follow-ups, addresses, and daily work.
+## 1. Project Identity
 
-### Critical business boundary (non-negotiable)
+Smart Runner is an offline-first Flutter application that helps a bank credit-card distributor (runner) organize daily card custody and operational work.
 
-- The bank/company application is the official system for transfer, delivery, return, closing, and final status.
-- Smart Runner is a local helper/tracking tool only.
-- **Never mark an operation as officially completed** unless the distributor explicitly confirms it was completed in the official company system.
-- Local actions (remove/restore/reconcile/missing-review) are organizational unless business rules explicitly say otherwise.
-- Excel snapshots may be stale/incomplete; presence in Excel is not the same as custody, delivery, return, or closure.
-- Do not invent business rules. If documentation does not define a rule, record the ambiguity and ask the project owner.
+The application is a local assistant, not the bank/company's official system. The official company system remains authoritative for official transfers, delivery, returns, closing, and card status.
 
-## 2. Architecture and technology (current)
+Current technology direction (verify the repository before changing it):
 
-- Flutter / Dart, feature-first Clean Architecture.
-- `flutter_bloc` / Cubit for presentation state.
-- GetIt for dependency injection.
-- GoRouter for navigation.
-- Drift + SQLite for local persistence.
-- Arabic RTL + English localization.
-- Offline-first; no backend/sync dependency for core workflows.
+- Flutter and Dart
+- Feature-first Clean Architecture
+- `flutter_bloc` / Cubit for presentation state
+- GetIt for dependency injection
+- GoRouter for navigation
+- Drift and SQLite for local persistence
+- Flutter localization with Arabic (RTL) and English (LTR)
+- Offline-first core workflows
 
-Keep changes consistent with existing patterns. Do not rebuild or introduce a competing architecture without clear justification.
+Do not introduce a competing architecture or replace an established dependency without a clear, task-related reason and approval when the change is significant.
 
-## 3. Mandatory documentation reading order (before business-logic changes)
+## 2. Source of Truth and Documentation
 
-Read the relevant docs first; business docs take precedence over assumptions and stale commit messages.
+Read the relevant documentation before changing business behavior, data models, persistence, navigation, or feature architecture.
 
-1. This file (`AGENTS.md`) for current status, constraints, and unresolved items.
-2. `docs/business/EXCEL_IMPORT_RULES.md` for Excel import behavior (authoritative for D1-D8 details).
-3. `docs/business/BUSINESS_OVERVIEW.md` for labels and source-of-truth principles.
-4. `docs/business/BUSINESS_ENTITIES.md`, `docs/business/CARD_LIFECYCLE.md`, `docs/business/CARD_STATE_MODEL.md`, `docs/business/DEADLINE_RULES.md` as relevant.
-5. `docs/business/EDGE_CASES.md`, `docs/business/FUNCTIONAL_REQUIREMENTS.md`, `docs/business/NON_FUNCTIONAL_REQUIREMENTS.md`, `docs/business/OPEN_QUESTIONS.md` as relevant.
-6. `docs/ARCHITECTURE.md` and `docs/DATABASE_ARCHITECTURE.md` for implementation boundaries/schema reality.
-7. `docs/CARDS_FEATURE.md` and `docs/FOLLOW_UPS_FEATURE.md` for implemented feature behavior.
+### Business requirements
 
-If docs conflict, preserve approved business decisions and report the discrepancy; do not silently "fix" a rule to match code.
+Business requirements and owner decisions live in `docs/business/`. Start with:
 
-## 4. Business-rule authority and precedence
+- `docs/business/BUSINESS_OVERVIEW.md` — purpose, terminology, source-of-truth principles, and business labels.
+- `docs/business/OPEN_QUESTIONS.md` — unresolved questions and contradictions. An unresolved item must not be answered by guessing.
+- `docs/business/EXCEL_IMPORT_RULES.md` — authoritative Excel import behavior, including approved D1-D8 decisions.
+- Relevant supporting documents such as `BUSINESS_ENTITIES.md`, `CARD_LIFECYCLE.md`, `CARD_STATE_MODEL.md`, `DEADLINE_RULES.md`, `EDGE_CASES.md`, and the requirements documents.
 
-- Owner-approved decisions and documented business rules are authoritative.
-- Label meanings are defined in `docs/business/BUSINESS_OVERVIEW.md` (CONFIRMED / APPROVED / PROPOSED / UNKNOWN / REQUIRES OWNER CONFIRMATION).
-- **Approved D1-D8 (Excel import) take precedence** over older conflicting documentation.
-- Current code/tests are the source of truth for implementation status, not commit messages or handoff notes.
-- When code and approved business rules disagree: keep the business rule, document the code gap, and add/adjust tests when implementing the fix in a code task.
+Use the exact paths present in the current repository. Do not assume a document exists because an older note or another file mentions it.
 
-## 5. Current implementation status (reconciled by code inspection + inspected tests)
+### Architecture and implementation documentation
 
-### Foundation / implemented features
+- `docs/ARCHITECTURE.md` — current architecture, dependency direction, and feature boundaries.
+- `docs/DATABASE_ARCHITECTURE.md` — current persistence model, schema behavior, and database constraints.
+- `docs/CARDS_FEATURE.md` and `docs/FOLLOW_UPS_FEATURE.md` — documented behavior and limitations of those implemented features.
+- Read other feature documentation when the task touches that feature.
 
-- Core app structure, DI, routing, localization/theme foundations.
-- Cards/Custody feature (list/details/search/filter, local note edit, missing-review local actions).
-- Follow-ups feature and local communication data.
-- Excel import feature (workbook decode, sheet/header mapping UI flow, preview, commit, local persistence).
+### Authority and conflict handling
 
-### Excel import (D1-D8 status)
+Apply these rules:
 
-Status terms used below: **APPROVED** (business), **IMPLEMENTED** (code-inspected), **TESTED** (regression tests inspected; not exhaustive), **VERIFIED** (not claimed here), **PENDING/PARTIALLY IMPLEMENTED/UNRESOLVED** as noted.
+1. Explicit owner-approved business decisions take precedence over proposals, assumptions, and older conflicting notes.
+2. `UNKNOWN`, `PROPOSED`, and unresolved items are not approved requirements.
+3. Business documentation defines intended business behavior; architecture/database documentation defines approved technical boundaries and documented schema decisions.
+4. Source code and tests show what is currently implemented. They do not silently authorize a change to an approved business rule.
+5. If approved requirements, technical documentation, code, or tests conflict, do not choose an interpretation silently. Report the exact conflict and affected sources, then ask for the required decision when it blocks safe implementation.
+6. This file defines agent working rules. It is not a second copy of detailed business or feature specifications.
 
-| Decision | Business | Implementation (code-inspected) | Test evidence (inspected) | Remaining gap |
-|---|---|---|---|---|
-| D1 Valid ZIP5 + invalid other field = present, no update | APPROVED | IMPLEMENTED (inspected) | Parser/service tests for invalid-row presence/no-update/no-missing cases | Real-file verification not run in this docs task |
-| D2 Duplicate ZIP5 first-occurrence-wins across selected sheets | APPROVED | IMPLEMENTED (inspected) | Parser duplicate test; service cross-sheet duplicate/import tests | Real-file multi-sheet verification not run |
-| D3 Malformed RUNNER invalid/aggregated; empty invalid | APPROVED | IMPLEMENTED (inspected) | Service malformed/empty RUNNER tests incl. reconciliation/persistence checks | Representative workbook/UI verification not run |
-| D4 Zero identifiable cards blocks whole import | APPROVED | IMPLEMENTED (inspected) | Service zero-identifiable blocking tests; UI zero-card block/disabled commit test | Real-file verification not run |
-| D5 Removed-card reappears => explicit local restore/decline + history | APPROVED | IMPLEMENTED for local workflow (inspected) | Service restoration confirm/decline/history/rollback/stale-candidate tests | No Card Details restoration-history UI (deferred); not an official bank action |
-| D6 Selected worksheets define scope/reconciliation; tick order preserved | APPROVED | IMPLEMENTED (inspected) | Multi-sheet/selected-scope service tests; parser/service scope handling inspected | Real-file selected/unselected sheet verification not run |
-| D7 Address model separation (Original/Confirmed/History/Location) | APPROVED | PARTIALLY IMPLEMENTED | Service tests for `companyAddressRaw` valid/blank/same/trim and local-address preservation | Confirmed Address, Address History, Customer Location schema/workflows not implemented; only Original Address boundary is implemented |
-| D8 Manual snapshot date + future/older rules + failed-import latest-date protection | APPROVED (identical-date ordering UNRESOLVED) | IMPLEMENTED for inspected rules | Service snapshot-date tests; UI future/older/equal/today tests | Identical-date ordering decision still unresolved; real-file verification not run |
+## 3. Non-Negotiable Business and Data Boundaries
 
-### D7 clarification (important)
+- Never present a local action as an officially completed bank/company operation unless the distributor explicitly confirms that the operation was completed in the official company system.
+- Keep official company status, local custody organization, and snapshot-reconciliation metadata as separate concepts.
+- Never infer delivery, return, closing, or a custody transfer solely from a card being absent from an Excel snapshot.
+- Never treat an Excel snapshot as a live or complete record of custody changes that occurred after it was exported.
+- Never silently delete, overwrite, or discard distributor-owned data or history.
+- Local remove, restore, review, and reconciliation actions must remain clearly local unless an approved requirement explicitly defines otherwise.
+- Do not invent missing business rules, field meanings, status transitions, deadlines, or workflow steps.
+- Preserve raw imported values where required by the business and data documentation.
+- Treat customer, phone, address, card, and imported-row information as sensitive operational data. Do not expose it in logs, diagnostics, test output, or error messages unnecessarily.
 
-- Approved D7 rule: valid non-empty Excel `ADDRESS` updates **Original Address** only; empty/invalid Excel address must not erase existing Original Address.
-- Excel re-import must never modify **Confirmed Address**, **Address History**, or **Customer Location**.
-- Current schema stores current Original Address in `Cards.companyAddressRaw` and local corrected/route addresses in `LocalAddresses`.
-- Current schema does **not** implement separate Confirmed Address, Address History, or Customer Location entities/workflows. Do not claim they exist.
+### Excel import boundary
 
-## 6. Actual pending tasks / next steps
+For Excel import work, read `docs/business/EXCEL_IMPORT_RULES.md` and the relevant database documentation before implementation.
 
-1. **Verification pass (no new feature):** run relevant Flutter analyze/tests for Excel import + cards regressions touched by D1-D8 and record results.
-2. **Real-file Excel verification (when a representative file is available):** load -> select sheets/header/mapping -> preview -> validate -> commit -> inspect DB state; include D5 restore prompt and D8 older-date/future-date flows.
-3. **D7 follow-up design/implementation (future code task, owner-confirmed schema decisions as needed):** add Confirmed Address, Address History, and Customer Location model/workflows without changing approved D7 semantics.
-4. **UI/UX follow-up (deferred):** decide whether to surface restoration history in Card Details (persistence already exists).
-5. **Continue roadmap only after verification:** next feature work should follow documented priorities and owner confirmation.
+At minimum, preserve these invariants:
 
-## 7. Unresolved owner decisions / ambiguities
+- Import is a scoped snapshot/reconciliation workflow, not a replacement of the local database.
+- Presence in a selected snapshot and eligibility to create/update a card are distinct decisions.
+- Selected worksheets define the approved import/reconciliation scope.
+- Duplicate handling, runner validation, invalid-row behavior, snapshot-date rules, and removed-card restoration must follow the approved import documentation.
+- Snapshot absence is not a custody or lifecycle transition.
+- Excel address data may update only the approved Original Address field under the documented D7 conditions. It must not overwrite distributor/customer-confirmed address data, address history, or customer location.
+- Multi-step persistence must be atomic. A failed import must not leave partial batch, card, snapshot, reconciliation, or restoration changes.
 
-- Ordering rule for successful imports with identical manually selected snapshot dates (D8 unresolved).
-- D7 implementation-specific schema/workflow details for Confirmed Address, Address History, and Customer Location (business rule approved; schema design pending).
-- OQ-047, OQ-052, OQ-053, OQ-058 remain unresolved (see `docs/business/OPEN_QUESTIONS.md`).
-- Any other OPEN_QUESTIONS items remain unresolved unless explicitly marked resolved in docs.
+Do not restate or reinterpret D1-D8 here. The import rules document is the detailed source of truth.
 
-## 8. Development and verification rules
+## 4. Architecture and Dependency Rules
 
-- Read relevant docs before changing business logic.
-- Keep business logic out of widgets; use Cubit/use-case/repository boundaries.
-- Preserve local data during import/reconciliation.
-- Use transactions for multi-step import persistence; do not persist partial import state on failure.
-- Do not claim completion without code + tests + verification evidence.
-- For documentation-only tasks: do not run unnecessary expensive Flutter commands; validate docs/links/diff and report what was not executed.
-- For code changes: run `dart format`, `flutter analyze`, and relevant tests (or full suite when warranted); report exact commands/results.
+Follow the current architecture in `docs/ARCHITECTURE.md`.
 
-## 9. Git / local-state safety
+The documented dependency direction is:
 
-- Verify local state before acting: `git branch --show-current`, `git status`, `git log`.
-- Do not discard or overwrite user changes.
-- Current reconciliation was performed on `Import_Excel`; do not assume branch state in future sessions without checking.
+- `features/*` may depend on `core`.
+- `app` may depend on `core` and feature entry points.
+- `core` must not depend on `app` or feature code.
+- Features must not directly depend on other features.
+- Within a feature, `domain` remains independent of Flutter, GetIt, GoRouter, and data-layer implementations.
+- `data` implements domain contracts and owns persistence/integration details.
+- `presentation` depends on domain contracts, not concrete data implementations.
+
+Additional rules:
+
+- Keep business decisions in the appropriate domain/use-case or feature boundary, not inside widgets.
+- Keep Cubits focused on presentation state and orchestration; do not use them as database access objects.
+- Keep database queries and persistence details out of presentation widgets and Cubits.
+- Use repository interfaces to keep domain and presentation code independent of data implementations.
+- Resolve dependencies at the composition root. Do not introduce global mutable service locators.
+- Follow the existing feature registration and dependency-injection conventions.
+- Do not add cross-feature imports to avoid designing an appropriate shared contract.
+- Prefer the smallest design that satisfies the requirement. Do not add abstractions, layers, packages, or design patterns without a concrete benefit.
+
+Do not change established dependency direction or feature boundaries as incidental cleanup.
+
+## 5. Flutter and Dart Engineering Standards
+
+- Follow the Dart and Flutter versions and constraints declared by the repository.
+- Follow existing naming, file organization, and code style.
+- Prefer immutable state and models where appropriate.
+- Use `const` constructors when possible.
+- Keep widgets small, cohesive, and focused on rendering and interaction.
+- Avoid expensive work, business logic, and database access in `build()`.
+- Avoid unnecessary rebuilds; use focused state selection and existing Bloc conventions.
+- Give controllers, streams, subscriptions, focus nodes, and other owned resources a clear lifecycle and dispose/cancel them correctly.
+- Handle loading, success, empty, and error states where relevant.
+- Use typed and meaningful error handling; do not swallow failures or expose technical details to users.
+- Avoid unnecessary dependencies and protect application startup time, runtime performance, memory use, and app size.
+- Do not perform speculative optimization. Measure or identify a concrete problem before adding complexity.
+
+## 6. UI, UX, and Localization
+
+- Follow the existing Material 3 theme, design tokens, shared components, and established feature patterns.
+- Build complete user flows, not only visually attractive static screens.
+- Provide clear feedback for loading, success, validation, empty, error, destructive, and long-running actions where applicable.
+- Use clear visual hierarchy, consistent spacing and typography, and predictable interaction patterns.
+- Support Arabic RTL and English LTR. Do not assume left-to-right layout or hardcode directional spacing/icons.
+- Put user-facing text in the localization resources; do not add untranslated literals to widgets.
+- Keep customer-provided content (names, addresses, notes, and other data) as data; do not translate or alter it.
+- Consider accessibility, text scaling, touch target sizes, keyboard behavior, and narrow/wide layouts.
+- Use animation only when it improves feedback or comprehension; avoid unnecessary work and motion.
+- Reuse existing design-system components when appropriate. Do not create a parallel design system.
+
+When a relevant project skill is available and the agent environment supports skills, inspect and follow it for specialized work (especially UI/UX). Skills supplement these shared rules; they do not override approved business requirements, architecture boundaries, or explicit task constraints. Do not claim a skill was used unless it was actually available and consulted.
+
+## 7. Database, Persistence, and Offline-First Behavior
+
+- Drift/SQLite is the current local persistence solution. Follow `docs/DATABASE_ARCHITECTURE.md` and existing DAO/repository patterns.
+- Preserve the separation between company-owned imported data, local distributor data, custody state, and snapshot-reconciliation metadata.
+- Use database transactions for logically atomic multi-step writes.
+- Preserve historical and linked local records unless an approved requirement explicitly defines their lifecycle.
+- Treat migrations as compatibility-sensitive changes. Do not add, remove, or rewrite schema/migrations unless required by the task.
+- For schema changes, inspect the current schema version, migration strategy, generated Drift files, and migration tests before editing.
+- Never fabricate historical records or silently normalize legacy values unless the approved rules require it.
+- Keep database access out of widgets and presentation state classes.
+- Core workflows must continue to work offline. Do not introduce a backend or sync dependency as an incidental implementation choice.
+
+## 8. External Integrations and API Boundaries
+
+The current architecture documentation states that no networking, backend, or server synchronization code exists. Do not imply that such integration is already implemented.
+
+If a task explicitly introduces an external service:
+
+- First identify the approved requirement and the service contract.
+- Keep credentials and secrets out of source code, logs, and committed configuration.
+- Define explicit timeouts and typed handling for transport, server, parsing, and validation failures.
+- Retry only when the operation is safe to retry; do not blindly retry non-idempotent writes.
+- Define offline behavior and user feedback.
+- Keep external-service details behind an appropriate data/repository boundary.
+- Add tests for success, failure, timeout, malformed responses, and offline behavior as applicable.
+
+Do not add an API client, backend, analytics, crash-reporting, or synchronization package without a task requirement.
+
+## 9. Agent Execution Workflow
+
+For each task:
+
+### Before implementation
+
+1. Read the task and identify its expected outcome and acceptance criteria.
+2. Inspect the current working tree, relevant implementation, tests, and project conventions.
+3. Read the business and architecture documentation relevant to the task.
+4. Check open questions and identify assumptions, conflicts, dependencies, and data risks.
+5. Determine the smallest complete change that satisfies the request.
+6. If a business-critical requirement is missing or contradictory, stop before implementing the ambiguous behavior and ask for clarification. For non-blocking uncertainty, state the assumption and keep the implementation within confirmed boundaries.
+
+### During implementation
+
+1. Keep changes focused on the requested task.
+2. Reuse established patterns and existing components where appropriate.
+3. Preserve unrelated user changes and local work.
+4. Do not perform unrelated refactoring, formatting, dependency upgrades, or generated-file churn.
+5. Do not change approved business behavior or public contracts without authorization.
+6. Update relevant tests and documentation when the change requires it.
+
+### Before reporting completion
+
+1. Inspect the complete diff, not only the files initially edited.
+2. Check for accidental changes, duplicated logic, unsafe data handling, and inconsistencies with documentation.
+3. Run the appropriate formatting, analysis, and tests.
+4. Report exactly what changed, what was verified, commands and results, and any remaining limitations.
+
+## 10. Testing and Quality Gates
+
+Choose verification based on the scope and risk of the change.
+
+- Run relevant unit, widget, repository, migration, and integration tests.
+- Run the full test suite when the change is cross-cutting, affects shared infrastructure, or the task requires it.
+- Run `flutter analyze` for Dart/Flutter code changes.
+- Format changed Dart files using the repository's Dart formatter conventions.
+- Run `git diff --check` and inspect the final diff.
+- For database changes, verify migration behavior and preservation of existing data with appropriate tests.
+- For business-rule changes, add regression tests for the approved rule and important boundary cases.
+- For UI changes, test loading, empty, error, validation, and interaction states relevant to the screen.
+- For documentation-only changes, validate paths, internal links, consistency, and diff; do not run expensive Flutter commands without a reason.
+- Run code generation only when the relevant source/configuration changes require it, using the repository's established generation process.
+
+Never claim a command or test passed unless it was actually executed and its result inspected. Clearly distinguish tests not run, tests skipped, and tests failed. Do not weaken or delete tests merely to make an implementation pass.
+
+## 11. Git and Workspace Safety
+
+- Inspect the current branch and working-tree status before Git operations or changes that may interact with existing work.
+- Never assume the active branch, commit, or working-tree state from a previous session.
+- Never discard, overwrite, reset, or clean user changes.
+- Do not use destructive Git commands (including hard reset, clean, forced checkout, or force push) unless the user explicitly authorizes the exact operation.
+- Do not amend, rebase, squash, or rewrite existing commits unless explicitly requested.
+- Do not commit or push unless the user asks.
+- Keep generated files consistent with their source; do not edit generated output manually unless the repository's established process explicitly requires it.
+- If unexpected changes or conflicts are found, stop and report them before proceeding.
+
+## 12. Definition of Done and Reporting
+
+A task may be reported as complete only when:
+
+- The requested acceptance criteria are addressed.
+- No unresolved business decision was silently invented.
+- The implementation follows the documented architecture and preserves data integrity.
+- Relevant tests and analysis were run, with results reported accurately.
+- The final diff was reviewed and contains no unrelated changes.
+- Required documentation or localization resources were updated.
+- Remaining gaps, unrun checks, and known limitations are explicitly stated.
+
+Use a concise completion report with:
+
+- **Implemented:** the user-visible and technical changes.
+- **Files changed:** the relevant paths.
+- **Verification:** exact commands and pass/fail/not-run results.
+- **Limitations / follow-up:** unresolved decisions or remaining work.
+
+Do not describe a task as fully verified when only code inspection or a limited test subset was performed.

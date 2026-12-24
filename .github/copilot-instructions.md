@@ -15,9 +15,9 @@ Documentation is authoritative for approved behavior, but source code and tests 
 Before changing business behavior or a feature:
 
 - Read the relevant documents in `docs/business/`, especially `docs/business/BUSINESS_OVERVIEW.md`, `docs/business/FUNCTIONAL_REQUIREMENTS.md`, `docs/business/CARD_LIFECYCLE.md`, `docs/business/CARD_STATE_MODEL.md`, `docs/business/BUSINESS_ENTITIES.md`, `docs/business/DEADLINE_RULES.md`, `docs/business/EDGE_CASES.md`, `docs/business/NON_FUNCTIONAL_REQUIREMENTS.md`, and `docs/business/OPEN_QUESTIONS.md`.
-- Read [AGENT_CONTEXT.md](../AGENT_CONTEXT.md) for the repository handoff, current development position, and approved Excel-import decisions.
+- Read [AGENTS.md](../AGENTS.md) for permanent repository rules and current boundaries.
 - Read [README.md](../README.md) and the relevant architecture or feature document before using repository conventions.
-- Read `docs/business/EXCEL_IMPORT_RULES.md` for Excel-import behavior. Treat D1-D8 in that document and in the approved handoff as important sources for import, reconciliation, custody, address, and snapshot-date rules. Filenames and labels come from the actual repository; do not invent missing D documents.
+- Read `docs/business/EXCEL_IMPORT_RULES.md` for Excel-import behavior. Treat D1-D8 in that document as approved business decisions for import, reconciliation, custody, address, and snapshot-date rules. Filenames and labels come from the actual repository; do not invent missing documents.
 - Read `docs/ARCHITECTURE.md`, `docs/DATABASE_ARCHITECTURE.md`, `docs/CARDS_FEATURE.md`, and `docs/FOLLOW_UPS_FEATURE.md` before changing their respective areas.
 - If documents conflict with code, or with each other, do not silently choose a resolution. Report the exact paths/sections and affected behavior, and stop for clarification if intended behavior cannot be established.
 - Do not invent missing requirements or resolve open questions. A missing or ambiguous rule is a blocker for business-impacting work.
@@ -92,7 +92,7 @@ Excel import is critical custody data. Apply the approved D1-D8 rules rather tha
 - Process large workbooks with consideration for isolate/background parsing, memory, database chunking, and UI responsiveness.
 - The Excel `ADDRESS` field is the company/bank Original Address. It is not necessarily the detailed address confirmed directly with the customer. Keep Original Address, Confirmed Address, Address History, and Customer Location separate according to D7.
 
-The repository documents that not all D1-D8 work is currently implemented or verified. Do not describe import or reconciliation behavior as complete unless the code and tests support that claim.
+D1-D8 are approved business decisions, but implementation/verification status must be taken from the code, tests, and relevant docs. Do not describe import or reconciliation behavior as complete unless the code and tests support that claim.
 
 ## Project commands
 
