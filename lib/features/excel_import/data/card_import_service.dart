@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:collection';
+import 'package:crypto/crypto.dart';
 
 import 'package:drift/drift.dart';
 import 'package:smart_runner/core/database/app_database.dart';
+import 'package:smart_runner/core/database/converters/date_converters.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
 import 'package:smart_runner/core/settings/distributor_codes.dart';
@@ -13,6 +16,8 @@ import 'package:smart_runner/features/excel_import/domain/entities/import_previe
 import 'package:smart_runner/features/excel_import/domain/repositories/card_import_repository.dart';
 import 'package:smart_runner/features/settings/domain/repositories/app_settings_repository.dart';
 
+String workbookFingerprint(Uint8List bytes) => sha256.convert(bytes).toString();
+
 DecodedWorkbook Function() _decodeWorkbookJob(
   Uint8List bytes,
   String fileName,
@@ -21,18 +26,28 @@ DecodedWorkbook Function() _decodeWorkbookJob(
 }
 
 ImportParseResult Function() _parseSheetJob(
-  DecodedWorkbook workbook,
+  List<List<String>> rows,
+  List<String> availableSheets,
   String sheetName,
   int? headerRowNumber,
   Map<int, String?>? manualMappings,
+  String? scopedRunner,
 ) {
-  return () => parseDecodedTable(
-    workbook: workbook,
-    sheetName: sheetName,
-    headerRowNumber: headerRowNumber,
-    manualMappings: manualMappings,
-    markDuplicates: false,
-  );
+  return () {
+    final workbook = DecodedWorkbook(
+      sheetNames: availableSheets,
+      defaultSheetName: sheetName,
+      sheets: <String, List<List<String>>>{sheetName: rows},
+    );
+    return parseDecodedTable(
+      workbook: workbook,
+      sheetName: sheetName,
+      headerRowNumber: headerRowNumber,
+      manualMappings: manualMappings,
+      markDuplicates: false,
+      scopedRunner: scopedRunner,
+    );
+  };
 }
 
 ImportScopeResult Function() _computeImportScopeJob(
@@ -64,6 +79,7 @@ class CardImportService implements CardImportRepository {
     AppSettingsRepository? settingsRepository,
     BackgroundRunner? runner,
   }) : _db = database,
+       _logger = logger,
        _currentRunnerCode = currentRunnerCode == null
            ? null
            : (isValidDistributorCode(normalizeRunnerCode(currentRunnerCode))
@@ -76,24 +92,41 @@ class CardImportService implements CardImportRepository {
                isolateBackgroundRunner(computation));
 
   final AppDatabase _db;
+  final AppLogger? _logger;
   final AppSettingsRepository? _settingsRepository;
   final BackgroundRunner _runner;
   String? _currentRunnerCode;
 
+  void _logUnexpected(Object error, StackTrace stackTrace, String message) {
+    _logger?.error(message, error: error, stackTrace: stackTrace);
+  }
+
   DecodedWorkbook? _decoded;
-  Uint8List? _cachedBytes;
+  String? _cachedFingerprint;
   String? _cachedFileName;
-  final Set<String> _selectedSheetNames = <String>{};
+  final LinkedHashSet<String> _selectedSheetNames = LinkedHashSet<String>();
   final Map<String, Map<int, String?>> _manualMappings =
       <String, Map<int, String?>>{};
   final Map<String, int?> _headerOverrides = <String, int?>{};
   final Map<String, ImportParseResult> _parsedCache =
       <String, ImportParseResult>{};
 
+  bool _workbookMatches(Uint8List bytes, String fileName) {
+    return fileName == _cachedFileName &&
+        _cachedFingerprint == workbookFingerprint(bytes);
+  }
+
   Future<void> _resolveConfiguredRunner() async {
-    if (_settingsRepository == null) return;
+    if (_settingsRepository == null) {
+      if (_currentRunnerCode != null &&
+          !isValidDistributorCode(_currentRunnerCode!)) {
+        _currentRunnerCode = null;
+      }
+      return;
+    }
     final configured = await _settingsRepository.loadDistributorCode();
     if (configured == null) {
+      _currentRunnerCode = null;
       return;
     }
     final normalized = normalizeRunnerCode(configured);
@@ -137,8 +170,14 @@ class CardImportService implements CardImportRepository {
     required String fileName,
   }) async {
     await _resolveConfiguredRunner();
+    if (_decoded != null && _workbookMatches(bytes, fileName)) {
+      return WorkbookInfo(
+        availableSheets: _decoded!.sheetNames,
+        defaultSheetName: _decoded!.defaultSheetName,
+      );
+    }
     final decoded = await _runner(_decodeWorkbookJob(bytes, fileName));
-    _cachedBytes = bytes;
+    _cachedFingerprint = workbookFingerprint(bytes);
     _cachedFileName = fileName;
     _decoded = decoded;
     _selectedSheetNames
@@ -157,21 +196,73 @@ class CardImportService implements CardImportRepository {
     );
   }
 
-  void selectSheets(Set<String> sheetNames) {
+  Future<({WorkbookInfo info, ImportPreview preview})>
+  loadWorkbookAndBuildPreview({
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final previousDecoded = _decoded;
+    final previousFingerprint = _cachedFingerprint;
+    final previousFileName = _cachedFileName;
+    final previousSelected = Set<String>.from(_selectedSheetNames);
+    final previousMappings = <String, Map<int, String?>>{
+      for (final entry in _manualMappings.entries)
+        entry.key: Map<int, String?>.from(entry.value),
+    };
+    final previousOverrides = Map<String, int?>.from(_headerOverrides);
+    final previousParsedCache = Map<String, ImportParseResult>.from(
+      _parsedCache,
+    );
+    final previousRunnerCode = _currentRunnerCode;
+
+    try {
+      final info = await loadWorkbook(bytes: bytes, fileName: fileName);
+      final preview = await _buildPreview();
+      return (info: info, preview: preview);
+    } catch (error, stackTrace) {
+      _decoded = previousDecoded;
+      _cachedFingerprint = previousFingerprint;
+      _cachedFileName = previousFileName;
+      _selectedSheetNames
+        ..clear()
+        ..addAll(previousSelected);
+      _manualMappings
+        ..clear()
+        ..addAll(previousMappings);
+      _headerOverrides
+        ..clear()
+        ..addAll(previousOverrides);
+      _parsedCache
+        ..clear()
+        ..addAll(previousParsedCache);
+      _currentRunnerCode = previousRunnerCode;
+      if (error is! ImportBlockedException) {
+        _logUnexpected(
+          error,
+          stackTrace,
+          'Excel workbook loading or preview failed',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  void selectSheets(Iterable<String> sheetNames) {
     if (_decoded == null) return;
     final available = _decoded!.sheetNames.toSet();
     final retained = sheetNames
         .where((name) => available.contains(name))
-        .toSet();
+        .toList();
     if (retained.isEmpty) return;
     _selectedSheetNames
       ..clear()
       ..addAll(retained);
+    final retainedSet = retained.toSet();
     for (final name in _manualMappings.keys.toList(growable: false)) {
-      if (!retained.contains(name)) _manualMappings.remove(name);
+      if (!retainedSet.contains(name)) _manualMappings.remove(name);
     }
     for (final name in _headerOverrides.keys.toList(growable: false)) {
-      if (!retained.contains(name)) _headerOverrides.remove(name);
+      if (!retainedSet.contains(name)) _headerOverrides.remove(name);
     }
   }
 
@@ -183,8 +274,60 @@ class CardImportService implements CardImportRepository {
     mappings[columnIndex] = field;
   }
 
-  void setHeaderRow(String sheetName, int? rowNumber) {
+  bool setHeaderRow(String sheetName, int? rowNumber) {
+    if (rowNumber != null) {
+      final sheet = _decoded?.sheets[sheetName];
+      if (sheet == null || rowNumber < 0 || rowNumber >= sheet.length) {
+        return false;
+      }
+    }
     _headerOverrides[sheetName] = rowNumber;
+    _manualMappings.remove(sheetName);
+    _parsedCache.removeWhere((key, _) => key.startsWith('$sheetName|'));
+    return true;
+  }
+
+  Future<ImportPreview> setHeaderRowAndBuildPreview({
+    required String sheetName,
+    required int rowNumber,
+  }) async {
+    final previousOverride = _headerOverrides[sheetName];
+    final previousMappings = _manualMappings[sheetName] == null
+        ? null
+        : Map<int, String?>.from(_manualMappings[sheetName]!);
+    final previousParsedCache = Map<String, ImportParseResult>.from(
+      _parsedCache,
+    );
+
+    if (!setHeaderRow(sheetName, rowNumber)) {
+      throw const ImportBlockedException('Invalid Header Row.');
+    }
+
+    try {
+      return await _buildPreview();
+    } catch (error, stackTrace) {
+      if (previousOverride == null) {
+        _headerOverrides.remove(sheetName);
+      } else {
+        _headerOverrides[sheetName] = previousOverride;
+      }
+      if (previousMappings == null) {
+        _manualMappings.remove(sheetName);
+      } else {
+        _manualMappings[sheetName] = previousMappings;
+      }
+      _parsedCache
+        ..clear()
+        ..addAll(previousParsedCache);
+      if (error is! ImportBlockedException) {
+        _logUnexpected(
+          error,
+          stackTrace,
+          'Excel import preview configuration failed',
+        );
+      }
+      rethrow;
+    }
   }
 
   String _parseCacheKey(String sheetName) {
@@ -193,7 +336,7 @@ class CardImportService implements CardImportRepository {
     final entries = <MapEntry<int, String?>>[
       if (mappings != null) ...mappings.entries,
     ]..sort((a, b) => a.key.compareTo(b.key));
-    return '$sheetName|${override ?? ''}|${entries.map((entry) => '${entry.key}:${entry.value ?? ''}').join('|')}';
+    return '$sheetName|${override ?? ''}|$_currentRunnerCode|${entries.map((entry) => '${entry.key}:${entry.value ?? ''}').join('|')}';
   }
 
   Future<ImportParseResult> _parseSheet(String sheetName) async {
@@ -204,20 +347,119 @@ class CardImportService implements CardImportRepository {
     final mappings = _manualMappings[sheetName];
     final override = _headerOverrides[sheetName];
     final parsed = await _runner(
-      _parseSheetJob(workbook, sheetName, override, mappings),
+      _parseSheetJob(
+        workbook.sheets[sheetName] ?? const <List<String>>[],
+        workbook.sheetNames,
+        sheetName,
+        override,
+        mappings,
+        _currentRunnerCode,
+      ),
     );
     _parsedCache[key] = parsed;
     return parsed;
   }
 
+  List<RowIssuePreview> _buildRowIssues(
+    List<ImportParseResult> parsedSheets,
+    ImportScopeResult scope,
+  ) {
+    final issues = <RowIssuePreview>[];
+    for (final parsed in parsedSheets) {
+      for (final row in parsed.rows) {
+        final isRelevant =
+            scope.containsInScope(row) || scope.containsMalformedRunner(row);
+        if (!isRelevant) continue;
+        for (final issue in row.issues) {
+          issues.add(
+            RowIssuePreview(
+              rowNumber: row.rowNumber,
+              reason: issue.message,
+              blocksCommit: issue.code != ImportIssueCode.invalidRunner,
+            ),
+          );
+        }
+      }
+      for (final ambiguity in parsed.ambiguousMappings) {
+        issues.add(
+          RowIssuePreview(
+            rowNumber: (parsed.headerRowNumber ?? 0) + 1,
+            reason: 'Multiple columns map to ${ambiguity.canonicalField}',
+            blocksCommit: true,
+          ),
+        );
+      }
+    }
+    for (final row in scope.duplicateRows) {
+      issues.add(
+        RowIssuePreview(
+          rowNumber: row.rowNumber,
+          reason: 'Duplicate ZIP5 ${row.normalizedZip5 ?? ''}',
+          blocksCommit: true,
+        ),
+      );
+    }
+    return issues;
+  }
+
+  List<ValidationIssueSummary> _buildValidationSummaries(
+    ImportScopeResult scope,
+  ) {
+    final counts = <String, Set<SourceCardRow>>{
+      'missingOrInvalidZip5': <SourceCardRow>{},
+      'missingOrInvalidRunner': <SourceCardRow>{},
+      'invalidDate': <SourceCardRow>{},
+      'duplicateZip5': scope.duplicateRows,
+    };
+    for (final row in [
+      ...scope.inScopeRows,
+      ...scope.emptyRunnerRows,
+      ...scope.malformedRunnerRows,
+    ]) {
+      for (final code in row.issueCodes) {
+        switch (code) {
+          case ImportIssueCode.missingZip5:
+            counts['missingOrInvalidZip5']!.add(row);
+          case ImportIssueCode.invalidZip5:
+            counts['missingOrInvalidZip5']!.add(row);
+          case ImportIssueCode.missingRunner:
+            counts['missingOrInvalidRunner']!.add(row);
+          case ImportIssueCode.invalidRunner:
+            counts['missingOrInvalidRunner']!.add(row);
+          case ImportIssueCode.invalidDate:
+            counts['invalidDate']!.add(row);
+          default:
+            break;
+        }
+      }
+    }
+    return [
+      for (final entry in counts.entries)
+        if (entry.value.isNotEmpty)
+          ValidationIssueSummary(
+            category: entry.key,
+            count: entry.value.length,
+          ),
+    ];
+  }
+
   Future<ImportPreview> buildPreview() async {
+    try {
+      return await _buildPreview();
+    } on ImportBlockedException {
+      rethrow;
+    } catch (error, stackTrace) {
+      _logUnexpected(error, stackTrace, 'Excel import preview failed');
+      rethrow;
+    }
+  }
+
+  Future<ImportPreview> _buildPreview() async {
     await _resolveConfiguredRunner();
     if (_decoded == null) {
       throw const ImportBlockedException('No workbook is loaded.');
     }
-    final sheetNames = _decoded!.sheetNames
-        .where((name) => _selectedSheetNames.contains(name))
-        .toList(growable: false);
+    final sheetNames = _selectedSheetNames.toList(growable: false);
     final parsedSheets = <ImportParseResult>[];
     for (final sheetName in sheetNames) {
       parsedSheets.add(await _parseSheet(sheetName));
@@ -230,14 +472,6 @@ class CardImportService implements CardImportRepository {
     final scope = await _runner(
       _computeImportScopeJob(allRows, configuredRunner),
     );
-
-    final distinctRunners = <String>{};
-    for (final row in allRows) {
-      final runner = row.value('RUNNER');
-      if (runner != null && runner.trim().isNotEmpty) {
-        distinctRunners.add(normalizeRunnerCode(runner));
-      }
-    }
 
     final selectedSheets = <SheetPreview>[];
     for (final parsed in parsedSheets) {
@@ -266,44 +500,92 @@ class CardImportService implements CardImportRepository {
         SheetPreview(
           sheetName: parsed.sheetName ?? '',
           headerRowNumber: parsed.headerRowNumber,
+          headerRowDetected: parsed.headerRowDetected,
+          headerRowManuallySelected: parsed.headerRowManuallySelected,
+          rowCount: _decoded!.sheets[parsed.sheetName]?.length ?? 0,
           headerMappings: mappingPreview,
           ambiguousMappings: ambiguityPreview,
         ),
       );
     }
 
+    final excludedRows = parsedSheets.fold<int>(
+      0,
+      (sum, parsed) => sum + parsed.excludedRows,
+    );
+    final restorationCandidates = await _findRestorationCandidates(scope);
+    final restorationDecisionToken = restorationCandidates.isEmpty
+        ? ''
+        : sha256
+              .convert(
+                utf8.encode(
+                  jsonEncode([
+                    _cachedFileName ?? '',
+                    _cachedFingerprint ?? '',
+                    sheetNames,
+                    restorationCandidates
+                        .map((candidate) => candidate.cardId)
+                        .toList(growable: false),
+                  ]),
+                ),
+              )
+              .toString();
     return ImportPreview(
       fileName: _cachedFileName ?? '',
       availableSheets: _decoded!.sheetNames,
       selectedSheetNames: sheetNames,
       selectedSheets: selectedSheets,
-      totalSourceRows: allRows.length,
+      totalSourceRows: scope.inScopeRows.length,
       includedRows: scope.includedRows,
-      excludedRows: scope.excludedRows,
+      excludedRows: excludedRows,
       invalidRows: scope.invalidRows,
       validRows: scope.validRows,
       duplicateRows: scope.duplicateRowsCount,
-      missingRunnerRows: scope.missingRunnerRows,
-      distinctRunnerCodes: distinctRunners.toList()..sort(),
+      identifiableCardCount: scope.identifiableCardCount,
       runnerCode: scope.scopeRunner,
-      needsRunnerConfirmation: false,
+      rowIssues: _buildRowIssues(parsedSheets, scope),
+      validationSummaries: _buildValidationSummaries(scope),
+      restorationCandidates: restorationCandidates,
+      restorationDecisionToken: restorationDecisionToken,
       requiresDistributorConfiguration: _currentRunnerCode == null,
     );
+  }
+
+  Future<List<RemovedCardRestorationCandidate>> _findRestorationCandidates(
+    ImportScopeResult scope,
+  ) async {
+    final presentZip5 = scope.inScopeRows
+        .where((row) => row.normalizedZip5 != null)
+        .map((row) => row.normalizedZip5!)
+        .toSet();
+    final runnerCode = scope.scopeRunner;
+    if (runnerCode == null) return const [];
+    final removedCards = await _db.cardsDao.findRemovedByZip5s(
+      presentZip5,
+      runnerCode: runnerCode,
+    );
+    return removedCards
+        .map(
+          (card) => RemovedCardRestorationCandidate(
+            cardId: card.id,
+            normalizedZip5: card.normalizedZip5,
+            customerName: card.customerNameRaw,
+          ),
+        )
+        .toList(growable: false);
   }
 
   ImportPreview previewFile({
     required Uint8List bytes,
     required String fileName,
   }) {
-    if (_decoded == null ||
-        !identical(bytes, _cachedBytes) ||
-        fileName != _cachedFileName) {
+    if (_decoded == null || !_workbookMatches(bytes, fileName)) {
       final unsupported = fileName.trim().toLowerCase();
       if (!unsupported.endsWith('.xlsx')) {
         throw UnsupportedFileFormatException(fileName);
       }
       final decoded = decodeWorkbook(bytes: bytes, fileName: fileName);
-      _cachedBytes = bytes;
+      _cachedFingerprint = workbookFingerprint(bytes);
       _cachedFileName = fileName;
       _decoded = decoded;
       _selectedSheetNames
@@ -318,9 +600,7 @@ class CardImportService implements CardImportRepository {
       _parsedCache.clear();
     }
 
-    final sheetNames = _decoded!.sheetNames
-        .where((name) => _selectedSheetNames.contains(name))
-        .toList(growable: false);
+    final sheetNames = _selectedSheetNames.toList(growable: false);
     final parsedSheets = <ImportParseResult>[
       for (final sheetName in sheetNames) _parseSheetSync(sheetName),
     ];
@@ -332,18 +612,14 @@ class CardImportService implements CardImportRepository {
       configuredRunner: _currentRunnerCode,
       totalRows: allRows.length,
     );
-    final distinctRunners = <String>{};
-    for (final row in allRows) {
-      final runner = row.value('RUNNER');
-      if (runner != null && runner.trim().isNotEmpty) {
-        distinctRunners.add(normalizeRunnerCode(runner));
-      }
-    }
     final selectedSheets = <SheetPreview>[
       for (final parsed in parsedSheets)
         SheetPreview(
           sheetName: parsed.sheetName ?? '',
           headerRowNumber: parsed.headerRowNumber,
+          headerRowDetected: parsed.headerRowDetected,
+          headerRowManuallySelected: parsed.headerRowManuallySelected,
+          rowCount: _decoded!.sheets[parsed.sheetName]?.length ?? 0,
           headerMappings: parsed.headerMappings
               .map(
                 (mapping) => HeaderMappingPreview(
@@ -367,21 +643,25 @@ class CardImportService implements CardImportRepository {
               .toList(growable: false),
         ),
     ];
+    final excludedRows = parsedSheets.fold<int>(
+      0,
+      (sum, parsed) => sum + parsed.excludedRows,
+    );
     return ImportPreview(
       fileName: fileName,
       availableSheets: _decoded!.sheetNames,
       selectedSheetNames: sheetNames,
       selectedSheets: selectedSheets,
-      totalSourceRows: allRows.length,
+      totalSourceRows: scope.inScopeRows.length,
       includedRows: scope.includedRows,
-      excludedRows: scope.excludedRows,
+      excludedRows: excludedRows,
       invalidRows: scope.invalidRows,
       validRows: scope.validRows,
       duplicateRows: scope.duplicateRowsCount,
-      missingRunnerRows: scope.missingRunnerRows,
-      distinctRunnerCodes: distinctRunners.toList()..sort(),
+      identifiableCardCount: scope.identifiableCardCount,
       runnerCode: scope.scopeRunner,
-      needsRunnerConfirmation: false,
+      rowIssues: _buildRowIssues(parsedSheets, scope),
+      validationSummaries: _buildValidationSummaries(scope),
       requiresDistributorConfiguration: _currentRunnerCode == null,
     );
   }
@@ -396,6 +676,7 @@ class CardImportService implements CardImportRepository {
       headerRowNumber: _headerOverrides[sheetName],
       manualMappings: _manualMappings[sheetName],
       markDuplicates: false,
+      scopedRunner: _currentRunnerCode,
     );
     _parsedCache[key] = parsed;
     return parsed;
@@ -403,7 +684,7 @@ class CardImportService implements CardImportRepository {
 
   void clearWorkbookCache() {
     _decoded = null;
-    _cachedBytes = null;
+    _cachedFingerprint = null;
     _cachedFileName = null;
     _selectedSheetNames.clear();
     _manualMappings.clear();
@@ -415,9 +696,7 @@ class CardImportService implements CardImportRepository {
     Uint8List bytes,
     String fileName,
   ) async {
-    if (_decoded == null ||
-        !identical(bytes, _cachedBytes) ||
-        fileName != _cachedFileName) {
+    if (_decoded == null || !_workbookMatches(bytes, fileName)) {
       await loadWorkbook(bytes: bytes, fileName: fileName);
     }
     return Future.value(
@@ -429,14 +708,83 @@ class CardImportService implements CardImportRepository {
   Future<ImportCommitSummary> importFile({
     required Uint8List bytes,
     required String fileName,
+    required DateTime snapshotDate,
+    bool confirmOlderSnapshot = false,
+    Map<int, bool> restorationDecisions = const {},
+    String restorationDecisionToken = '',
   }) async {
+    try {
+      return await _importFile(
+        bytes: bytes,
+        fileName: fileName,
+        snapshotDate: snapshotDate,
+        confirmOlderSnapshot: confirmOlderSnapshot,
+        restorationDecisions: restorationDecisions,
+        restorationDecisionToken: restorationDecisionToken,
+      );
+    } on ImportBlockedException {
+      rethrow;
+    } on OlderSnapshotDateException {
+      rethrow;
+    } on FutureSnapshotDateException {
+      rethrow;
+    } catch (error, stackTrace) {
+      _logger?.error(
+        'Excel import persistence failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  Future<ImportCommitSummary> _importFile({
+    required Uint8List bytes,
+    required String fileName,
+    required DateTime snapshotDate,
+    required bool confirmOlderSnapshot,
+    required Map<int, bool> restorationDecisions,
+    required String restorationDecisionToken,
+  }) async {
+    final selectedDay = DateTime.utc(
+      snapshotDate.year,
+      snapshotDate.month,
+      snapshotDate.day,
+    );
+    final today = DateTime.now();
+    final todayDay = DateTime.utc(today.year, today.month, today.day);
+    if (selectedDay.isAfter(todayDay)) {
+      throw FutureSnapshotDateException(snapshotDate: selectedDay);
+    }
     await _ensureParsedForImport(bytes, fileName);
-    final preview = await buildPreview();
+    final preview = await _buildPreview();
+    if (preview.identifiableCardCount == 0) {
+      throw const ImportBlockedException(
+        'The selected import scope contains no identifiable cards.',
+      );
+    }
     if (!preview.canCommit) {
       throw const ImportBlockedException(
         'The import contains blocking mapping or validation issues.',
       );
     }
+    final candidateIds = preview.restorationCandidates
+        .map((candidate) => candidate.cardId)
+        .toSet();
+    final decisionIds = restorationDecisions.keys.toSet();
+    if (preview.restorationCandidates.isNotEmpty &&
+            restorationDecisionToken != preview.restorationDecisionToken ||
+        candidateIds.any((candidateId) => !decisionIds.contains(candidateId)) ||
+        decisionIds.difference(candidateIds).isNotEmpty) {
+      throw const ImportBlockedException(
+        'Restoration decisions must exactly match the previously Removed cards in this preview.',
+      );
+    }
+    await _ensureSnapshotDateAllowed(
+      snapshotDate,
+      preview.runnerCode,
+      confirmOlderSnapshot,
+    );
 
     final parsedSheets = <ImportParseResult>[];
     for (final sheetName in preview.selectedSheetNames) {
@@ -452,19 +800,31 @@ class CardImportService implements CardImportRepository {
 
     final joinedSheetName = preview.selectedSheetNames.join(' | ');
     final columnMappingJson = preview.selectedSheetNames.length == 1
-        ? jsonEncode(parsedSheets.single.columnMapping)
+        ? jsonEncode({
+            for (final entry in parsedSheets.single.columnMapping.entries)
+              entry.key.toString(): entry.value,
+          })
         : jsonEncode({
             for (final parsed in parsedSheets)
-              parsed.sheetName ?? '': parsed.columnMapping,
+              parsed.sheetName ?? '': {
+                for (final entry in parsed.columnMapping.entries)
+                  entry.key.toString(): entry.value,
+              },
           });
 
     final transaction = _db.transaction(() async {
+      await _ensureSnapshotDateAllowed(
+        snapshotDate,
+        preview.runnerCode,
+        confirmOlderSnapshot,
+      );
       final batchId = await _db
           .into(_db.importBatches)
           .insert(
             ImportBatchesCompanion.insert(
               sourceFileName: Value(fileName),
               sheetName: Value(joinedSheetName),
+              snapshotDate: Value(snapshotDate),
               runnerCode: Value(preview.runnerCode),
               sheetKind: ImportSheetKind.cards,
               status: ImportBatchStatus.inProgress,
@@ -475,11 +835,40 @@ class CardImportService implements CardImportRepository {
             ),
           );
 
+      for (final candidate in preview.restorationCandidates) {
+        if (restorationDecisions[candidate.cardId] != true) continue;
+        final restoredAt = DateTime.now();
+        final updatedRows =
+            await (_db.update(_db.cards)..where(
+                  (card) =>
+                      card.id.equals(candidate.cardId) &
+                      card.custodyStatus.equalsValue(CustodyStatus.removed),
+                ))
+                .write(
+                  CardsCompanion(
+                    custodyStatus: const Value(CustodyStatus.inCustody),
+                    updatedAt: Value(restoredAt),
+                  ),
+                );
+        if (updatedRows != 1) {
+          throw StaleRestorationCandidateException(candidate.cardId);
+        }
+        await _db
+            .into(_db.cardRestorationHistories)
+            .insert(
+              CardRestorationHistoriesCompanion.insert(
+                cardId: candidate.cardId,
+                importBatchId: Value(batchId),
+                restoredAt: Value(restoredAt),
+              ),
+            );
+      }
+
       final validZips = scope.inScopeRows
           .where(
             (row) =>
                 row.isValid &&
-                !scope.duplicateRows.contains(row) &&
+                !scope.isDuplicate(row) &&
                 row.normalizedZip5 != null &&
                 _isValidZip5(row.normalizedZip5!),
           )
@@ -493,35 +882,51 @@ class CardImportService implements CardImportRepository {
       var newCards = 0;
       var changedCards = 0;
       var unchangedCards = 0;
-      final presentZip5 = <String>{};
+      final missingProtectionZip5 = <String>{};
+      final missingClearingZip5 = <String>{};
       final snapshotCompanions = <CardSourceSnapshotsCompanion>[];
 
       final rowsToPersist = <SourceCardRow>[
         ...scope.inScopeRows,
         ...scope.emptyRunnerRows,
+        ...scope.malformedRunnerRows,
       ];
       for (final row in rowsToPersist) {
-        final isDuplicate = scope.duplicateRows.contains(row);
+        final isMalformedRunner = scope.containsMalformedRunner(row);
+        final isEmptyRunner = scope.containsEmptyRunner(row);
+        final isDuplicate = scope.isDuplicate(row);
         final normalizedZip5 = row.normalizedZip5;
-        if (normalizedZip5 != null &&
-            _isValidZip5(normalizedZip5) &&
-            !isDuplicate) {
-          presentZip5.add(normalizedZip5);
+        final isInConfiguredScope =
+            scope.containsInScope(row) && !isMalformedRunner;
+        if (isInConfiguredScope &&
+            normalizedZip5 != null &&
+            _isValidZip5(normalizedZip5)) {
+          missingProtectionZip5.add(normalizedZip5);
+          missingClearingZip5.add(normalizedZip5);
         }
         if (isDuplicate) duplicateRows++;
 
-        if (row.isValid && !isDuplicate) {
+        if (isMalformedRunner || isEmptyRunner) {
+          invalidRows++;
+        } else if (row.isValid && !isDuplicate) {
           validRows++;
         } else {
           invalidRows++;
         }
 
         int? cardId;
-        if (normalizedZip5 != null &&
+        if (!isMalformedRunner &&
+            !isEmptyRunner &&
+            !isDuplicate &&
+            normalizedZip5 != null &&
             existingCards.containsKey(normalizedZip5)) {
           cardId = existingCards[normalizedZip5]!.id;
         }
-        if (row.isValid && !isDuplicate && normalizedZip5 != null) {
+        if (!isMalformedRunner &&
+            !isEmptyRunner &&
+            row.isValid &&
+            !isDuplicate &&
+            normalizedZip5 != null) {
           final existing = existingCards[normalizedZip5];
           if (existing == null) {
             cardId = await _insertCard(row, batchId);
@@ -571,7 +976,11 @@ class CardImportService implements CardImportRepository {
               ),
             );
 
-        if (row.isValid && !isDuplicate && cardId != null) {
+        if (!isMalformedRunner &&
+            !isEmptyRunner &&
+            row.isValid &&
+            !isDuplicate &&
+            cardId != null) {
           snapshotCompanions.add(
             CardSourceSnapshotsCompanion.insert(
               cardId: cardId,
@@ -590,8 +999,12 @@ class CardImportService implements CardImportRepository {
         });
       }
 
+      await _clearMissingForPresentCards(
+        missingClearingZip5,
+        preview.runnerCode!,
+      );
       final missingCount = await _markCardsMissingFromLatestFile(
-        presentZip5,
+        missingProtectionZip5,
         preview.runnerCode!,
       );
 
@@ -632,6 +1045,50 @@ class CardImportService implements CardImportRepository {
     final summary = await transaction;
     clearWorkbookCache();
     return summary;
+  }
+
+  Future<void> _ensureSnapshotDateAllowed(
+    DateTime selected,
+    String? runnerCode,
+    bool confirmed,
+  ) async {
+    if (runnerCode == null) return;
+    final row = await _db
+        .customSelect(
+          'SELECT MAX(snapshot_date) AS snapshot_date '
+          'FROM import_batches '
+          'WHERE runner_code = ? '
+          'AND status = ? '
+          'AND sheet_kind = ? '
+          'AND snapshot_date IS NOT NULL',
+          variables: [
+            Variable.withString(runnerCode),
+            Variable.withString(ImportBatchStatus.completed.name),
+            Variable.withString(ImportSheetKind.cards.name),
+          ],
+          readsFrom: {_db.importBatches},
+        )
+        .getSingle();
+    final previousString = row.readNullable<String>('snapshot_date');
+    final previous = previousString == null
+        ? null
+        : const DateOnlyConverter().fromSql(previousString);
+    final selectedDay = DateTime.utc(
+      selected.year,
+      selected.month,
+      selected.day,
+    );
+    final previousDay = previous == null
+        ? null
+        : DateTime.utc(previous.year, previous.month, previous.day);
+    if (previousDay != null &&
+        selectedDay.isBefore(previousDay) &&
+        !confirmed) {
+      throw OlderSnapshotDateException(
+        selectedSnapshotDate: selectedDay,
+        previousSuccessfulSnapshotDate: previousDay,
+      );
+    }
   }
 
   List<String> get _validScopeZips => const [];
@@ -678,7 +1135,7 @@ class CardImportService implements CardImportRepository {
             issueTextRaw: Value(row.value('ISSUETXT')),
             runnerRaw: Value(row.value('RUNNER')),
             customerNameRaw: Value(row.value('NAME')),
-            companyAddressRaw: Value(row.value('ADDRESS')),
+            companyAddressRaw: Value(_trimmedAddress(row)),
             sorResultRaw: Value(row.value('SorResult')),
             sorDateRaw: Value(row.value('SorDate')),
             sorDate: Value(row.sorDate),
@@ -718,10 +1175,7 @@ class CardImportService implements CardImportRepository {
         existing.issueTextRaw,
         row.value('ISSUETXT'),
       ),
-      companyAddressRaw:
-          existing.companyAddressRaw == null && row.value('ADDRESS') != null
-          ? Value(row.value('ADDRESS'))
-          : const Value.absent(),
+      companyAddressRaw: _addressUpdate(existing.companyAddressRaw, row),
       runnerRaw: _nullableRawUpdate(existing.runnerRaw, row.value('RUNNER')),
       customerNameRaw: _nullableRawUpdate(
         existing.customerNameRaw,
@@ -819,6 +1273,47 @@ class CardImportService implements CardImportRepository {
     return count;
   }
 
+  Future<void> _clearMissingForPresentCards(
+    Set<String> presentZip5,
+    String runnerCode,
+  ) async {
+    if (presentZip5.isEmpty) return;
+    final normalizedZips = presentZip5.toList(growable: false);
+    for (var start = 0; start < normalizedZips.length; start += 500) {
+      final end = start + 500 > normalizedZips.length
+          ? normalizedZips.length
+          : start + 500;
+      final cards =
+          await (_db.select(_db.cards)..where(
+                (card) => card.normalizedZip5.isIn(
+                  normalizedZips.sublist(start, end),
+                ),
+              ))
+              .get();
+      for (final card in cards) {
+        if (card.runnerRaw == null ||
+            normalizeRunnerCode(card.runnerRaw!) != runnerCode) {
+          continue;
+        }
+        if (!card.isMissingFromLatestSnapshot &&
+            card.custodyStatus != CustodyStatus.notInLatestFile) {
+          continue;
+        }
+        await (_db.update(
+          _db.cards,
+        )..where((storedCard) => storedCard.id.equals(card.id))).write(
+          CardsCompanion(
+            custodyStatus: card.custodyStatus == CustodyStatus.notInLatestFile
+                ? const Value(CustodyStatus.inCustody)
+                : const Value.absent(),
+            isMissingFromLatestSnapshot: const Value(false),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+      }
+    }
+  }
+
   bool _isValidZip5(String value) => RegExp(r'^[A-Z0-9]{5}$').hasMatch(value);
 
   Value<String?> _nullableRawUpdate(String? existing, String? incoming) {
@@ -833,11 +1328,24 @@ class CardImportService implements CardImportRepository {
     return Value(incoming);
   }
 
+  String? _trimmedAddress(SourceCardRow row) {
+    final address = row.value('ADDRESS')?.trim();
+    return address == null || address.isEmpty ? null : address;
+  }
+
+  Value<String?> _addressUpdate(String? existing, SourceCardRow row) {
+    final incoming = _trimmedAddress(row);
+    if (incoming == null || incoming == existing) {
+      return const Value.absent();
+    }
+    return Value(incoming);
+  }
+
   bool _hasCompanyChange(Card existing, SourceCardRow row) {
+    final incomingAddress = _trimmedAddress(row);
     final incoming = <String?>[
       row.value('ISSUE'),
       row.value('ISSUETXT'),
-      row.value('ADDRESS'),
       row.value('RUNNER'),
       row.value('NAME'),
       row.value('SorResult'),
@@ -852,18 +1360,19 @@ class CardImportService implements CardImportRepository {
     ];
     return (incoming[0] != null && existing.issueRaw != incoming[0]) ||
         (incoming[1] != null && existing.issueTextRaw != incoming[1]) ||
-        (existing.companyAddressRaw == null && incoming[2] != null) ||
-        (incoming[3] != null && existing.runnerRaw != incoming[3]) ||
-        (incoming[4] != null && existing.customerNameRaw != incoming[4]) ||
-        (incoming[5] != null && existing.sorResultRaw != incoming[5]) ||
-        (incoming[6] != null && existing.sorDateRaw != incoming[6]) ||
-        (incoming[7] != null && existing.ccResultRaw != incoming[7]) ||
-        (incoming[8] != null && existing.ccAppRaw != incoming[8]) ||
-        (incoming[9] != null && existing.issueTypeRaw != incoming[9]) ||
-        (incoming[10] != null && existing.receivingRaw != incoming[10]) ||
-        (incoming[11] != null && existing.firstDayRaw != incoming[11]) ||
-        (incoming[12] != null && existing.finalRaw != incoming[12]) ||
-        (incoming[13] != null && existing.finalGovRaw != incoming[13]);
+        (incomingAddress != null &&
+            existing.companyAddressRaw != incomingAddress) ||
+        (incoming[2] != null && existing.runnerRaw != incoming[2]) ||
+        (incoming[3] != null && existing.customerNameRaw != incoming[3]) ||
+        (incoming[4] != null && existing.sorResultRaw != incoming[4]) ||
+        (incoming[5] != null && existing.sorDateRaw != incoming[5]) ||
+        (incoming[6] != null && existing.ccResultRaw != incoming[6]) ||
+        (incoming[7] != null && existing.ccAppRaw != incoming[7]) ||
+        (incoming[8] != null && existing.issueTypeRaw != incoming[8]) ||
+        (incoming[9] != null && existing.receivingRaw != incoming[9]) ||
+        (incoming[10] != null && existing.firstDayRaw != incoming[10]) ||
+        (incoming[11] != null && existing.finalRaw != incoming[11]) ||
+        (incoming[12] != null && existing.finalGovRaw != incoming[12]);
   }
 }
 
@@ -874,4 +1383,35 @@ class ImportBlockedException implements Exception {
 
   @override
   String toString() => message;
+}
+
+class OlderSnapshotDateException implements Exception {
+  const OlderSnapshotDateException({
+    required this.selectedSnapshotDate,
+    required this.previousSuccessfulSnapshotDate,
+  });
+
+  final DateTime selectedSnapshotDate;
+  final DateTime previousSuccessfulSnapshotDate;
+}
+
+class FutureSnapshotDateException implements Exception {
+  const FutureSnapshotDateException({required this.snapshotDate});
+
+  final DateTime snapshotDate;
+
+  @override
+  String toString() =>
+      'Snapshot date ${snapshotDate.toIso8601String().substring(0, 10)} '
+      'is later than today.';
+}
+
+class StaleRestorationCandidateException implements Exception {
+  const StaleRestorationCandidateException(this.cardId);
+
+  final int cardId;
+
+  @override
+  String toString() =>
+      'The card $cardId is no longer in Removed status and cannot be restored.';
 }

@@ -106,6 +106,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorUnexpected => 'Something went wrong. Please try again.';
 
   @override
+  String get importUnexpectedError =>
+      'The Excel import could not be completed. Please try again.';
+
+  @override
   String get importSelectFile => 'Select Excel file';
 
   @override
@@ -139,6 +143,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importIncludedRows => 'Your cards';
 
   @override
+  String get importIdentifiableCards => 'Identifiable cards';
+
+  @override
+  String get importZeroIdentifiableCards =>
+      'No identifiable cards for this distributor were found in the selected import scope. The import is blocked.';
+
+  @override
   String get importInvalidRows => 'Invalid rows';
 
   @override
@@ -150,22 +161,147 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importSheetDuplicateNote =>
-      'Duplicate cards were found. If they appear in more than one selected sheet, deselect one of the sheets or exclude these rows.';
+      'Duplicate ZIP5 values use the first occurrence in selected-sheet and row order; later occurrences are ignored and cannot create or update cards.';
 
   @override
   String get importDuplicateRows => 'Duplicate records';
 
   @override
-  String get importDistinctRunners => 'Distinct runner codes';
+  String get importHeaderMapping => 'Header mapping';
 
   @override
-  String get importHeaderMapping => 'Header mapping';
+  String get importHeaderRow => 'Header row';
+
+  @override
+  String get importHeaderManual => 'Header row manually selected';
+
+  @override
+  String get importHeaderApply => 'Apply';
+
+  @override
+  String get importHeaderApplyFailed =>
+      'The Header Row could not be applied. The previous valid row was kept.';
+
+  @override
+  String get importHeaderMappingReset =>
+      'Changing this Header Row clears manual column mappings for this sheet.';
+
+  @override
+  String get importHeaderDetected => 'Header row detected automatically';
+
+  @override
+  String get importHeaderFallback =>
+      'Could not detect the header confidently; please select it';
+
+  @override
+  String get importHeaderRowInvalid => 'Enter a numeric Excel row number';
+
+  @override
+  String get importHeaderRowOutOfRange => 'Header row is outside this sheet';
+
+  @override
+  String get importValidationDetails => 'Validation details';
+
+  @override
+  String importIssueMissingInvalidZip5(int count) {
+    return '$count rows have a missing or invalid ZIP5.';
+  }
+
+  @override
+  String importIssueMissingInvalidRunner(int count) {
+    return '$count rows have a missing or invalid distributor code.';
+  }
+
+  @override
+  String importIssueInvalidDate(int count) {
+    return '$count rows have invalid dates.';
+  }
+
+  @override
+  String importIssueDuplicate(int count) {
+    return '$count duplicate records were detected.';
+  }
+
+  @override
+  String importIssueGeneric(int count) {
+    return '$count rows have validation issues.';
+  }
+
+  @override
+  String get importBlockingError => 'Blocking error';
+
+  @override
+  String get importWarning => 'Warning';
+
+  @override
+  String get importValidationRow => 'Excel row';
+
+  @override
+  String get importValidationColumn => 'Source column';
+
+  @override
+  String get importValidationValue => 'Original value';
+
+  @override
+  String get importValidationReason => 'Reason';
 
   @override
   String get importUnknown => 'Unknown';
 
   @override
   String get importConfirmInvalidRows => 'Exclude invalid rows and continue';
+
+  @override
+  String get snapshotDateTitle => 'Snapshot extraction date';
+
+  @override
+  String get snapshotDateSelect => 'Select extraction date';
+
+  @override
+  String snapshotDateSelected(String date) {
+    return 'Selected snapshot date: $date';
+  }
+
+  @override
+  String get futureSnapshotDateError =>
+      'The snapshot date cannot be in the future. Please select today or an earlier date.';
+
+  @override
+  String get olderSnapshotTitle => 'Older snapshot date';
+
+  @override
+  String olderSnapshotMessage(String selected, String previous) {
+    return 'Selected snapshot date: $selected\nPrevious successful snapshot date: $previous\nImporting an older snapshot may affect latest-file reconciliation.';
+  }
+
+  @override
+  String get olderSnapshotCancel => 'Cancel safely';
+
+  @override
+  String get olderSnapshotContinue => 'Continue with older snapshot';
+
+  @override
+  String get removedCardRestorationTitle => 'Previously Removed cards';
+
+  @override
+  String get removedCardRestorationMessage =>
+      'This card is previously Removed and appears again in the selected snapshot. Confirming changes local custody to In custody and records local history. Declining keeps it Removed.';
+
+  @override
+  String get removedCardRestorationLocalOnly =>
+      'This decision is local to Smart Runner and does not change any official company/bank record.';
+
+  @override
+  String get removedCardRestorationConfirm => 'Confirm local restoration';
+
+  @override
+  String get removedCardRestorationDecline => 'Decline';
+
+  @override
+  String get removedCardRestorationConfirmed => 'Decision: restore locally';
+
+  @override
+  String get removedCardRestorationDeclined => 'Decision: keep Removed';
 
   @override
   String get importCommit => 'Import snapshot';
@@ -175,6 +311,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importSuccess => 'Import completed';
+
+  @override
+  String get importAnotherFile => 'Choose another file';
 
   @override
   String get importNewCards => 'New cards';

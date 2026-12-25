@@ -4,7 +4,7 @@ Conceptual model only. **No database tables, classes or code.** Labels: see [BUS
 
 | Entity | Why needed | Responsibility | Relationships | Status |
 |---|---|---|---|---|
-| **Card** | Central object of the workflow. | Holds company-supplied identity and data (`ZIP5` is the unique identifier) plus a link to local data. Keeps original imported values untouched. Has a **delivery destination type**: customer (default) or bank branch. | Has custody periods, ≤1 appointment, many attempts, many deadline facts, one customer. | CONFIRMED (S, R1, R5) |
+| **Card** | Central object of the workflow. | Holds company-supplied identity and data (`ZIP5` is the unique identifier) plus a link to local data. Preserves raw/import-history source values; the current Original Address field may be updated only by a valid non-empty Excel `ADDRESS` under D7, while Confirmed Address/history and Customer Location remain separate local concepts. Has a **delivery destination type**: customer (default) or bank branch. | Has custody periods, ≤1 appointment, many attempts, many deadline facts, one customer. | CONFIRMED (S, R1, R5); D7 APPROVED |
 | **Card Type** | Bank, card kind (`ISSUE`, `ISSUETXT`) and delivery type (`IssueType`) influence maximum periods and handling. | Describes bank and card kind. `IssueType` (Personal, Statement, Delivery_Collection, full list unknown) is separate and must not be merged with card kind. | Referenced by Card; input to Deadline policy. | Existence CONFIRMED; full list UNKNOWN (OQ-002) |
 | **Bank Delivery Policy** | The maximum period varies per bank and card type. | Settings per bank and card type. Per R5 the per-card maximum period controls the 3-day limit: 3 days is the standard, some banks allow longer. | Referenced by alerts and priority. | CONFIRMED (R1, R2, R4, R5). Priority degree scale: OQ-054 |
 | **Distributor** | The app user; `RUNNER` identifies who holds a card. | Owns local data; owns custody. | Has many Card Custody records. | CONFIRMED (S). Multi-distributor use: UNKNOWN (assume single user, PROPOSED) |
@@ -25,7 +25,10 @@ Conceptual model only. **No database tables, classes or code.** Labels: see [BUS
 | **Settings** | Several behaviours are configurable. | Message texts; maximum periods and priority per bank/card type; retention reminder interval; holiday dates. | — | CONFIRMED need (R4, R5) |
 | **Appointment** | Drives scheduling and alerts. | At most one per card. Date and address from the label; mandatory by default unless the distributor reaches the customer and agrees another day. Source: customer or supervisor; if both differ, the customer's applies. Not in the Excel. | Belongs to one Card. | CONFIRMED (R1, R3, R4, R5) |
 | **Deadline** | Several date facts and rules drive alerts. | Groups `Receiving`, `FirstDay`, `SorDate`, `CcApp`, `Final`/`FinalGov` and the working-day limit. All are alerts. | Belongs to Card. | CONFIRMED (R4, R5). See [DEADLINE_RULES.md](DEADLINE_RULES.md) |
-| **Address** | Addresses change; the company address must never be overwritten. | Original company address (immutable) plus local corrected addresses with history. | Belongs to Customer/Card. | CONFIRMED (S) |
+| **Original Address** | Address recorded in the bank/company Excel snapshot. | Current address from Excel `ADDRESS`; valid non-empty imports may update it. Empty or invalid imports do not erase it. | Belongs to Card/Customer record. | APPROVED D7 |
+| **Confirmed Address** | Detailed address confirmed directly by the customer. | Primary delivery and route address. Maintained by the distributor after phone/WhatsApp confirmation. A change preserves the previous value in Address History. | Belongs to Card/Customer. Excel Import never changes or deletes it. | APPROVED D7 |
+| **Address History** | Preserves address changes. | Stores previous value, new value, change timestamp, and source. | Belongs to address changes, especially Confirmed Address updates. | APPROVED D7 |
+| **Customer Location** | Optional geographic location supplied by the customer. | Google Maps link or GPS coordinates used for navigation and route planning. Independent of address text. | Belongs to Card/Customer. Excel Import never changes or deletes it. | APPROVED D7 |
 | **Contact Attempt** | Contact history must be kept, separate from delivery attempts. | Time, channel, outcome, note, any new phone/address/appointment learned. Distinct from imported `CcResult`. | Belongs to Card. | CONFIRMED (S) |
 | **Delivery Attempt** | Visits must be tracked without changing official status. | Time, outcome, note, alternate recipient details. | Belongs to Card. | CONFIRMED (S) |
 | **Follow-up** | Reminders such as "call again". | A local reminder with a due date/time tied to a card. | Belongs to Card. | Need CONFIRMED (S). Difference from Appointment: REQUIRES OWNER CONFIRMATION. PROPOSED: appointment = visit agreement (one per card); follow-up = distributor's own to-do |
@@ -34,7 +37,7 @@ Conceptual model only. **No database tables, classes or code.** Labels: see [BUS
 | **Excel Import Batch** | Imports repeat and must be explainable. | One import run: file, time, counts, row-level issues. | Produces/updates Cards. | PROPOSED |
 | **Excel Import Profile** | Columns may change. | Saved mapping of file columns to business fields. | Used by Import Batch. | CONFIRMED (S) need |
 | **Route** | Daily route planning is manual. | A day's ordered plan; keeps re-sorting and drops delivered or returned cards. If none exists for the day, the Today screen offers to create one. | Has many Route Stops. | Need CONFIRMED (S, R5). Rules UNKNOWN (OQ-037) |
-| **Route Stop** | A planned visit. | Has a **route address** written by the distributor (with a distinguishing mark), zero or more phone numbers, WhatsApp shortcuts. The route address is stored with the card data like the main address; the company address never changes. | Belongs to Route; references Card. | CONFIRMED (R4, R5). Same as local corrected address or separate: OQ-056 (assumed separate) |
+| **Route Stop** | A planned visit. | Has a **route address** written by the distributor (with a distinguishing mark), zero or more phone numbers, WhatsApp shortcuts. The route address is separate from Original Address and Confirmed Address; Excel Import never changes those addresses or Customer Location. | Belongs to Route; references Card. | CONFIRMED (R4, R5); address separation APPROVED D7. Same as local corrected address or separate: OQ-056 |
 
 ## Conceptual relationships
 
@@ -49,7 +52,10 @@ erDiagram
     CARD ||--o{ DEADLINE_FACT : "has dates"
     NON_WORKING_DAY_CALENDAR ||--o{ DEADLINE_FACT : "used to count"
     CARD }o--|| CUSTOMER : "belongs to"
-    CUSTOMER ||--o{ ADDRESS : "has original + local"
+    CUSTOMER ||--o| ORIGINAL_ADDRESS : "has"
+    CUSTOMER ||--o| CONFIRMED_ADDRESS : "has"
+    CONFIRMED_ADDRESS ||--o{ ADDRESS_HISTORY : "has changes"
+    CUSTOMER ||--o| CUSTOMER_LOCATION : "may have"
     CARD ||--o{ CONTACT_ATTEMPT : records
     CARD ||--o{ DELIVERY_ATTEMPT : records
     CARD ||--o{ FOLLOW_UP : "has"

@@ -10,5 +10,9 @@ abstract interface class CardImportRepository {
   Future<ImportCommitSummary> importFile({
     required Uint8List bytes,
     required String fileName,
+    required DateTime snapshotDate,
+    bool confirmOlderSnapshot = false,
+    Map<int, bool> restorationDecisions = const {},
+    String restorationDecisionToken = '',
   });
 }

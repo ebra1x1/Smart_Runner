@@ -47,6 +47,7 @@ void registerAppDependencies(GetIt getIt) {
     ..registerFactory<GoRouter>(
       () => createAppRouter(
         createImportService: () => getIt<CardImportService>(),
+        createLogger: () => getIt<AppLogger>(),
       ),
     )
     ..registerLazySingleton<AppSettingsRepository>(

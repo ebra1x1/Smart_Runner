@@ -52,6 +52,93 @@ void main() {
     expect(PlatformDispatcher.instance.onError, same(previousPlatformHandler));
   });
 
+  test('a second handler cannot replace the active original installation', () {
+    final previousFlutterHandler = FlutterError.onError;
+    final previousPlatformHandler = PlatformDispatcher.instance.onError;
+    final second = AppErrorHandler(
+      logger: RecordingLogger(),
+      isProduction: true,
+    );
+    addTearDown(handler.uninstall);
+    addTearDown(second.uninstall);
+
+    handler.install();
+    second.install();
+
+    expect(FlutterError.onError, isNot(same(previousFlutterHandler)));
+    handler.uninstall();
+    expect(FlutterError.onError, same(previousFlutterHandler));
+    expect(PlatformDispatcher.instance.onError, same(previousPlatformHandler));
+  });
+
+  test('non-owner uninstall does not affect active installation', () {
+    final second = AppErrorHandler(
+      logger: RecordingLogger(),
+      isProduction: true,
+    );
+    handler.install();
+    addTearDown(handler.uninstall);
+
+    second.uninstall();
+
+    expect(FlutterError.onError, isNotNull);
+    expect(PlatformDispatcher.instance.onError, isNotNull);
+  });
+
+  test('external Flutter handler replacement is preserved', () {
+    final previousFlutterHandler = FlutterError.onError;
+    final previousPlatformHandler = PlatformDispatcher.instance.onError;
+    void externalHandler(FlutterErrorDetails _) {}
+    handler.install();
+    FlutterError.onError = externalHandler;
+    addTearDown(() {
+      handler.uninstall();
+      FlutterError.onError = previousFlutterHandler;
+      PlatformDispatcher.instance.onError = previousPlatformHandler;
+    });
+
+    handler.uninstall();
+
+    expect(FlutterError.onError, same(externalHandler));
+  });
+
+  test('external platform handler replacement is preserved', () {
+    final previousFlutterHandler = FlutterError.onError;
+    final previousPlatformHandler = PlatformDispatcher.instance.onError;
+    bool externalHandler(Object _, StackTrace __) => true;
+    handler.install();
+    PlatformDispatcher.instance.onError = externalHandler;
+    addTearDown(() {
+      handler.uninstall();
+      FlutterError.onError = previousFlutterHandler;
+      PlatformDispatcher.instance.onError = previousPlatformHandler;
+    });
+
+    handler.uninstall();
+
+    expect(PlatformDispatcher.instance.onError, same(externalHandler));
+  });
+
+  test('installation works again after completed uninstall', () {
+    final previousFlutterHandler = FlutterError.onError;
+    final previousPlatformHandler = PlatformDispatcher.instance.onError;
+    addTearDown(() {
+      handler.uninstall();
+      FlutterError.onError = previousFlutterHandler;
+      PlatformDispatcher.instance.onError = previousPlatformHandler;
+    });
+
+    handler.install();
+    handler.uninstall();
+    handler.install();
+
+    expect(FlutterError.onError, isNot(same(previousFlutterHandler)));
+    expect(
+      PlatformDispatcher.instance.onError,
+      isNot(same(previousPlatformHandler)),
+    );
+  });
+
   test('user messages depend on the error kind only, in both languages', () {
     final en = AppLocalizationsEn();
     final ar = AppLocalizationsAr();

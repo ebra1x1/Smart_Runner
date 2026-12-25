@@ -6,7 +6,7 @@ Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention).
 |---|---|---|---|
 | NFR-001 | Offline reliability | All daily workflows (view cards, record contacts and attempts, manage appointments, plan routes, import a file already on the device) must work without internet. | CONFIRMED (S) |
 | NFR-002 | Offline reliability | No feature may require a server round-trip to complete a user action. | PROPOSED |
-| NFR-003 | Data integrity | Original imported values and the original company address are never overwritten. | CONFIRMED (S) |
+| NFR-003 | Data integrity | Original imported values are preserved. Excel `ADDRESS` updates only Original Address from a valid non-empty value. Confirmed Address, Address History, and Customer Location are never overwritten or deleted by re-import. | CONFIRMED (S); APPROVED D7 |
 | NFR-004 | Data integrity | Local changes are never silently overwritten by an import. | CONFIRMED (S) |
 | NFR-005 | Data integrity | An import is all-or-nothing per run, or fully recoverable. A crash or low battery mid-import must not leave half-merged data. | PROPOSED |
 | NFR-006 | Data integrity | Local completion is never shown as official completion. | CONFIRMED (S) |

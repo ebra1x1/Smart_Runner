@@ -15,7 +15,14 @@ class ImportCardsSnapshot {
   Future<ImportCommitSummary> call({
     required Uint8List bytes,
     required String fileName,
+    required DateTime snapshotDate,
+    bool confirmOlderSnapshot = false,
   }) {
-    return _repository.importFile(bytes: bytes, fileName: fileName);
+    return _repository.importFile(
+      bytes: bytes,
+      fileName: fileName,
+      snapshotDate: snapshotDate,
+      confirmOlderSnapshot: confirmOlderSnapshot,
+    );
   }
 }

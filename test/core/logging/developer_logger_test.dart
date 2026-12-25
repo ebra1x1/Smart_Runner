@@ -38,4 +38,26 @@ void main() {
     expect(records.map((r) => r.level), [LogLevel.debug, LogLevel.warning]);
     expect(records.last.error, same(error));
   });
+
+  test(
+    'production removes stack traces and logging sink failures are safe',
+    () {
+      final logger = DeveloperLogger(
+        isProduction: true,
+        sink: (level, message, {error, stackTrace}) {
+          expect(stackTrace, isNull);
+          throw StateError('sink failure');
+        },
+      );
+
+      expect(
+        () => logger.error(
+          'failed',
+          error: StateError('national id 29801011234567'),
+          stackTrace: StackTrace.current,
+        ),
+        returnsNormally,
+      );
+    },
+  );
 }

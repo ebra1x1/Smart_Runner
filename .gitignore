@@ -13,6 +13,8 @@
 .swiftpm/
 migrate_working_dir/
 *.ps1
+.opencode/
+opencode.json
 
 # IntelliJ related
 *.iml

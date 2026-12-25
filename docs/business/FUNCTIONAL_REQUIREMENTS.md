@@ -82,8 +82,8 @@ Each requirement has a unique ID. Status labels: see [BUSINESS_OVERVIEW.md](BUSI
 ## 8. Address
 | ID | Requirement | Status | Blocked by |
 |---|---|---|---|
-| FR-050 | Never overwrite the original company address. | CONFIRMED | — |
-| FR-051 | Store local corrected addresses with history. | CONFIRMED | — |
+| FR-050 | Excel `ADDRESS` may update only the Original Address. Empty or invalid values never erase it. | APPROVED D7 | — |
+| FR-051 | Store Confirmed Address changes with Address History: previous value, new value, timestamp, and source. | APPROVED D7 | — |
 | FR-052 | Flag cards needing address confirmation. | CONFIRMED (candidate category) | — |
 | FR-053 | Hand off an address to a maps/navigation app. | CONFIRMED (future direction) | — |
 
@@ -107,7 +107,7 @@ Each requirement has a unique ID. Status labels: see [BUSINESS_OVERVIEW.md](BUSI
 ## 11. Routes
 | ID | Requirement | Status | Blocked by |
 |---|---|---|---|
-| FR-063 | Plan a daily route manually; each stop has an address written by the distributor (with a distinguishing mark) and zero or more phone numbers. The route address is stored with the card data like the main address; the card's company address never changes. | CONFIRMED (R4, R5) | OQ-056 (relation to the local corrected address) |
+| FR-063 | Plan a daily route manually; each stop has an address written by the distributor (with a distinguishing mark) and zero or more phone numbers. Route planning uses Confirmed Address or a separate route/helper address; Excel Import never overwrites Confirmed Address or Customer Location. | CONFIRMED (R4, R5); APPROVED D7 | OQ-056 (relation to the local corrected address) |
 | FR-064 | While the route runs, the page keeps refreshing and re-sorting; delivered or returned cards leave the route and go to the Closing page. | CONFIRMED (R4, R5) | — |
 
 ## 12. History and localisation
@@ -127,7 +127,7 @@ Each requirement has a unique ID. Status labels: see [BUSINESS_OVERVIEW.md](BUSI
 ## 14. Added after review round 4
 | ID | Requirement | Status | Blocked by |
 |---|---|---|---|
-| FR-071 | Edit a card's address after a customer call; keep the original company address. | CONFIRMED (S, R4) | — |
+| FR-071 | Edit the Confirmed Address after a customer call; preserve the previous address in history. Excel Import never overwrites it or Customer Location. | CONFIRMED (S, R4); APPROVED D7 | — |
 | FR-072 | Deadlines only alert; the app never returns a card or changes a status by itself. | CONFIRMED (R4) | — |
 | FR-073 | WhatsApp button on a route stop with three message types: approaching, arrived at the address, returned. The text may contain variables filled automatically from the card: customer name, card number, card type, bank name. | CONFIRMED (R4, R5) | OQ-055 (number choice, logging) |
 | FR-074 | Settings to define the text of each message type (predefined by the distributor). | CONFIRMED (R4, R5) | — |

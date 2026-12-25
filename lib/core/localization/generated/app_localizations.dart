@@ -281,6 +281,12 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Please try again.'**
   String get errorUnexpected;
 
+  /// No description provided for @importUnexpectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'The Excel import could not be completed. Please try again.'**
+  String get importUnexpectedError;
+
   /// No description provided for @importSelectFile.
   ///
   /// In en, this message translates to:
@@ -347,6 +353,18 @@ abstract class AppLocalizations {
   /// **'Your cards'**
   String get importIncludedRows;
 
+  /// No description provided for @importIdentifiableCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Identifiable cards'**
+  String get importIdentifiableCards;
+
+  /// No description provided for @importZeroIdentifiableCards.
+  ///
+  /// In en, this message translates to:
+  /// **'No identifiable cards for this distributor were found in the selected import scope. The import is blocked.'**
+  String get importZeroIdentifiableCards;
+
   /// No description provided for @importInvalidRows.
   ///
   /// In en, this message translates to:
@@ -368,7 +386,7 @@ abstract class AppLocalizations {
   /// No description provided for @importSheetDuplicateNote.
   ///
   /// In en, this message translates to:
-  /// **'Duplicate cards were found. If they appear in more than one selected sheet, deselect one of the sheets or exclude these rows.'**
+  /// **'Duplicate ZIP5 values use the first occurrence in selected-sheet and row order; later occurrences are ignored and cannot create or update cards.'**
   String get importSheetDuplicateNote;
 
   /// No description provided for @importDuplicateRows.
@@ -377,17 +395,137 @@ abstract class AppLocalizations {
   /// **'Duplicate records'**
   String get importDuplicateRows;
 
-  /// No description provided for @importDistinctRunners.
-  ///
-  /// In en, this message translates to:
-  /// **'Distinct runner codes'**
-  String get importDistinctRunners;
-
   /// No description provided for @importHeaderMapping.
   ///
   /// In en, this message translates to:
   /// **'Header mapping'**
   String get importHeaderMapping;
+
+  /// No description provided for @importHeaderRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Header row'**
+  String get importHeaderRow;
+
+  /// No description provided for @importHeaderManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Header row manually selected'**
+  String get importHeaderManual;
+
+  /// No description provided for @importHeaderApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get importHeaderApply;
+
+  /// No description provided for @importHeaderApplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The Header Row could not be applied. The previous valid row was kept.'**
+  String get importHeaderApplyFailed;
+
+  /// No description provided for @importHeaderMappingReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing this Header Row clears manual column mappings for this sheet.'**
+  String get importHeaderMappingReset;
+
+  /// No description provided for @importHeaderDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Header row detected automatically'**
+  String get importHeaderDetected;
+
+  /// No description provided for @importHeaderFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not detect the header confidently; please select it'**
+  String get importHeaderFallback;
+
+  /// No description provided for @importHeaderRowInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a numeric Excel row number'**
+  String get importHeaderRowInvalid;
+
+  /// No description provided for @importHeaderRowOutOfRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Header row is outside this sheet'**
+  String get importHeaderRowOutOfRange;
+
+  /// No description provided for @importValidationDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Validation details'**
+  String get importValidationDetails;
+
+  /// No description provided for @importIssueMissingInvalidZip5.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rows have a missing or invalid ZIP5.'**
+  String importIssueMissingInvalidZip5(int count);
+
+  /// No description provided for @importIssueMissingInvalidRunner.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rows have a missing or invalid distributor code.'**
+  String importIssueMissingInvalidRunner(int count);
+
+  /// No description provided for @importIssueInvalidDate.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rows have invalid dates.'**
+  String importIssueInvalidDate(int count);
+
+  /// No description provided for @importIssueDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} duplicate records were detected.'**
+  String importIssueDuplicate(int count);
+
+  /// No description provided for @importIssueGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rows have validation issues.'**
+  String importIssueGeneric(int count);
+
+  /// No description provided for @importBlockingError.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocking error'**
+  String get importBlockingError;
+
+  /// No description provided for @importWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get importWarning;
+
+  /// No description provided for @importValidationRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Excel row'**
+  String get importValidationRow;
+
+  /// No description provided for @importValidationColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Source column'**
+  String get importValidationColumn;
+
+  /// No description provided for @importValidationValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Original value'**
+  String get importValidationValue;
+
+  /// No description provided for @importValidationReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get importValidationReason;
 
   /// No description provided for @importUnknown.
   ///
@@ -400,6 +538,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exclude invalid rows and continue'**
   String get importConfirmInvalidRows;
+
+  /// No description provided for @snapshotDateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshot extraction date'**
+  String get snapshotDateTitle;
+
+  /// No description provided for @snapshotDateSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select extraction date'**
+  String get snapshotDateSelect;
+
+  /// No description provided for @snapshotDateSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected snapshot date: {date}'**
+  String snapshotDateSelected(String date);
+
+  /// No description provided for @futureSnapshotDateError.
+  ///
+  /// In en, this message translates to:
+  /// **'The snapshot date cannot be in the future. Please select today or an earlier date.'**
+  String get futureSnapshotDateError;
+
+  /// No description provided for @olderSnapshotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Older snapshot date'**
+  String get olderSnapshotTitle;
+
+  /// No description provided for @olderSnapshotMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected snapshot date: {selected}\nPrevious successful snapshot date: {previous}\nImporting an older snapshot may affect latest-file reconciliation.'**
+  String olderSnapshotMessage(String selected, String previous);
+
+  /// No description provided for @olderSnapshotCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel safely'**
+  String get olderSnapshotCancel;
+
+  /// No description provided for @olderSnapshotContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with older snapshot'**
+  String get olderSnapshotContinue;
+
+  /// No description provided for @removedCardRestorationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Previously Removed cards'**
+  String get removedCardRestorationTitle;
+
+  /// No description provided for @removedCardRestorationMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This card is previously Removed and appears again in the selected snapshot. Confirming changes local custody to In custody and records local history. Declining keeps it Removed.'**
+  String get removedCardRestorationMessage;
+
+  /// No description provided for @removedCardRestorationLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This decision is local to Smart Runner and does not change any official company/bank record.'**
+  String get removedCardRestorationLocalOnly;
+
+  /// No description provided for @removedCardRestorationConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm local restoration'**
+  String get removedCardRestorationConfirm;
+
+  /// No description provided for @removedCardRestorationDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get removedCardRestorationDecline;
+
+  /// No description provided for @removedCardRestorationConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision: restore locally'**
+  String get removedCardRestorationConfirmed;
+
+  /// No description provided for @removedCardRestorationDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision: keep Removed'**
+  String get removedCardRestorationDeclined;
 
   /// No description provided for @importCommit.
   ///
@@ -418,6 +646,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import completed'**
   String get importSuccess;
+
+  /// No description provided for @importAnotherFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another file'**
+  String get importAnotherFile;
 
   /// No description provided for @importNewCards.
   ///

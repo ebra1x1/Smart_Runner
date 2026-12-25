@@ -106,6 +106,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorUnexpected => 'حدث خطأ غير متوقع. حاول مرة أخرى.';
 
   @override
+  String get importUnexpectedError =>
+      'تعذّر إكمال استيراد ملف Excel. حاول مرة أخرى.';
+
+  @override
   String get importSelectFile => 'اختيار ملف إكسيل';
 
   @override
@@ -140,6 +144,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get importIncludedRows => 'كروتك';
 
   @override
+  String get importIdentifiableCards => 'الكروت التي أمكن تحديدها';
+
+  @override
+  String get importZeroIdentifiableCards =>
+      'لم يتم العثور على كروت محددة لهذا الموزع ضمن نطاق الاستيراد المختار. تم حظر الاستيراد.';
+
+  @override
   String get importInvalidRows => 'صفوف غير صالحة';
 
   @override
@@ -151,22 +162,147 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get importSheetDuplicateNote =>
-      'تم العثور على كروت مكررة. إذا كانت موجودة في أكثر من شيت مختار، ألغِ اختيار أحد الشيتات أو استبعد هذه الصفوف.';
+      'تستخدم قيم ZIP5 المكررة أول ظهور حسب ترتيب الأوراق المحددة وترتيب الصفوف؛ يتم تجاهل الحالات اللاحقة ولا يجوز لها إنشاء بطاقات أو تحديثها.';
 
   @override
   String get importDuplicateRows => 'السجلات المكررة';
 
   @override
-  String get importDistinctRunners => 'أكواد الموزعين المكتشفة';
+  String get importHeaderMapping => 'ربط الأعمدة';
 
   @override
-  String get importHeaderMapping => 'ربط الأعمدة';
+  String get importHeaderRow => 'صف العناوين';
+
+  @override
+  String get importHeaderManual => 'تم اختيار صف العناوين يدويًا';
+
+  @override
+  String get importHeaderApply => 'تطبيق';
+
+  @override
+  String get importHeaderApplyFailed =>
+      'تعذّر تطبيق صف العناوين. تم الإبقاء على الصف السابق الصالح.';
+
+  @override
+  String get importHeaderMappingReset =>
+      'تغيير صف العناوين سيزيل ربط الأعمدة اليدوي لهذا الشيت.';
+
+  @override
+  String get importHeaderDetected => 'تم اكتشاف صف العناوين تلقائيًا';
+
+  @override
+  String get importHeaderFallback =>
+      'تعذّر اكتشاف صف العناوين بثقة؛ يرجى اختياره';
+
+  @override
+  String get importHeaderRowInvalid => 'أدخل رقم صف إكسيل رقميًا';
+
+  @override
+  String get importHeaderRowOutOfRange => 'صف العناوين خارج نطاق هذا الشيت';
+
+  @override
+  String get importValidationDetails => 'تفاصيل التحقق';
+
+  @override
+  String importIssueMissingInvalidZip5(int count) {
+    return '$count صفوف بها ZIP5 مفقود أو غير صالح.';
+  }
+
+  @override
+  String importIssueMissingInvalidRunner(int count) {
+    return '$count صفوف بها كود موزع مفقود أو غير صالح.';
+  }
+
+  @override
+  String importIssueInvalidDate(int count) {
+    return '$count صفوف بها تواريخ غير صالحة.';
+  }
+
+  @override
+  String importIssueDuplicate(int count) {
+    return 'تم اكتشاف $count سجلات مكررة.';
+  }
+
+  @override
+  String importIssueGeneric(int count) {
+    return '$count صفوف بها مشاكل تحقق.';
+  }
+
+  @override
+  String get importBlockingError => 'خطأ مانع للاستيراد';
+
+  @override
+  String get importWarning => 'تحذير';
+
+  @override
+  String get importValidationRow => 'صف الإكسيل';
+
+  @override
+  String get importValidationColumn => 'العمود المصدر';
+
+  @override
+  String get importValidationValue => 'القيمة الأصلية';
+
+  @override
+  String get importValidationReason => 'السبب';
 
   @override
   String get importUnknown => 'غير معروف';
 
   @override
   String get importConfirmInvalidRows => 'استبعاد الصفوف غير الصالحة والمتابعة';
+
+  @override
+  String get snapshotDateTitle => 'تاريخ استخراج اللقطة';
+
+  @override
+  String get snapshotDateSelect => 'اختيار تاريخ الاستخراج';
+
+  @override
+  String snapshotDateSelected(String date) {
+    return 'تاريخ اللقطة المحدد: $date';
+  }
+
+  @override
+  String get futureSnapshotDateError =>
+      'لا يمكن أن يكون تاريخ اللقطة في المستقبل. يرجى اختيار اليوم أو تاريخًا سابقًا.';
+
+  @override
+  String get olderSnapshotTitle => 'تاريخ لقطة أقدم';
+
+  @override
+  String olderSnapshotMessage(String selected, String previous) {
+    return 'تاريخ اللقطة المحدد: $selected\nتاريخ آخر لقطة ناجحة: $previous\nقد يؤثر استيراد لقطة أقدم على مطابقة أحدث ملف.';
+  }
+
+  @override
+  String get olderSnapshotCancel => 'إلغاء بأمان';
+
+  @override
+  String get olderSnapshotContinue => 'المتابعة باللقطة الأقدم';
+
+  @override
+  String get removedCardRestorationTitle => 'بطاقات محذوفة سابقاً';
+
+  @override
+  String get removedCardRestorationMessage =>
+      'هذه البطاقة كانت بحالة محذوفة وظهرت مرة أخرى في اللقطة المحددة. التأكيد يغير الحيازة المحلية إلى تحت الحيازة ويسجل تاريخاً محلياً. الرفض يبقيها محذوفة.';
+
+  @override
+  String get removedCardRestorationLocalOnly =>
+      'هذا القرار محلي داخل Smart Runner ولا يغير أي سجل رسمي لدى الشركة أو البنك.';
+
+  @override
+  String get removedCardRestorationConfirm => 'تأكيد الاستعادة المحلية';
+
+  @override
+  String get removedCardRestorationDecline => 'رفض';
+
+  @override
+  String get removedCardRestorationConfirmed => 'القرار: استعادة محلية';
+
+  @override
+  String get removedCardRestorationDeclined => 'القرار: الإبقاء محذوفة';
 
   @override
   String get importCommit => 'استيراد الملف';
@@ -176,6 +312,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get importSuccess => 'اكتمل الاستيراد';
+
+  @override
+  String get importAnotherFile => 'اختيار ملف آخر';
 
   @override
   String get importNewCards => 'كروت جديدة';

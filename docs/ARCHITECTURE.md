@@ -1,7 +1,7 @@
-# Architecture (Task 2 foundation)
+# Architecture
 
-Status of this document: describes what exists after Task 2. Business rules live in
-`docs/business/` (Task 1, labels CONFIRMED / PROPOSED / UNKNOWN) and are not repeated here.
+Business rules live in `docs/business/` (labels CONFIRMED / APPROVED / PROPOSED / UNKNOWN).
+This document describes the current architecture and implemented feature boundaries.
 
 ## 1. Project structure
 
@@ -23,7 +23,9 @@ lib/
     theme/                       app_theme, app_colors, app_text_styles, app_spacing
     widgets/                     placeholder_body.dart
   features/
-    today, cards, follow_ups, route, closing, excel_import   presentation/pages only (placeholders)
+    today (placeholder), cards (implemented), follow_ups (implemented),
+    route (placeholder), closing (placeholder),
+    excel_import (implemented import service/UI)
     settings/                    presentation/{pages,cubit}: language + theme (session only)
 test/                            mirrors lib/
 ```
@@ -40,10 +42,11 @@ Features do not import each other. When a feature is implemented it gets
 `data/`, `domain/`, `presentation/`:
 
 - `domain`: pure Dart (entities, repository interfaces, use cases). No Flutter, GetIt, GoRouter.
-- `data`: implements domain interfaces (Drift, Excel parsing in later tasks).
+- `data`: implements domain interfaces (Drift repositories and Excel parsing).
 - `presentation`: pages, widgets, Cubits. Depends on domain only, never on `data`.
 
-Nothing in `domain` or `data` exists yet, deliberately: no business feature is implemented.
+Domain and data implementations now exist for Cards, Follow-ups, Settings, and Excel Import.
+Today and Route remain placeholders, while Closing has a placeholder page.
 
 ## 3. Dependency injection
 
@@ -102,19 +105,19 @@ to UI/UX; avoids package and asset weight). Colors and text styles are never har
 
 ## 8. State management conventions
 
-Cubit for presentation state only; business rules go to domain use cases (later). Static
-placeholder pages have no Cubit. State classes are immutable with value equality (no extra
-package yet); emit only on change. Cubits are created through `BlocProvider(create:)` so they
-are closed automatically; the router is disposed by the app root. The only Cubit now is
-`AppPreferencesCubit` (language, theme), in memory only.
+Cubit is used for presentation state; business rules belong in domain use cases or
+feature data/domain boundaries. Static placeholder pages have no Cubit. State classes
+are immutable with value equality (no extra package yet); emit only on change. Cubits
+are created through `BlocProvider(create:)` so they are closed automatically.
 
 ## 9. Offline-first preparation
 
-No networking, backend or sync code exists. Nothing claims offline functionality yet, because
-there is no data layer. Preparation: domain interfaces will be implemented by a local Drift
-repository in the database task; all data access will go through such interfaces so Cubits
-never touch storage; the router, DI and startup need no network. Settings persistence
-(language/theme and later business settings) arrives with the database.
+No networking, backend, or server sync code exists. Cards, Follow-ups, Settings, and Excel
+Import use local repositories. The Distributor Code setting is persisted through
+`DriftAppSettingsRepository` in Drift/SQLite. Language and theme choices are held in
+`AppPreferencesCubit` memory only; they are not persisted by the current implementation.
+Cubits do not access the database directly; they depend on domain repositories/use-case
+boundaries. The router and startup need no network.
 
 ## 10. Performance and memory
 
@@ -124,22 +127,39 @@ stack (cheap placeholders now, revisit when tabs hold lists). Packages: `flutter
 `get_it`, `go_router`, `intl` (required by `flutter_localizations`), `flutter_localizations`
 (SDK), `flutter_lints` (dev). No code generation, no mocking framework.
 
-## 11. Decisions made / deferred
+## 11. Decisions and current limitations
 
-Made: structure above, GetIt-per-run, GoRouter shell, ar/en with Arabic fallback, M3 theme,
-logging privacy rule, session-only preferences.
-Deferred: database (Drift), persistence of preferences, Excel import, every business feature,
-final navigation (OQ-043), Arabic font, notifications, release `ErrorWidget`, adaptive tablet
-layouts beyond bar/rail.
-Provisional because of open Task 1 items: placement of Route, Closing, Import in navigation (OQ-043);
-tab label "Cards" for "Cards / Custody".
+- **Decided/implemented (current):** feature-first structure, per-run GetIt container, GoRouter shell, Arabic/English localization with Arabic fallback, Material 3 theme, logging privacy rule, Drift/SQLite local persistence, Cards, Follow-ups, persisted Distributor Code setting, and Excel Import.
+- **Deferred/not implemented:** Today alert engine, Route workflow, Closing/voucher workflow, final navigation placement (OQ-043), bundled Arabic font, notifications, release `ErrorWidget.builder`, and adaptive tablet layouts beyond the current bar/rail.
+- **Provisional:** placement of Route, Closing, and Import in navigation (OQ-043); tab label "Cards" for "Cards / Custody".
 
-## 12. Task 6 follow-ups feature
+## 12. Excel Import (architecture boundary)
+
+The Excel Import feature is implemented across:
+
+- `domain`: `CardImportRepository` and import summary entities;
+- `data`: workbook decoding, header/mapping parsing, distributor scope, preview calculation,
+  and Drift transaction synchronization;
+- `presentation`: file selection, sheet/header/mapping review, validation summaries, and commit UI.
+
+Workbook parsing and preview work is isolated through a background runner. Persistence is not
+delegated to the presentation layer and uses one Drift transaction.
+
+Architecture responsibilities (high level):
+
+- **Scope/identity:** configured distributor code is required; rows are scoped by RUNNER; malformed/empty RUNNER rows are invalid scope rows; duplicate normalized ZIP5 is first-occurrence-wins across selected worksheets in selected-sheet/row order.
+- **Presence vs update:** valid ZIP5 + valid matching RUNNER can count as present even when another field is invalid; invalid rows do not create/update card data; duplicate later occurrences do not create/update.
+- **Safety boundaries:** zero identifiable cards blocks commit/import; blocking mapping/validation issues prevent commit; selected snapshot date is required and future dates are rejected; older successful snapshot date requires explicit confirmation.
+- **Reconciliation:** selected worksheets define reconciliation scope; missing-from-latest is reconciliation metadata (not custody/lifecycle completion); removed-card reappearance requires an explicit local restore/decline decision and a confirmed restore records local history in the same transaction.
+- **D7 address boundary (current):** eligible valid rows may update only `Cards.companyAddressRaw` from a valid non-empty Excel `ADDRESS`; empty/invalid Excel address does not erase existing Original Address. Local notes/local addresses/phones/appointments/attempts/closing/voucher data are preserved. Confirmed Address, Address History, and Customer Location are approved D7 concepts but are not implemented as separate schema/workflows and must not be modified by Excel import.
+
+D1-D8 are approved business decisions. Use `docs/business/EXCEL_IMPORT_RULES.md` as the detailed rule source and code/tests as the implementation source of truth. Identical manually selected snapshot-date ordering remains unresolved (D8).
+
+## 13. Follow-ups (architecture boundary)
 
 The Follow-ups feature follows the feature-first structure:
 
-- domain entities and repository contracts for reminders, contact attempts and
-  appointments;
+- domain entities and repository contracts for reminders, contact attempts, and appointments;
 - Drift-backed repository implementation;
 - Cubit state for the main list and stream subscriptions for Card Details;
 - GetIt registration and a RepositoryProvider in the application root.
@@ -154,7 +174,7 @@ appointment priority, and SQL-backed card search. Appointment display has
 separate read models in Cards and Follow-ups, but both are mapped from the same
 Appointments table to avoid writing duplicate persistence representations.
 
-## 13. How to add a feature
+## 14. How to add a feature
 
 1. Create `features/<name>/{domain,data,presentation}` as needed (domain first).
 2. Domain: entities and repository interfaces in pure Dart; respect CONFIRMED rules, never
