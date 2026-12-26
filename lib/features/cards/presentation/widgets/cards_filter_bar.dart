@@ -50,11 +50,6 @@ class CardsFilterBar extends StatelessWidget {
                         CustodyFilter.inCustody,
                         l10n.custodyInCustody,
                       ),
-                      const SizedBox(width: AppSpacing.xs),
-                      custodyChip(
-                        CustodyFilter.notInLatestFile,
-                        l10n.custodyNotInLatestFile,
-                      ),
                     ],
                   ),
                 ),

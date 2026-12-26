@@ -87,10 +87,10 @@ void main() {
       expect(await zips(const CardsQuery()), ['AA111', 'BB222', 'CC333']);
     });
 
-    test('notInLatestFile cards stay visible and are not altered', () async {
+    test('legacy notInLatestFile cards appear as in-custody', () async {
       final cards = await repository.watchCards(const CardsQuery()).first;
-      final missing = cards.firstWhere((c) => c.zip5 == 'CC333');
-      expect(missing.custodyStatus, CustodyStatus.notInLatestFile);
+      final legacy = cards.firstWhere((c) => c.zip5 == 'CC333');
+      expect(legacy.custodyStatus, CustodyStatus.inCustody);
     });
 
     test(
@@ -244,7 +244,6 @@ void main() {
     test('counts come from the database', () async {
       final counts = await repository.watchCounts().first;
       expect(counts.inCustody, 3);
-      expect(counts.notInLatestFile, 1);
     });
 
     test('the list updates when data changes', () async {
@@ -317,182 +316,56 @@ void main() {
       await repository.updateLocalNotes(id, null);
       expect((await db.select(db.cards).getSingle()).localNotes, isNull);
     });
-
-    test(
-      'resolving a missing card keeps or removes it without deleting data',
-      () async {
-        final id = await insertCard(
-          'AA111',
-          name: 'A',
-          address: 'Company 1',
-          status: CustodyStatus.notInLatestFile,
-        );
-        await db
-            .into(db.cardPhones)
-            .insert(
-              CardPhonesCompanion.insert(
-                cardId: id,
-                phone: '0100',
-                source: PhoneSource.manual,
-              ),
-            );
-
-        await repository.resolveMissingCard(id, keepInApp: true);
-        expect(
-          (await db.select(db.cards).getSingle()).custodyStatus,
-          CustodyStatus.notInLatestFile,
-        );
-
-        await repository.resolveMissingCard(id, keepInApp: false);
-        final card = await db.select(db.cards).getSingle();
-        expect(card.custodyStatus, CustodyStatus.removed);
-        expect(card.customerNameRaw, 'A');
-        expect(
-          (await (db.select(
-            db.cardPhones,
-          )..where((phone) => phone.cardId.equals(id))).get()).single.phone,
-          '0100',
-        );
-      },
-    );
-  });
-
-  group('bulk reconciliation removal', () {
-    test(
-      'only changes selected eligible cards and preserves their records',
-      () async {
-        final missingId = await insertCard(
-          'AA111',
-          name: 'Missing',
-          status: CustodyStatus.notInLatestFile,
-        );
-        final snapshotMissingId = await insertCard('BB222', name: 'Snapshot');
-        await (db.update(
-          db.cards,
-        )..where((c) => c.id.equals(snapshotMissingId))).write(
-          const CardsCompanion(isMissingFromLatestSnapshot: Value(true)),
-        );
-        final activeId = await insertCard('CC333', name: 'Active');
-        await db
-            .into(db.cardPhones)
-            .insert(
-              CardPhonesCompanion.insert(
-                cardId: missingId,
-                phone: '0100',
-                source: PhoneSource.manual,
-              ),
-            );
-
-        final changed = await repository.removeMissingCardsFromCustody([
-          missingId,
-          snapshotMissingId,
-          activeId,
-          999,
-          missingId,
-        ]);
-
-        expect(changed, 2);
-        final removedRecords = await (db.select(
-          db.cards,
-        )..where((c) => c.id.isIn([missingId, snapshotMissingId]))).get();
-        expect(
-          removedRecords.map((record) => record.custodyStatus),
-          everyElement(CustodyStatus.removed),
-        );
-        expect(
-          removedRecords
-              .firstWhere((record) => record.id == snapshotMissingId)
-              .isMissingFromLatestSnapshot,
-          isFalse,
-        );
-        expect(
-          (await (db.select(
-            db.cards,
-          )..where((c) => c.id.equals(activeId))).getSingle()).custodyStatus,
-          CustodyStatus.inCustody,
-        );
-        expect(
-          (await (db.select(
-                db.cardPhones,
-              )..where((phone) => phone.cardId.equals(missingId))).getSingle())
-              .phone,
-          '0100',
-        );
-      },
-    );
-
-    test('a failed transaction leaves every selected card unchanged', () async {
-      final firstId = await insertCard(
-        'AA111',
-        status: CustodyStatus.notInLatestFile,
-      );
-      final secondId = await insertCard(
-        'BB222',
-        status: CustodyStatus.notInLatestFile,
-      );
-      await db.customStatement(
-        'CREATE TRIGGER reject_second_bulk_removal '
-        'BEFORE UPDATE OF custody_status ON cards '
-        'WHEN NEW.id = $secondId '
-        "BEGIN SELECT RAISE(ABORT, 'bulk removal rejected'); END",
-      );
-
-      await expectLater(
-        repository.removeMissingCardsFromCustody([firstId, secondId]),
-        throwsA(anything),
-      );
-
-      final statuses =
-          await (db.select(db.cards)
-                ..where((c) => c.id.isIn([firstId, secondId])))
-              .map((card) => card.custodyStatus)
-              .get();
-      expect(statuses, everyElement(CustodyStatus.notInLatestFile));
-    });
   });
 
   group('after Excel imports', () {
-    test('notes survive re-imports and a missing card stays visible', () async {
-      final importer = CardImportService(
-        database: db,
-        currentRunnerCode: 'X25',
-        runner: <T>(T Function() computation) async => computation(),
-      );
-      const header = ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS', 'SorResult'];
+    test(
+      'notes survive re-imports and an absent card stays unchanged',
+      () async {
+        final importer = CardImportService(
+          database: db,
+          currentRunnerCode: 'X25',
+          runner: <T>(T Function() computation) async => computation(),
+        );
+        const header = ['ZIP5', 'RUNNER', 'NAME', 'ADDRESS', 'SorResult'];
 
-      await importer.importFile(
-        fileName: 'day1.xlsx',
-        bytes: workbookBytes([
-          header,
-          ['AA111', 'X25', 'Ahmed', 'Street 1', 'Under Delivery'],
-          ['BB222', 'X25', 'Mona', 'Street 2', 'Under Delivery'],
-        ]),
-        snapshotDate: DateTime.utc(2024, 1, 1),
-      );
-      final first = (await repository.watchCards(const CardsQuery()).first)
-          .firstWhere((c) => c.zip5 == 'AA111');
-      await repository.updateLocalNotes(first.id, 'my note');
+        await importer.importFile(
+          fileName: 'day1.xlsx',
+          bytes: workbookBytes([
+            header,
+            ['AA111', 'X25', 'Ahmed', 'Street 1', 'Under Delivery'],
+            ['BB222', 'X25', 'Mona', 'Street 2', 'Under Delivery'],
+          ]),
+          snapshotDate: DateTime.utc(2024, 1, 1),
+        );
+        final first = (await repository.watchCards(const CardsQuery()).first)
+            .firstWhere((c) => c.zip5 == 'AA111');
+        await repository.updateLocalNotes(first.id, 'my note');
 
-      await importer.importFile(
-        fileName: 'day2.xlsx',
-        bytes: workbookBytes([
-          header,
-          ['AA111', 'X25', 'Ahmed R.', 'Street 1', 'Under Delivery'],
-          ['CC333', 'X25', 'Karim', 'Street 3', 'Under Delivery'],
-        ]),
-        snapshotDate: DateTime.utc(2024, 1, 1),
-      );
+        await importer.importFile(
+          fileName: 'day2.xlsx',
+          bytes: workbookBytes([
+            header,
+            ['AA111', 'X25', 'Ahmed R.', 'Street 1', 'Under Delivery'],
+            ['CC333', 'X25', 'Karim', 'Street 3', 'Under Delivery'],
+          ]),
+          snapshotDate: DateTime.utc(2024, 1, 1),
+        );
 
-      final cards = await repository.watchCards(const CardsQuery()).first;
-      final ahmed = cards.firstWhere((c) => c.zip5 == 'AA111');
-      final mona = cards.firstWhere((c) => c.zip5 == 'BB222');
-      final details = await repository.watchCardDetails(ahmed.id).first;
+        final cards = await repository.watchCards(const CardsQuery()).first;
+        final ahmed = cards.firstWhere((c) => c.zip5 == 'AA111');
+        final mona = cards.firstWhere((c) => c.zip5 == 'BB222');
+        final details = await repository.watchCardDetails(ahmed.id).first;
 
-      expect(ahmed.customerName, 'Ahmed R.');
-      expect(details!.localNotes, 'my note');
-      expect(mona.custodyStatus, CustodyStatus.notInLatestFile);
-      expect(mona.importedStatus, 'Under Delivery'); // official value untouched
-      expect(cards, hasLength(3));
-    });
+        expect(ahmed.customerName, 'Ahmed R.');
+        expect(details!.localNotes, 'my note');
+        expect(mona.custodyStatus, CustodyStatus.inCustody);
+        expect(
+          mona.importedStatus,
+          'Under Delivery',
+        ); // official value untouched
+        expect(cards, hasLength(3));
+      },
+    );
   });
 }

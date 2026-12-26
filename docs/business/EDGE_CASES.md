@@ -48,7 +48,7 @@ Expected behaviour is based **only on confirmed requirements**. Anything else is
 - **Missing:** The rules themselves (OQ-031).
 
 ## EC-12 Card missing from a new Excel (Superseded by R6)
-- **Expected:** Per R6 rule 2, cards absent from an imported file are ignored (no flag, badge, filter, review, removal prompt, or delivered/returned question). (Deprecated by R6, still implemented in code).
+- **Expected:** Per R6 rule 2, cards absent from an imported file are ignored (no flag, badge, filter, review, removal prompt, or delivered/returned question).
 
 ## EC-13 Manually added card appears in a later Excel
 - **Expected:** Matched by `ZIP5` and merged into one card. Local data is preserved. Company values are stored. (CONFIRMED S, R1)

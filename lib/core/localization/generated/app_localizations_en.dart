@@ -325,25 +325,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importUnchangedCards => 'Unchanged cards';
 
   @override
-  String get importMissingCards => 'Missing from this snapshot';
-
-  @override
   String get cardsSearchHint => 'Search by ZIP5, name or bank / card';
 
   @override
   String get cardsSummaryInCustody => 'In custody';
 
   @override
-  String get cardsSummaryMissing => 'Not in latest file';
-
-  @override
   String get filterAll => 'All';
 
   @override
   String get custodyInCustody => 'In custody';
-
-  @override
-  String get custodyNotInLatestFile => 'Not in latest file';
 
   @override
   String get custodyRemoved => 'Removed';
@@ -405,63 +396,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cardsRetry => 'Try again';
-
-  @override
-  String get cardsMissingHint =>
-      'This card is absent from the latest Excel file. That does not mean it was delivered or returned.';
-
-  @override
-  String get cardsSelectAll => 'Select All';
-
-  @override
-  String get cardsDeselectAll => 'Deselect All';
-
-  @override
-  String cardsSelectedCount(int count) {
-    return '$count selected';
-  }
-
-  @override
-  String cardsSelectCard(String zip5) {
-    return 'Select card $zip5';
-  }
-
-  @override
-  String get cardsRemoveSelected => 'Remove Selected from Custody';
-
-  @override
-  String get cardsRemoveSelectedTitle => 'Remove selected cards?';
-
-  @override
-  String cardsRemoveSelectedConfirmation(int count) {
-    return 'Remove $count selected cards from active custody? They will not be permanently deleted; their local data will be kept.';
-  }
-
-  @override
-  String cardsRemovedSelected(int count) {
-    return '$count cards removed from active custody.';
-  }
-
-  @override
-  String get cardsRemoveSelectedFailed =>
-      'Could not remove the selected cards. No custody data was changed.';
-
-  @override
-  String get missingCardDecisionTitle =>
-      'What do you want to do with this card?';
-
-  @override
-  String get missingCardKeep => 'Keep in app';
-
-  @override
-  String get missingCardRemove => 'Remove';
-
-  @override
-  String get missingCardRemoveDescription =>
-      'The card will be hidden from the active custody lists. Its local data will be kept.';
-
-  @override
-  String get missingCardResolved => 'Card decision saved';
 
   @override
   String get badgeUrgent => 'Urgent';

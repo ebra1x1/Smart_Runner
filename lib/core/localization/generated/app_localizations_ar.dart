@@ -326,25 +326,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get importUnchangedCards => 'كروت دون تغيير';
 
   @override
-  String get importMissingCards => 'غير موجودة في هذه اللقطة';
-
-  @override
   String get cardsSearchHint => 'ابحث بالكود أو الاسم أو البنك / نوع الكارت';
 
   @override
   String get cardsSummaryInCustody => 'في العهدة';
 
   @override
-  String get cardsSummaryMissing => 'غير موجود في آخر ملف';
-
-  @override
   String get filterAll => 'الكل';
 
   @override
   String get custodyInCustody => 'في العهدة';
-
-  @override
-  String get custodyNotInLatestFile => 'غير موجود في آخر ملف';
 
   @override
   String get custodyRemoved => 'تمت إزالته';
@@ -406,62 +397,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get cardsRetry => 'حاول مرة أخرى';
-
-  @override
-  String get cardsMissingHint =>
-      'الكارت ده مش موجود في آخر ملف إكسيل. ده لا يعني إنه اتسلّم أو اترجّع.';
-
-  @override
-  String get cardsSelectAll => 'تحديد الكل';
-
-  @override
-  String get cardsDeselectAll => 'إلغاء تحديد الكل';
-
-  @override
-  String cardsSelectedCount(int count) {
-    return 'تم تحديد $count';
-  }
-
-  @override
-  String cardsSelectCard(String zip5) {
-    return 'تحديد الكارت $zip5';
-  }
-
-  @override
-  String get cardsRemoveSelected => 'إزالة المحدد من العهدة';
-
-  @override
-  String get cardsRemoveSelectedTitle => 'إزالة الكروت المحددة؟';
-
-  @override
-  String cardsRemoveSelectedConfirmation(int count) {
-    return 'إزالة $count كروت محددة من العهدة النشطة؟ لن تُحذف نهائيًا وستظل بياناتها المحلية محفوظة.';
-  }
-
-  @override
-  String cardsRemovedSelected(int count) {
-    return 'تمت إزالة $count كروت من العهدة النشطة.';
-  }
-
-  @override
-  String get cardsRemoveSelectedFailed =>
-      'تعذرت إزالة الكروت المحددة. لم تتغير بيانات العهدة.';
-
-  @override
-  String get missingCardDecisionTitle => 'عايز تعمل إيه للكارت ده؟';
-
-  @override
-  String get missingCardKeep => 'الإبقاء في التطبيق';
-
-  @override
-  String get missingCardRemove => 'إزالة';
-
-  @override
-  String get missingCardRemoveDescription =>
-      'الكارت هيتشال من قوائم العهدة النشطة، والبيانات المحلية هتفضل محفوظة.';
-
-  @override
-  String get missingCardResolved => 'تم حفظ قرار الكارت';
 
   @override
   String get badgeUrgent => 'عاجل';

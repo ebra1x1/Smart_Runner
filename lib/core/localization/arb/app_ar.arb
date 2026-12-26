@@ -103,13 +103,10 @@
   "importNewCards": "كروت جديدة",
   "importUpdatedCards": "كروت مُحدَّثة",
   "importUnchangedCards": "كروت دون تغيير",
-  "importMissingCards": "غير موجودة في هذه اللقطة",
   "cardsSearchHint": "ابحث بالكود أو الاسم أو البنك / نوع الكارت",
   "cardsSummaryInCustody": "في العهدة",
-  "cardsSummaryMissing": "غير موجود في آخر ملف",
   "filterAll": "الكل",
   "custodyInCustody": "في العهدة",
-  "custodyNotInLatestFile": "غير موجود في آخر ملف",
   "custodyRemoved": "تمت إزالته",
   "custodyReturned": "مرتجع للشركة",
   "custodyDelivered": "تم التسليم",
@@ -135,41 +132,6 @@
   "cardsNoResultsTitle": "لا توجد كروت مطابقة",
   "cardsNoResultsDescription": "جرّب بحثًا تانيًا أو أعد ضبط الفلاتر.",
   "cardsRetry": "حاول مرة أخرى",
-  "cardsMissingHint": "الكارت ده مش موجود في آخر ملف إكسيل. ده لا يعني إنه اتسلّم أو اترجّع.",
-  "cardsSelectAll": "تحديد الكل",
-  "cardsDeselectAll": "إلغاء تحديد الكل",
-  "cardsSelectedCount": "تم تحديد {count}",
-  "@cardsSelectedCount": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "cardsSelectCard": "تحديد الكارت {zip5}",
-  "@cardsSelectCard": {
-    "placeholders": {
-      "zip5": {"type": "String"}
-    }
-  },
-  "cardsRemoveSelected": "إزالة المحدد من العهدة",
-  "cardsRemoveSelectedTitle": "إزالة الكروت المحددة؟",
-  "cardsRemoveSelectedConfirmation": "إزالة {count} كروت محددة من العهدة النشطة؟ لن تُحذف نهائيًا وستظل بياناتها المحلية محفوظة.",
-  "@cardsRemoveSelectedConfirmation": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "cardsRemovedSelected": "تمت إزالة {count} كروت من العهدة النشطة.",
-  "@cardsRemovedSelected": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "cardsRemoveSelectedFailed": "تعذرت إزالة الكروت المحددة. لم تتغير بيانات العهدة.",
-  "missingCardDecisionTitle": "عايز تعمل إيه للكارت ده؟",
-  "missingCardKeep": "الإبقاء في التطبيق",
-  "missingCardRemove": "إزالة",
-  "missingCardRemoveDescription": "الكارت هيتشال من قوائم العهدة النشطة، والبيانات المحلية هتفضل محفوظة.",
-  "missingCardResolved": "تم حفظ قرار الكارت",
   "badgeUrgent": "عاجل",
   "cardNoName": "بدون اسم",
   "cardNoAddress": "بدون عنوان",

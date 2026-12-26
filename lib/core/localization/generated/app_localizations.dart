@@ -671,12 +671,6 @@ abstract class AppLocalizations {
   /// **'Unchanged cards'**
   String get importUnchangedCards;
 
-  /// No description provided for @importMissingCards.
-  ///
-  /// In en, this message translates to:
-  /// **'Missing from this snapshot'**
-  String get importMissingCards;
-
   /// No description provided for @cardsSearchHint.
   ///
   /// In en, this message translates to:
@@ -689,12 +683,6 @@ abstract class AppLocalizations {
   /// **'In custody'**
   String get cardsSummaryInCustody;
 
-  /// No description provided for @cardsSummaryMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Not in latest file'**
-  String get cardsSummaryMissing;
-
   /// No description provided for @filterAll.
   ///
   /// In en, this message translates to:
@@ -706,12 +694,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'In custody'**
   String get custodyInCustody;
-
-  /// No description provided for @custodyNotInLatestFile.
-  ///
-  /// In en, this message translates to:
-  /// **'Not in latest file'**
-  String get custodyNotInLatestFile;
 
   /// No description provided for @custodyRemoved.
   ///
@@ -826,96 +808,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get cardsRetry;
-
-  /// No description provided for @cardsMissingHint.
-  ///
-  /// In en, this message translates to:
-  /// **'This card is absent from the latest Excel file. That does not mean it was delivered or returned.'**
-  String get cardsMissingHint;
-
-  /// No description provided for @cardsSelectAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Select All'**
-  String get cardsSelectAll;
-
-  /// No description provided for @cardsDeselectAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Deselect All'**
-  String get cardsDeselectAll;
-
-  /// No description provided for @cardsSelectedCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} selected'**
-  String cardsSelectedCount(int count);
-
-  /// No description provided for @cardsSelectCard.
-  ///
-  /// In en, this message translates to:
-  /// **'Select card {zip5}'**
-  String cardsSelectCard(String zip5);
-
-  /// No description provided for @cardsRemoveSelected.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove Selected from Custody'**
-  String get cardsRemoveSelected;
-
-  /// No description provided for @cardsRemoveSelectedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove selected cards?'**
-  String get cardsRemoveSelectedTitle;
-
-  /// No description provided for @cardsRemoveSelectedConfirmation.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove {count} selected cards from active custody? They will not be permanently deleted; their local data will be kept.'**
-  String cardsRemoveSelectedConfirmation(int count);
-
-  /// No description provided for @cardsRemovedSelected.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} cards removed from active custody.'**
-  String cardsRemovedSelected(int count);
-
-  /// No description provided for @cardsRemoveSelectedFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not remove the selected cards. No custody data was changed.'**
-  String get cardsRemoveSelectedFailed;
-
-  /// No description provided for @missingCardDecisionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'What do you want to do with this card?'**
-  String get missingCardDecisionTitle;
-
-  /// No description provided for @missingCardKeep.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep in app'**
-  String get missingCardKeep;
-
-  /// No description provided for @missingCardRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove'**
-  String get missingCardRemove;
-
-  /// No description provided for @missingCardRemoveDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'The card will be hidden from the active custody lists. Its local data will be kept.'**
-  String get missingCardRemoveDescription;
-
-  /// No description provided for @missingCardResolved.
-  ///
-  /// In en, this message translates to:
-  /// **'Card decision saved'**
-  String get missingCardResolved;
 
   /// No description provided for @badgeUrgent.
   ///

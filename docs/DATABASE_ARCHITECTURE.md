@@ -117,14 +117,14 @@ Only `X01` through `X66`, generated from one centralized fixed-length list,
 are valid. Stored legacy values such as `X9` remain unconfigured and are never
 silently rewritten or normalized.
 
-Missing from latest file (deprecated by R6 rule 2, still implemented in code):
+Missing from latest file (removed per R6 rule 2):
 
-- active cards absent from the latest valid file are flagged with
-  `Cards.isMissingFromLatestSnapshot`; `Cards.custodyStatus` remains unchanged
-- `Cards.lastImportBatchId` identifies the latest snapshot in which a card was seen,
-  and `ImportBatches.runnerCode` scopes reconciliation to the configured runner
-- the Cards screen projects the separate flag as `notInLatestFile` for review;
-  that label is not persisted as a custody transition
+- cards absent from an imported file are ignored: imports do not flag,
+  `Cards.custodyStatus`/`Cards.isMissingFromLatestSnapshot` unchanged
+- `Cards.lastImportBatchId` still identifies the latest snapshot in which a card was seen,
+  and `ImportBatches.runnerCode` still identifies the importing runner
+- legacy rows persisted with `notInLatestFile` are surfaced by the Cards
+  repository as `inCustody` and remain eligible for manual custody actions
 - absent cards are never deleted or completed automatically
 
 Schema version 5 separates snapshot reconciliation from custody. The migration

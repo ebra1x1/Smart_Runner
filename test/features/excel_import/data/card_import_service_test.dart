@@ -353,9 +353,11 @@ void main() {
     var restored = await database.cardsDao.findByZip5('LIFE1');
     expect(restored!.custodyStatus, CustodyStatus.inCustody);
 
-    await (database.update(database.cards)..where((c) => c.id.equals(card.id)))
-        .write(const CardsCompanion(isMissingFromLatestSnapshot: Value(true)));
-    expect(await cardsRepository.removeMissingCardsFromCustody([card.id]), 1);
+    await (database.update(
+      database.cards,
+    )..where((c) => c.id.equals(card.id))).write(
+      const CardsCompanion(custodyStatus: Value(CustodyStatus.removed)),
+    );
     final removedAgain = await database.cardsDao.findByZip5('LIFE1');
     expect(removedAgain!.custodyStatus, CustodyStatus.removed);
 
@@ -716,7 +718,7 @@ void main() {
         (await database.cardsDao.findByZip5(
           'BBBBB',
         ))!.isMissingFromLatestSnapshot,
-        isTrue,
+        isFalse,
       );
 
       final blockedFiles = <String, List<List<String>>>{
@@ -794,77 +796,72 @@ void main() {
     },
   );
 
-  test(
-    'smaller snapshots preserve custody and count all missing cards',
-    () async {
-      await importCards([
-        ['AAAAA', 'X25', 'A', 'Bank A Debit'],
-        ['BBBBB', 'X25', 'B', 'Bank B Debit'],
-        ['CCCCC', 'X25', 'C', 'Bank C Debit'],
-      ], name: 'file-a.xlsx');
-      final firstBatch =
-          (await database.select(database.importBatches).get()).single;
+  test('smaller snapshots leave absent cards unchanged', () async {
+    await importCards([
+      ['AAAAA', 'X25', 'A', 'Bank A Debit'],
+      ['BBBBB', 'X25', 'B', 'Bank B Debit'],
+      ['CCCCC', 'X25', 'C', 'Bank C Debit'],
+    ], name: 'file-a.xlsx');
+    final firstBatch =
+        (await database.select(database.importBatches).get()).single;
 
-      final before = await cardsRepository.watchCounts().first;
-      expect(before.inCustody, 3);
-      expect(before.notInLatestFile, 0);
+    final before = await cardsRepository.watchCounts().first;
+    expect(before.inCustody, 3);
 
-      final summary = await importer.importFile(
-        fileName: 'file-b.xlsx',
-        bytes: createWorkbook(
-          fileRows([
-            ['AAAAA', 'X25', 'A updated', 'Bank A Debit'],
-          ]),
-        ),
-        snapshotDate: DateTime.utc(2024, 1, 1),
-      );
+    final summary = await importer.importFile(
+      fileName: 'file-b.xlsx',
+      bytes: createWorkbook(
+        fileRows([
+          ['AAAAA', 'X25', 'A updated', 'Bank A Debit'],
+        ]),
+      ),
+      snapshotDate: DateTime.utc(2024, 1, 1),
+    );
 
-      final after = await cardsRepository.watchCounts().first;
-      expect(after.inCustody, 3);
-      expect(after.notInLatestFile, 2);
-      expect(summary.notInLatestFile, 2);
-      final latestBatch = await (database.select(
-        database.importBatches,
-      )..where((batch) => batch.id.equals(summary.batchId))).getSingle();
-      expect(latestBatch.runnerCode, 'X25');
+    final after = await cardsRepository.watchCounts().first;
+    expect(after.inCustody, 3);
+    final latestBatch = await (database.select(
+      database.importBatches,
+    )..where((batch) => batch.id.equals(summary.batchId))).getSingle();
+    expect(latestBatch.runnerCode, 'X25');
+    expect(latestBatch.notInLatestFile, 0);
 
-      for (final zip in ['BBBBB', 'CCCCC']) {
-        final card = await database.cardsDao.findByZip5(zip);
-        expect(card, isNotNull);
-        expect(card!.custodyStatus, CustodyStatus.inCustody);
-        expect(card.isMissingFromLatestSnapshot, isTrue);
-        expect(card.lastImportBatchId, firstBatch.id);
-      }
-      expect(
-        (await database.cardsDao.findByZip5('AAAAA'))!.lastImportBatchId,
-        latestBatch.id,
-      );
+    for (final zip in ['BBBBB', 'CCCCC']) {
+      final card = await database.cardsDao.findByZip5(zip);
+      expect(card, isNotNull);
+      expect(card!.custodyStatus, CustodyStatus.inCustody);
+      expect(card.isMissingFromLatestSnapshot, isFalse);
+      expect(card.lastImportBatchId, firstBatch.id);
+    }
+    expect(
+      (await database.cardsDao.findByZip5('AAAAA'))!.lastImportBatchId,
+      latestBatch.id,
+    );
 
-      final missing = await cardsRepository
-          .watchCards(
-            const CardsQuery(custodyFilter: CustodyFilter.notInLatestFile),
-          )
-          .first;
-      expect(missing.map((card) => card.zip5), containsAll(['BBBBB', 'CCCCC']));
-      final inCustody = await cardsRepository
-          .watchCards(const CardsQuery(custodyFilter: CustodyFilter.inCustody))
-          .first;
-      expect(inCustody, hasLength(3));
+    final missing = await cardsRepository.watchCards(const CardsQuery()).first;
+    expect(
+      missing
+          .where((card) => card.zip5 != 'AAAAA')
+          .map((card) => card.custodyStatus),
+      everyElement(CustodyStatus.inCustody),
+    );
+    final inCustody = await cardsRepository
+        .watchCards(const CardsQuery(custodyFilter: CustodyFilter.inCustody))
+        .first;
+    expect(inCustody, hasLength(3));
 
-      final repeatedSummary = await importer.importFile(
-        fileName: 'file-b-again.xlsx',
-        bytes: createWorkbook(
-          fileRows([
-            ['AAAAA', 'X25', 'A updated', 'Bank A Debit'],
-          ]),
-        ),
-        snapshotDate: DateTime.utc(2024, 1, 1),
-      );
-      expect(repeatedSummary.notInLatestFile, 2);
-      expect((await cardsRepository.watchCounts().first).notInLatestFile, 2);
-      expect(await database.select(database.cards).get(), hasLength(3));
-    },
-  );
+    await importer.importFile(
+      fileName: 'file-b-again.xlsx',
+      bytes: createWorkbook(
+        fileRows([
+          ['AAAAA', 'X25', 'A updated', 'Bank A Debit'],
+        ]),
+      ),
+      snapshotDate: DateTime.utc(2024, 1, 1),
+    );
+    expect((await cardsRepository.watchCounts().first).inCustody, 3);
+    expect(await database.select(database.cards).get(), hasLength(3));
+  });
 
   test(
     'additional cards merge while local data and operation history survive',
@@ -926,7 +923,7 @@ void main() {
   );
 
   test(
-    'invalid rows with a valid identity do not mark existing cards missing',
+    'invalid rows with a valid identity leave existing cards unchanged',
     () async {
       await importCards([
         ['AAAAA', 'X25', 'Original name', 'Bank A Debit'],
@@ -951,10 +948,9 @@ void main() {
 
       final card = await database.cardsDao.findByZip5('AAAAA');
       expect(summary.invalidRows, 1);
-      expect(summary.notInLatestFile, 0);
       expect(card!.customerNameRaw, 'Original name');
-      expect(card.custodyStatus, CustodyStatus.inCustody);
-      expect(card.isMissingFromLatestSnapshot, isFalse);
+      expect(card.custodyStatus, CustodyStatus.notInLatestFile);
+      expect(card.isMissingFromLatestSnapshot, isTrue);
     },
   );
 
@@ -1003,10 +999,9 @@ void main() {
       expect(malformedExisting.issueTextRaw, 'Bank B Debit');
       expect(malformedExisting.runnerRaw, 'X25');
       expect(malformedExisting.custodyStatus, CustodyStatus.inCustody);
-      expect(malformedExisting.isMissingFromLatestSnapshot, isTrue);
+      expect(malformedExisting.isMissingFromLatestSnapshot, isFalse);
       expect(malformedNew, isNull);
       expect(otherRunner, isNull);
-      expect(summary.notInLatestFile, 1);
       expect(summary.invalidRows, 2);
       expect(summary.excludedRows, 1);
       expect(summary.skippedRows, 2);
@@ -1028,7 +1023,7 @@ void main() {
     },
   );
 
-  test('empty RUNNER rows do not protect cards from Missing', () async {
+  test('empty RUNNER rows leave absent cards unchanged', () async {
     await importCards([
       ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
       ['BBBBB', 'X25', 'Existing name', 'Bank B Debit'],
@@ -1057,8 +1052,8 @@ void main() {
     expect(present!.customerNameRaw, 'Present updated');
     expect(existing!.customerNameRaw, 'Existing name');
     expect(existing.issueTextRaw, 'Bank B Debit');
-    expect(existing.isMissingFromLatestSnapshot, isTrue);
-    expect(summary.notInLatestFile, 1);
+    expect(existing.isMissingFromLatestSnapshot, isFalse);
+    expect(existing.custodyStatus, CustodyStatus.inCustody);
     expect(summary.invalidRows, preview.invalidRows);
 
     final batch = await (database.select(
@@ -1145,7 +1140,7 @@ void main() {
 
       final blankCard = await database.cardsDao.findByZip5('BBBBB');
       expect(blankCard!.customerNameRaw, 'Existing name');
-      expect(blankCard.isMissingFromLatestSnapshot, isTrue);
+      expect(blankCard.isMissingFromLatestSnapshot, isFalse);
 
       final snapshots =
           await (database.select(database.cardSourceSnapshots)..where(
@@ -1156,157 +1151,61 @@ void main() {
     },
   );
 
-  test(
-    'invalid ZIP5 malformed rows do not protect cards from Missing reconciliation',
-    () async {
-      await importCards([
-        ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
-        ['BBBBB', 'X25', 'Absent', 'Bank B Debit'],
-      ]);
-
-      await importer.importFile(
-        fileName: 'malformed-invalid-zip.xlsx',
-        bytes: createWorkbook([
-          ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
-          ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
-          ['BAD', 'X9', 'Malformed invalid zip', 'Bank B Changed'],
-        ]),
-        snapshotDate: DateTime.utc(2024, 1, 1),
-      );
-
-      final bCard = await database.cardsDao.findByZip5('BBBBB');
-      expect(bCard!.isMissingFromLatestSnapshot, isTrue);
-      expect(bCard.customerNameRaw, 'Absent');
-      expect(bCard.runnerRaw, 'X25');
-    },
-  );
-
-  test(
-    'malformed RUNNER rows preserve existing Missing state and timestamp',
-    () async {
-      await importCards([
-        ['AAAAA', 'X25', 'Original name', 'Bank A Debit'],
-        ['BBBBB', 'X25', 'Present valid', 'Bank B Debit'],
-      ]);
-      final timestamp = DateTime(2020, 1, 2, 3, 4);
-      await (database.update(
-        database.cards,
-      )..where((card) => card.normalizedZip5.equals('AAAAA'))).write(
-        CardsCompanion(
-          custodyStatus: const Value(CustodyStatus.notInLatestFile),
-          isMissingFromLatestSnapshot: const Value(true),
-          updatedAt: Value(timestamp),
-        ),
-      );
-
-      await importer.importFile(
-        fileName: 'malformed-preserves-missing.xlsx',
-        bytes: createWorkbook([
-          ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
-          ['AAAAA', 'X9', 'Malformed changed name', 'Bank Changed'],
-          ['BBBBB', 'X25', 'Valid present', 'Bank B Debit'],
-        ]),
-        snapshotDate: DateTime.utc(2024, 1, 1),
-      );
-
-      final card = await database.cardsDao.findByZip5('AAAAA');
-      expect(card!.customerNameRaw, 'Original name');
-      expect(card.issueTextRaw, 'Bank A Debit');
-      expect(card.runnerRaw, 'X25');
-      expect(card.custodyStatus, CustodyStatus.notInLatestFile);
-      expect(card.isMissingFromLatestSnapshot, isTrue);
-      expect(card.updatedAt, timestamp);
-    },
-  );
-
-  test(
-    'a present existing card clears Missing through the valid update path',
-    () async {
-      await importCards([
-        ['AAAAA', 'X25', 'Original name', 'Bank A Debit'],
-      ]);
-      await (database.update(
-        database.cards,
-      )..where((card) => card.normalizedZip5.equals('AAAAA'))).write(
-        const CardsCompanion(
-          custodyStatus: Value(CustodyStatus.inCustody),
-          isMissingFromLatestSnapshot: Value(true),
-        ),
-      );
-
-      await importer.importFile(
-        fileName: 'present-valid.xlsx',
-        bytes: createWorkbook(
-          fileRows([
-            ['AAAAA', 'X25', 'Updated name', 'Bank A Debit'],
-          ]),
-        ),
-        snapshotDate: DateTime.utc(2024, 1, 1),
-      );
-
-      final card = await database.cardsDao.findByZip5('AAAAA');
-      expect(card!.custodyStatus, CustodyStatus.inCustody);
-      expect(card.isMissingFromLatestSnapshot, isFalse);
-      expect(card.customerNameRaw, 'Updated name');
-    },
-  );
-
-  test(
-    'notInLatestFile custody status is restored when present without Missing flag',
-    () async {
-      await importCards([
-        ['BBBBB', 'X25', 'Original name', 'Bank B Debit'],
-      ]);
-      await (database.update(
-        database.cards,
-      )..where((card) => card.normalizedZip5.equals('BBBBB'))).write(
-        const CardsCompanion(
-          custodyStatus: Value(CustodyStatus.notInLatestFile),
-          isMissingFromLatestSnapshot: Value(false),
-        ),
-      );
-
-      await importer.importFile(
-        fileName: 'not-in-latest-present.xlsx',
-        bytes: createWorkbook([
-          ['ZIP5', 'RUNNER', 'NAME', 'Receiving'],
-          ['BBBBB', 'X25', 'Changed name', 'not a date'],
-        ]),
-        snapshotDate: DateTime.utc(2024, 1, 1),
-      );
-
-      final card = await database.cardsDao.findByZip5('BBBBB');
-      expect(card!.custodyStatus, CustodyStatus.inCustody);
-      expect(card.isMissingFromLatestSnapshot, isFalse);
-      expect(card.customerNameRaw, 'Original name');
-    },
-  );
-
-  test('Missing cleanup preserves other custody statuses', () async {
+  test('invalid ZIP5 malformed rows leave absent cards unchanged', () async {
     await importCards([
-      ['FFFFF', 'X25', 'Delivered card', 'Bank F Debit'],
+      ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
+      ['BBBBB', 'X25', 'Absent', 'Bank B Debit'],
     ]);
-    await (database.update(
-      database.cards,
-    )..where((card) => card.normalizedZip5.equals('FFFFF'))).write(
-      const CardsCompanion(
-        custodyStatus: Value(CustodyStatus.delivered),
-        isMissingFromLatestSnapshot: Value(true),
-      ),
-    );
 
     await importer.importFile(
-      fileName: 'delivered-present.xlsx',
+      fileName: 'malformed-invalid-zip.xlsx',
       bytes: createWorkbook([
-        ['ZIP5', 'RUNNER', 'NAME', 'Receiving'],
-        ['FFFFF', 'X25', 'Changed name', 'not a date'],
+        ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+        ['AAAAA', 'X25', 'Present', 'Bank A Debit'],
+        ['BAD', 'X9', 'Malformed invalid zip', 'Bank B Changed'],
       ]),
       snapshotDate: DateTime.utc(2024, 1, 1),
     );
 
-    final card = await database.cardsDao.findByZip5('FFFFF');
-    expect(card!.custodyStatus, CustodyStatus.delivered);
-    expect(card.isMissingFromLatestSnapshot, isFalse);
+    final bCard = await database.cardsDao.findByZip5('BBBBB');
+    expect(bCard!.isMissingFromLatestSnapshot, isFalse);
+    expect(bCard.customerNameRaw, 'Absent');
+    expect(bCard.runnerRaw, 'X25');
+  });
+
+  test('malformed RUNNER rows leave existing cards unchanged', () async {
+    await importCards([
+      ['AAAAA', 'X25', 'Original name', 'Bank A Debit'],
+      ['BBBBB', 'X25', 'Present valid', 'Bank B Debit'],
+    ]);
+    final timestamp = DateTime(2020, 1, 2, 3, 4);
+    await (database.update(
+      database.cards,
+    )..where((card) => card.normalizedZip5.equals('AAAAA'))).write(
+      CardsCompanion(
+        custodyStatus: const Value(CustodyStatus.notInLatestFile),
+        isMissingFromLatestSnapshot: const Value(true),
+        updatedAt: Value(timestamp),
+      ),
+    );
+
+    await importer.importFile(
+      fileName: 'malformed-preserves-missing.xlsx',
+      bytes: createWorkbook([
+        ['ZIP5', 'RUNNER', 'NAME', 'ISSUETXT'],
+        ['AAAAA', 'X9', 'Malformed changed name', 'Bank Changed'],
+        ['BBBBB', 'X25', 'Valid present', 'Bank B Debit'],
+      ]),
+      snapshotDate: DateTime.utc(2024, 1, 1),
+    );
+
+    final card = await database.cardsDao.findByZip5('AAAAA');
+    expect(card!.customerNameRaw, 'Original name');
+    expect(card.issueTextRaw, 'Bank A Debit');
+    expect(card.runnerRaw, 'X25');
+    expect(card.custodyStatus, CustodyStatus.notInLatestFile);
+    expect(card.isMissingFromLatestSnapshot, isTrue);
+    expect(card.updatedAt, timestamp);
   });
 
   test(
@@ -1366,7 +1265,7 @@ void main() {
   );
 
   test(
-    'duplicate ZIP5 rows count present and clear Missing without updating',
+    'duplicate ZIP5 rows update the card and leave legacy flags untouched',
     () async {
       await importCards([
         ['DDDDD', 'X25', 'Original name', 'Bank D Debit'],
@@ -1396,11 +1295,11 @@ void main() {
         bytes: bytes,
         snapshotDate: DateTime.utc(2024, 1, 1),
       );
-      expect(summary.notInLatestFile, 0);
+      expect(summary.duplicateRows, 1);
 
       final card = await database.cardsDao.findByZip5('DDDDD');
-      expect(card!.custodyStatus, CustodyStatus.inCustody);
-      expect(card.isMissingFromLatestSnapshot, isFalse);
+      expect(card!.custodyStatus, CustodyStatus.notInLatestFile);
+      expect(card.isMissingFromLatestSnapshot, isTrue);
       expect(card.customerNameRaw, 'Duplicate one');
       expect(card.issueTextRaw, 'Changed bank one');
     },

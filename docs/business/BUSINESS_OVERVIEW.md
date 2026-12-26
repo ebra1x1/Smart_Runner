@@ -68,7 +68,7 @@ No other actors have been introduced.
 |---|---|---|
 | P1 | Company system is the official truth; the app is a local organiser. | CONFIRMED (S) |
 | P2 | Manual entry is the primary way to add cards to custody. Excel import stays as a secondary, optional way to add and update cards. | CONFIRMED (R6) |
-| P3 | A card absent from an imported file is ignored: no flag, badge, filter, review, removal prompt, or delivered/returned question. (Deprecated by R6, still implemented in current code). | CONFIRMED (R6). Supersedes earlier rules (OQ-047) |
+| P3 | A card absent from an imported file is ignored: no flag, badge, filter, review, removal prompt, or delivered/returned question. | CONFIRMED (R6). Supersedes earlier rules (OQ-047) |
 | P4 | Original imported values are preserved; local edits are stored beside them. | CONFIRMED (S) |
 | P5 | Local completion ≠ official completion; an explicit distributor confirmation is required. | CONFIRMED (S) |
 | P6 | Local user changes are never silently overwritten by an import. | CONFIRMED (S) |

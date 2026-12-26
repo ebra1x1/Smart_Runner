@@ -20,7 +20,7 @@ void main() {
       expect(const CardsQuery(searchText: 'x').hasActiveCriteria, isTrue);
       expect(
         const CardsQuery(
-          custodyFilter: CustodyFilter.notInLatestFile,
+          custodyFilter: CustodyFilter.inCustody,
         ).hasActiveCriteria,
         isTrue,
       );
@@ -68,16 +68,9 @@ void main() {
       final watch = WatchCards(repo);
 
       final both = await watch(const CardsQuery(searchText: 'mona')).first;
-      final missing = await watch(
-        const CardsQuery(
-          searchText: 'mona',
-          custodyFilter: CustodyFilter.notInLatestFile,
-        ),
-      ).first;
       final none = await watch(const CardsQuery(searchText: 'zzz')).first;
 
       expect(both, hasLength(2));
-      expect(missing.single.zip5, 'BBBBB');
       expect(none, isEmpty);
     });
   });

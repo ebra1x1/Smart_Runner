@@ -13,7 +13,6 @@ class ImportCommitSummary {
     required this.newCards,
     required this.changedCards,
     required this.unchangedCards,
-    required this.notInLatestFile,
     this.excludedRows = 0,
     this.skippedRows = 0,
     this.currentRunnerCode,
@@ -29,7 +28,6 @@ class ImportCommitSummary {
   final int newCards;
   final int changedCards;
   final int unchangedCards;
-  final int notInLatestFile;
   final int excludedRows;
   final int skippedRows;
   final String? currentRunnerCode;
@@ -50,8 +48,7 @@ class ImportCommitSummary {
         'duplicateRows: $duplicateRows, '
         'newCards: $newCards, '
         'changedCards: $changedCards, '
-        'unchangedCards: $unchangedCards, '
-        'notInLatestFile: $notInLatestFile'
+        'unchangedCards: $unchangedCards'
         ')';
   }
 }

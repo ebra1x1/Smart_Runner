@@ -16,13 +16,4 @@ abstract interface class CardsRepository {
 
   /// `null` clears the note.
   Future<void> updateLocalNotes(int cardId, String? notes);
-
-  /// Resolves a card marked as absent from the latest file.
-  /// Keeping it leaves its custody state unchanged; removing it changes
-  /// custody to `removed` and preserves all card and local data.
-  Future<void> resolveMissingCard(int cardId, {required bool keepInApp});
-
-  /// Removes eligible reconciliation cards from active custody without
-  /// deleting their records or local data. Returns the number changed.
-  Future<int> removeMissingCardsFromCustody(List<int> cardIds);
 }

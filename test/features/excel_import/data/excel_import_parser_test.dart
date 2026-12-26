@@ -414,7 +414,7 @@ void main() {
   });
 
   test(
-    'missing cards remain in custody and unrelated fields are preserved',
+    'absent cards remain in custody and unrelated fields are preserved',
     () async {
       final database = AppDatabase(NativeDatabase.memory());
       addTearDown(database.close);
@@ -442,17 +442,16 @@ void main() {
         ['ZIP5', 'RUNNER', 'NAME'],
         ['BBBBB', 'X25', 'Card B'],
       ]);
-      final summary = await service.importFile(
+      await service.importFile(
         fileName: 'other.xlsx',
         bytes: differentSubset,
         snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
-      expect(summary.notInLatestFile, 1);
       final cardA = await database.cardsDao.findByZip5('AAAAA');
       expect(cardA, isNotNull);
       expect(cardA!.custodyStatus, CustodyStatus.inCustody);
-      expect(cardA.isMissingFromLatestSnapshot, isTrue);
+      expect(cardA.isMissingFromLatestSnapshot, isFalse);
       expect(cardA.localNotes, 'Local note');
       expect(cardA.finalRaw, '14/01/2027');
       expect(cardA.sorDateRaw, '03/12/2026 05:25');
@@ -1082,7 +1081,7 @@ void main() {
   });
 
   test(
-    'blank and out-of-scope rows do not suppress missing snapshot cards',
+    'blank and out-of-scope rows leave absent snapshot cards unchanged',
     () async {
       final database = AppDatabase(NativeDatabase.memory());
       addTearDown(database.close);
@@ -1127,7 +1126,7 @@ void main() {
         snapshotDate: DateTime.utc(2024, 1, 1),
       );
 
-      expect(summary.notInLatestFile, 1);
+      expect(summary.batchId, isPositive);
       expect(
         (await database.cardsDao.findByZip5(
           'AAAAA',
@@ -1138,7 +1137,7 @@ void main() {
         (await database.cardsDao.findByZip5(
           'BBBBB',
         ))!.isMissingFromLatestSnapshot,
-        isTrue,
+        isFalse,
       );
       expect(await database.cardsDao.findByZip5('CCCCC'), isNull);
       expect(await database.cardsDao.findByZip5('DDDDD'), isNull);

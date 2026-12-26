@@ -54,7 +54,7 @@ This document records approved Excel import business decisions, including D1-D8.
 | **Repeated import** | Never replace the local database. Merge per card by `ZIP5`. | CONFIRMED (S) |
 | **New card** | Add as an official-custody card with delivery destination "customer" (default). | CONFIRMED (S, R5) |
 | **Existing card** | Update company-owned fields; leave local fields untouched, including a bank-branch destination set manually. | CONFIRMED (S, R5) |
-| **Missing card** (known locally, absent from the daily file) | Superseded (R6): Cards absent from an imported file are ignored (no flag, badge, filter, review, removal prompt, or delivered/returned question). ("not in file" count and Missing reconciliation deprecated by R6, still implemented in code). | CONFIRMED (R6) |
+| **Missing card** (known locally, absent from the daily file) | Superseded (R6): Cards absent from an imported file are ignored (no flag, badge, filter, review, removal prompt, or delivered/returned question). | CONFIRMED (R6) |
 | **Previously removed card reappears** | The distributor is asked whether to restore it to custody. If confirmed, restore it to the appropriate custody state and record the local restoration action. If declined, keep it Removed. Restore is local and never represents an official bank transfer or automatic reopening of custody. | APPROVED D5 |
 | **Manually added card** | Manual entry is the primary way to add cards to custody. Required fields: ZIP5, customer name, bank name, card type, delivery destination, address, phone, FirstDay (bank-branch destination: address/phone not required; bank name and card type extensible pick lists; typed address is Original Address; Receiving not entered). Optional: SorDate (defaults to today as custody day 1), Final (optional). A later file with the same `ZIP5` is reconciled into one card; company values come from the file, local data is kept. | CONFIRMED (R6) |
 | **Transferred card** | Card age (from `Receiving`) is not reset. `FirstDay` stays; `SorDate` reflects the latest transfer. | CONFIRMED (S, R2); handling of a changed `SorDate` PROPOSED |
@@ -107,7 +107,7 @@ Zero-card blocking cannot be overridden by confirmation.
 
 ## 6. Import preview
 
-Before committing, show counts of: new, changed, unchanged, not-in-file (deprecated by R6, still implemented), invalid, duplicate. Let the user inspect conflicts.
+Before committing, show counts of: new, changed, unchanged, invalid, duplicate. Let the user inspect conflicts.
 
 The preview and commit confirmation must cover the exact workbook, selected sheet, header row, mappings, and manually selected snapshot date. If any of these inputs change, invalidate affected confirmations and require a fresh review.
 Validation issues must be aggregated by category and affected count. They must not generate one UI notification per source row.
@@ -116,9 +116,9 @@ Invalid-row confirmation is required to exclude invalid rows only; it never conv
 
 ## 7. Selected worksheet and reconciliation safety
 
-The distributor may select one or more worksheets. Only selected worksheets are parsed, imported, and used for Missing reconciliation (deprecated by R6, still implemented); they define the complete scope. Unselected worksheets have zero impact. A card existing only in an unselected sheet may be flagged Missing like any card absent from the selected scope; this only sets the review flag and never changes custody. Selected-sheet order is the user's tick order and is preserved in preview, duplicate resolution, batch sheetName, and mapping JSON.
+The distributor may select one or more worksheets. Only selected worksheets are parsed and imported; they define the complete scope. Unselected worksheets have zero impact. A card absent from the selected scope is ignored (no flag or custody change). Selected-sheet order is the user's tick order and is preserved in preview, duplicate resolution, batch sheetName, and mapping JSON.
 
-Missing-record reconciliation is scoped to the selected worksheets for each successful import (deprecated by R6, still implemented). The reconciliation scope must not silently expand to unselected worksheets.
+There is no missing-record reconciliation: absence from the selected worksheets is ignored and must not affect cards from unselected worksheets.
 
 This is a reconciliation safety constraint. It requires the implementation to preserve the currently selected-sheet behavior while ensuring that absence means absence from the approved selected snapshot scope, not absence from the entire workbook.
 
@@ -249,10 +249,9 @@ addresses, phones, appointments, attempts, closing, and voucher data are not
 changed by import. Confirmed Address, Address History, and Customer Location are
 approved D7 concepts but are not current Excel-import targets and must not be
 modified by Excel re-import. Cards absent from the included snapshot are
-flagged as missing from the latest snapshot without changing their custody or
-lifecycle state (deprecated by R6 rule 2, still implemented). The flag is cleared when the card appears again or is
-explicitly resolved; missing cards remain available for review. Manual cards
-and cards owned by another runner are excluded from missing-record marking.
+ignored: they are not flagged, badged, filtered, or queued for review, and
+their custody/lifecycle state is unchanged. No missing-card review or removal
+prompt is offered.
 
 The distributor may select one or more worksheets for the import. Header
 detection and manual mappings apply to each selected worksheet. Only rows in
@@ -284,8 +283,7 @@ from reconciliation. Under approved D1, a valid unique ZIP5 with another invalid
 field remains Present and the existing card must not be reported as Missing.
 The invalid row must not create or update card data.
 
-Absence still only marks
-`notInLatestFile`/custody review (deprecated by R6, still implemented); it never changes custody, delivered, returned,
+Absence is ignored: it never marks `notInLatestFile` and never changes custody, delivered, returned,
 closed or voucher state.
 
 The existing import flow offers a numeric manual header-row input for the selected

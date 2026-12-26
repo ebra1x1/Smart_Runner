@@ -5,8 +5,8 @@ import 'package:smart_runner/core/theme/app_spacing.dart';
 import 'package:smart_runner/features/cards/presentation/cubit/cards_cubit.dart';
 import 'package:smart_runner/features/cards/presentation/cubit/cards_state.dart';
 
-/// Database counts for cards in custody and the subset absent from the latest
-/// file. Nothing is derived or estimated in the presentation layer.
+/// Database count for cards in custody. Nothing is derived or estimated in the
+/// presentation layer.
 class CardsSummaryBar extends StatelessWidget {
   const CardsSummaryBar({super.key});
 
@@ -40,13 +40,6 @@ class CardsSummaryBar extends StatelessWidget {
                     child: _CountItem(
                       label: l10n.cardsSummaryInCustody,
                       value: counts?.inCustody,
-                    ),
-                  ),
-                  const SizedBox(height: 32, child: VerticalDivider(width: 1)),
-                  Expanded(
-                    child: _CountItem(
-                      label: l10n.cardsSummaryMissing,
-                      value: counts?.notInLatestFile,
                     ),
                   ),
                 ],

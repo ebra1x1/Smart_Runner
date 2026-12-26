@@ -16,7 +16,7 @@ Each requirement has a unique ID. Status labels: see [BUSINESS_OVERVIEW.md](BUSI
 | FR-009 | Report duplicate `ZIP5` values within a file; do not merge silently. | PROPOSED | — |
 | FR-010 | Reconcile manually added cards with later imports. | CONFIRMED | — |
 | FR-011 | Never silently overwrite local changes (including a manually set bank-branch destination); surface conflicts. | CONFIRMED | — |
-| FR-012 | Show an import preview (new / changed / unchanged / not in file / invalid / duplicate). | PROPOSED | — |
+| FR-012 | Show an import preview (new / changed / unchanged / invalid / duplicate). | PROPOSED | — |
 | FR-013 | Report invalid dates and missing values per row without guessing. | PROPOSED | — |
 | FR-014 | Keep an import history. | PROPOSED | — |
 

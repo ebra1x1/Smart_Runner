@@ -30,15 +30,6 @@ class _ControlledRepository implements CardsRepository {
 
   @override
   Future<void> updateLocalNotes(int cardId, String? notes) async {}
-
-  @override
-  Future<void> resolveMissingCard(
-    int cardId, {
-    required bool keepInApp,
-  }) async {}
-
-  @override
-  Future<int> removeMissingCardsFromCustody(List<int> cardIds) async => 0;
 }
 
 const _debounce = Duration(milliseconds: 10);
@@ -133,8 +124,8 @@ void main() {
     final cubit = build(repo)..start();
     await pumpEventQueue();
 
-    cubit.setCustodyFilter(CustodyFilter.notInLatestFile);
-    expect(cubit.state.query.custodyFilter, CustodyFilter.notInLatestFile);
+    cubit.setCustodyFilter(CustodyFilter.inCustody);
+    expect(cubit.state.query.custodyFilter, CustodyFilter.inCustody);
 
     cubit.toggleDestination(DeliveryDestination.bankBranch);
     expect(cubit.state.query.destination, DeliveryDestination.bankBranch);

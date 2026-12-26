@@ -6,7 +6,7 @@ import 'package:smart_runner/features/cards/domain/entities/manual_custody.dart'
 extension CardLabels on AppLocalizations {
   String custodyStatusLabel(CustodyStatus status) => switch (status) {
     CustodyStatus.inCustody => custodyInCustody,
-    CustodyStatus.notInLatestFile => custodyNotInLatestFile,
+    CustodyStatus.notInLatestFile => custodyInCustody,
     CustodyStatus.removed => custodyRemoved,
     CustodyStatus.returned => custodyReturned,
     CustodyStatus.delivered => custodyDelivered,

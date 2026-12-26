@@ -106,13 +106,10 @@
   "importNewCards": "New cards",
   "importUpdatedCards": "Updated cards",
   "importUnchangedCards": "Unchanged cards",
-  "importMissingCards": "Missing from this snapshot",
   "cardsSearchHint": "Search by ZIP5, name or bank / card",
   "cardsSummaryInCustody": "In custody",
-  "cardsSummaryMissing": "Not in latest file",
   "filterAll": "All",
   "custodyInCustody": "In custody",
-  "custodyNotInLatestFile": "Not in latest file",
   "custodyRemoved": "Removed",
   "custodyReturned": "Returned to company",
   "custodyDelivered": "Delivered",
@@ -138,41 +135,6 @@
   "cardsNoResultsTitle": "No matching cards",
   "cardsNoResultsDescription": "Try a different search or reset the filters.",
   "cardsRetry": "Try again",
-  "cardsMissingHint": "This card is absent from the latest Excel file. That does not mean it was delivered or returned.",
-  "cardsSelectAll": "Select All",
-  "cardsDeselectAll": "Deselect All",
-  "cardsSelectedCount": "{count} selected",
-  "@cardsSelectedCount": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "cardsSelectCard": "Select card {zip5}",
-  "@cardsSelectCard": {
-    "placeholders": {
-      "zip5": {"type": "String"}
-    }
-  },
-  "cardsRemoveSelected": "Remove Selected from Custody",
-  "cardsRemoveSelectedTitle": "Remove selected cards?",
-  "cardsRemoveSelectedConfirmation": "Remove {count} selected cards from active custody? They will not be permanently deleted; their local data will be kept.",
-  "@cardsRemoveSelectedConfirmation": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "cardsRemovedSelected": "{count} cards removed from active custody.",
-  "@cardsRemovedSelected": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "cardsRemoveSelectedFailed": "Could not remove the selected cards. No custody data was changed.",
-  "missingCardDecisionTitle": "What do you want to do with this card?",
-  "missingCardKeep": "Keep in app",
-  "missingCardRemove": "Remove",
-  "missingCardRemoveDescription": "The card will be hidden from the active custody lists. Its local data will be kept.",
-  "missingCardResolved": "Card decision saved",
   "badgeUrgent": "Urgent",
   "cardNoName": "No name",
   "cardNoAddress": "No address",
