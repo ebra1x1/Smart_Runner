@@ -9,6 +9,7 @@ import 'package:smart_runner/app/error/app_error_handler.dart';
 import 'package:smart_runner/app/startup_failure_app.dart';
 import 'package:smart_runner/core/logging/developer_logger.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
+import 'package:smart_runner/features/cards/domain/repositories/manual_custody_repository.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 import 'package:smart_runner/features/follow_ups/domain/repositories/follow_ups_repository.dart';
 
@@ -40,6 +41,7 @@ Widget buildRootWidget({
       createPreferences: () => getIt<AppPreferencesCubit>(),
       createCardsRepository: () => getIt<CardsRepository>(),
       createFollowUpsRepository: () => getIt<FollowUpsRepository>(),
+      createManualCustodyRepository: () => getIt<ManualCustodyRepository>(),
     );
   } catch (error, stackTrace) {
     // DI may be what failed, so use a standalone logger here.

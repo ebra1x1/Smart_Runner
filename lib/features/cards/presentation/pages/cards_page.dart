@@ -381,12 +381,21 @@ class _CardsSlivers extends StatelessWidget {
                         final card = state.cards[index];
                         final isSelectable =
                             card.custodyStatus == CustodyStatus.notInLatestFile;
+                        final isSelected = selectedCardIds.contains(card.id);
                         return CardListItem(
                           key: ValueKey(card.id),
                           card: card,
-                          onTap: () => onOpenCard(card.id),
+                          onTap: () {
+                            if (selectedCount > 0 && isSelectable) {
+                              if (!isRemovingSelected) {
+                                onToggleSelection(card.id, !isSelected);
+                              }
+                            } else {
+                              onOpenCard(card.id);
+                            }
+                          },
                           isSelectable: isSelectable,
-                          isSelected: selectedCardIds.contains(card.id),
+                          isSelected: isSelected,
                           onSelectionChanged:
                               isSelectable && !isRemovingSelected
                               ? (selected) =>

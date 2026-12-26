@@ -7,6 +7,7 @@ import 'package:smart_runner/app/router/route_names.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations_en.dart';
 import 'package:smart_runner/core/database/app_database.dart';
 import 'package:smart_runner/features/cards/presentation/pages/cards_page.dart';
+import 'package:smart_runner/features/cards/presentation/pages/manual_custody_page.dart';
 import 'package:smart_runner/features/closing/presentation/pages/closing_page.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/excel_import/presentation/pages/excel_import_page.dart';
@@ -28,6 +29,7 @@ void main() {
       RouteNames.route,
       RouteNames.closing,
       RouteNames.excelImport,
+      RouteNames.manualCustody,
       RouteNames.settings,
     ];
     const paths = [
@@ -37,6 +39,7 @@ void main() {
       RoutePaths.route,
       RoutePaths.closing,
       RoutePaths.excelImport,
+      RoutePaths.manualCustody,
       RoutePaths.settings,
     ];
 
@@ -52,6 +55,7 @@ void main() {
     RouteNames.route: RoutePage,
     RouteNames.closing: ClosingPage,
     RouteNames.excelImport: ExcelImportPage,
+    RouteNames.manualCustody: ManualCustodyPage,
     RouteNames.settings: SettingsPage,
   };
 
@@ -122,6 +126,41 @@ void main() {
 
     expect(find.byType(CardsPage), findsOneWidget);
     expect(appBarTitle(en.navCards), findsOneWidget);
+  });
+
+  testWidgets('the Cards floating button opens manual custody', (tester) async {
+    await pumpApp(tester);
+
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    await tester.tap(find.text(en.navCards));
+    await tester.pumpAndSettle();
+
+    final fab = find.byType(FloatingActionButton);
+    expect(fab, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip(en.titleManualCustody),
+      ),
+      findsNothing,
+    );
+
+    await tester.tap(fab);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ManualCustodyPage), findsOneWidget);
+  });
+
+  testWidgets('the provisional menu opens manual custody', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.titleManualCustody));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ManualCustodyPage), findsOneWidget);
   });
 
   testWidgets('the provisional menu opens Settings', (tester) async {

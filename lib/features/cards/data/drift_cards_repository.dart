@@ -196,7 +196,8 @@ class DriftCardsRepository implements CardsRepository {
       id: row.id,
       zip5: row.normalizedZip5,
       customerName: row.customerNameRaw,
-      issueText: row.issueTextRaw,
+      issueText: row.issueTextRaw ??
+          (row.origin == CardOrigin.manual ? row.issueRaw : null),
       companyAddress: row.companyAddressRaw,
       localAddress: localAddress,
       importedStatus: row.sorResultRaw,
@@ -323,7 +324,7 @@ class DriftCardsRepository implements CardsRepository {
       zip5: row.normalizedZip5,
       customerName: row.customerNameRaw,
       issueCode: row.issueRaw,
-      issueText: row.issueTextRaw,
+      issueText: row.issueTextRaw ?? (row.origin == CardOrigin.manual ? row.issueRaw : null),
       issueType: row.issueTypeRaw,
       runner: row.runnerRaw,
       companyAddress: row.companyAddressRaw,

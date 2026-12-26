@@ -1540,6 +1540,300 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A customer appointment is already set and cannot be replaced by a supervisor appointment.'**
   String get appointmentCustomerPriority;
+
+  /// No description provided for @titleManualCustody.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual custody update'**
+  String get titleManualCustody;
+
+  /// No description provided for @manualCustodyLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a local action in Smart Runner only. It does not transfer, deliver, return, or close any card in the official company system.'**
+  String get manualCustodyLocalOnly;
+
+  /// No description provided for @manualCustodyActionIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to custody (IN)'**
+  String get manualCustodyActionIn;
+
+  /// No description provided for @manualCustodyActionOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove locally (OUT)'**
+  String get manualCustodyActionOut;
+
+  /// No description provided for @manualCustodyActionRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore removed (RESTORE)'**
+  String get manualCustodyActionRestore;
+
+  /// No description provided for @manualCustodyZipLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'ZIP5 codes (one per line, or separated by spaces or commas)'**
+  String get manualCustodyZipLabel;
+
+  /// No description provided for @manualCustodyZipHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. AB12C'**
+  String get manualCustodyZipHint;
+
+  /// No description provided for @manualCustodyStartDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Custody start date'**
+  String get manualCustodyStartDate;
+
+  /// No description provided for @manualCustodyChangeDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Change date'**
+  String get manualCustodyChangeDate;
+
+  /// No description provided for @manualCustodyMissingStartDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the custody start date.'**
+  String get manualCustodyMissingStartDate;
+
+  /// No description provided for @manualCustodyInvalidStartDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose today or an earlier date as the custody start date.'**
+  String get manualCustodyInvalidStartDate;
+
+  /// No description provided for @manualCustodyEmptyInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter at least one ZIP5 code.'**
+  String get manualCustodyEmptyInput;
+
+  /// No description provided for @manualCustodyCustomerNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer name'**
+  String get manualCustodyCustomerNameLabel;
+
+  /// No description provided for @manualCustodyCardTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Card type'**
+  String get manualCustodyCardTypeLabel;
+
+  /// No description provided for @manualCustodyAddressOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Address (optional)'**
+  String get manualCustodyAddressOptional;
+
+  /// No description provided for @manualCustodyMissingCustomerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the customer name.'**
+  String get manualCustodyMissingCustomerName;
+
+  /// No description provided for @manualCustodyMissingCardType.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the card type.'**
+  String get manualCustodyMissingCardType;
+
+  /// No description provided for @manualCustodyMissingDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the delivery destination.'**
+  String get manualCustodyMissingDestination;
+
+  /// No description provided for @manualCustodyMissingRunnerCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure the distributor code in Settings before adding a card manually.'**
+  String get manualCustodyMissingRunnerCode;
+
+  /// No description provided for @manualCustodyUnderDeliveryLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Under delivery (local)'**
+  String get manualCustodyUnderDeliveryLocal;
+
+  /// No description provided for @cardTypeAXA.
+  ///
+  /// In en, this message translates to:
+  /// **'AXA'**
+  String get cardTypeAXA;
+
+  /// No description provided for @cardTypeCIB.
+  ///
+  /// In en, this message translates to:
+  /// **'CIB'**
+  String get cardTypeCIB;
+
+  /// No description provided for @cardTypeQNB.
+  ///
+  /// In en, this message translates to:
+  /// **'QNB'**
+  String get cardTypeQNB;
+
+  /// No description provided for @cardTypeHDB.
+  ///
+  /// In en, this message translates to:
+  /// **'HDB'**
+  String get cardTypeHDB;
+
+  /// No description provided for @cardTypeBM.
+  ///
+  /// In en, this message translates to:
+  /// **'BM'**
+  String get cardTypeBM;
+
+  /// No description provided for @cardTypeNBE.
+  ///
+  /// In en, this message translates to:
+  /// **'NBE'**
+  String get cardTypeNBE;
+
+  /// No description provided for @cardTypeBDCA.
+  ///
+  /// In en, this message translates to:
+  /// **'BDCA'**
+  String get cardTypeBDCA;
+
+  /// No description provided for @cardTypeADIB.
+  ///
+  /// In en, this message translates to:
+  /// **'ADIB'**
+  String get cardTypeADIB;
+
+  /// No description provided for @manualCustodyReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get manualCustodyReview;
+
+  /// No description provided for @manualCustodyReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review manual custody changes'**
+  String get manualCustodyReviewTitle;
+
+  /// No description provided for @manualCustodyEligibleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards to update: {count}'**
+  String manualCustodyEligibleCount(int count);
+
+  /// No description provided for @manualCustodySkippedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped: {count}'**
+  String manualCustodySkippedCount(int count);
+
+  /// No description provided for @manualCustodyInvalidCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid ZIP5: {count}'**
+  String manualCustodyInvalidCount(int count);
+
+  /// No description provided for @manualCustodyConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply manual custody changes?'**
+  String get manualCustodyConfirmTitle;
+
+  /// No description provided for @manualCustodyConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This changes local custody for {count} card(s). It does not complete any official company or bank operation.'**
+  String manualCustodyConfirmMessage(int count);
+
+  /// No description provided for @manualCustodyApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get manualCustodyApply;
+
+  /// No description provided for @manualCustodyDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get manualCustodyDone;
+
+  /// No description provided for @manualCustodyResultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get manualCustodyResultTitle;
+
+  /// No description provided for @manualCustodyAppliedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated locally: {count}'**
+  String manualCustodyAppliedCount(int count);
+
+  /// No description provided for @manualCustodyNoEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'No cards are eligible for this action.'**
+  String get manualCustodyNoEligible;
+
+  /// No description provided for @manualCustodyFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'The manual custody update could not be completed. No custody data was changed.'**
+  String get manualCustodyFailure;
+
+  /// No description provided for @manualCustodyStatusCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Will be added as manual'**
+  String get manualCustodyStatusCreated;
+
+  /// No description provided for @manualCustodyStatusRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Will be removed locally'**
+  String get manualCustodyStatusRemoved;
+
+  /// No description provided for @manualCustodyStatusRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Will be restored locally'**
+  String get manualCustodyStatusRestored;
+
+  /// No description provided for @manualCustodyStatusInvalidZip5.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid ZIP5'**
+  String get manualCustodyStatusInvalidZip5;
+
+  /// No description provided for @manualCustodyStatusDuplicateInInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate in input'**
+  String get manualCustodyStatusDuplicateInInput;
+
+  /// No description provided for @manualCustodyStatusAlreadyExists.
+  ///
+  /// In en, this message translates to:
+  /// **'Already exists locally'**
+  String get manualCustodyStatusAlreadyExists;
+
+  /// No description provided for @manualCustodyStatusNotInCustody.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in active custody'**
+  String get manualCustodyStatusNotInCustody;
+
+  /// No description provided for @manualCustodyStatusNotRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in Removed status'**
+  String get manualCustodyStatusNotRemoved;
 }
 
 class _AppLocalizationsDelegate

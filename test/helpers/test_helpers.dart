@@ -6,12 +6,14 @@ import 'package:smart_runner/app/config/app_config.dart';
 import 'package:smart_runner/app/router/app_router.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
+import 'package:smart_runner/features/cards/domain/repositories/manual_custody_repository.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/features/follow_ups/domain/entities/follow_up.dart';
 import 'package:smart_runner/features/follow_ups/domain/repositories/follow_ups_repository.dart';
 
 import 'fake_cards_repository.dart';
+import 'fake_manual_custody_repository.dart';
 
 const testConfig = AppConfig(environment: AppEnvironment.development);
 
@@ -71,16 +73,20 @@ Future<void> pumpApp(
   GoRouter Function()? createRouter,
   CardsRepository? cardsRepository,
   FollowUpsRepository? followUpsRepository,
+  ManualCustodyRepository? manualCustodyRepository,
 }) async {
   final cubit = preferences ?? AppPreferencesCubit();
   final repository = cardsRepository ?? FakeCardsRepository();
   final followUps = followUpsRepository ?? FakeFollowUpsRepository();
+  final manualCustody =
+      manualCustodyRepository ?? FakeManualCustodyRepository();
   await tester.pumpWidget(
     App(
       createRouter: createRouter ?? createAppRouter,
       createPreferences: () => cubit,
       createCardsRepository: () => repository,
       createFollowUpsRepository: () => followUps,
+      createManualCustodyRepository: () => manualCustody,
     ),
   );
   await tester.pumpAndSettle();

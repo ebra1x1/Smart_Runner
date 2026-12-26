@@ -145,6 +145,12 @@ class _DetailsBody extends StatelessWidget {
               l10n.labelDestination,
               l10n.destinationLabel(d.destination),
             ),
+            if (d.origin == CardOrigin.manual &&
+                (d.sorResult == null || d.sorResult!.trim().isEmpty))
+              _InfoRow(
+                l10n.labelSorResult,
+                l10n.manualCustodyUnderDeliveryLocal,
+              ),
             if (d.isUrgent) _InfoRow(l10n.badgeUrgent, l10n.valueYes),
           ],
         ),
@@ -330,107 +336,18 @@ class _DetailsBody extends StatelessWidget {
     final l10n = context.l10n;
     final cubit = context.read<CardDetailsCubit>();
     final messenger = ScaffoldMessenger.of(context);
-    ContactOutcome outcome = ContactOutcome.noAnswer;
-    ContactChannel channel = ContactChannel.phoneCall;
-    final note = TextEditingController();
-    final phone = TextEditingController();
-    final address = TextEditingController();
-    final confirmed = await showModalBottomSheet<bool>(
+    final result = await showModalBottomSheet<_ContactAttemptResult>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<ContactOutcome>(
-                  initialValue: outcome,
-                  decoration: InputDecoration(
-                    labelText: l10n.contactOutcome,
-                    border: const OutlineInputBorder(),
-                  ),
-                  items: ContactOutcome.values
-                      .map(
-                        (value) => DropdownMenuItem(
-                          value: value,
-                          child: Text(l10n.contactOutcomeLabel(value)),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) setSheetState(() => outcome = value);
-                  },
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                DropdownButtonFormField<ContactChannel>(
-                  initialValue: channel,
-                  decoration: InputDecoration(
-                    labelText: l10n.contactChannel,
-                    border: const OutlineInputBorder(),
-                  ),
-                  items: [ContactChannel.phoneCall, ContactChannel.whatsapp]
-                      .map(
-                        (value) => DropdownMenuItem(
-                          value: value,
-                          child: Text(l10n.contactChannelLabel(value)),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) setSheetState(() => channel = value);
-                  },
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                TextField(
-                  controller: note,
-                  decoration: InputDecoration(
-                    labelText: l10n.followUpNote,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                TextField(
-                  controller: phone,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(
-                    labelText: l10n.phoneOptional,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                TextField(
-                  controller: address,
-                  textDirection: TextDirection.rtl,
-                  decoration: InputDecoration(
-                    labelText: l10n.addressOptional,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                FilledButton(
-                  onPressed: () => Navigator.pop(sheetContext, true),
-                  child: Text(l10n.contactSave),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      builder: (_) => const _ContactAttemptSheet(),
     );
-    if (confirmed == true) {
+    if (result != null) {
       final ok = await cubit.addContactAttempt(
-        outcome: outcome,
-        channel: channel,
-        note: note.text,
-        learnedPhone: phone.text,
-        learnedAddress: address.text,
+        outcome: result.outcome,
+        channel: result.channel,
+        note: result.note,
+        learnedPhone: result.learnedPhone,
+        learnedAddress: result.learnedAddress,
       );
       if (context.mounted) {
         messenger.showSnackBar(
@@ -440,80 +357,37 @@ class _DetailsBody extends StatelessWidget {
         );
       }
     }
-    note.dispose();
-    phone.dispose();
-    address.dispose();
   }
 
   Future<void> _showPhone(BuildContext context) async {
-    final l10n = context.l10n;
     final cubit = context.read<CardDetailsCubit>();
-    final controller = TextEditingController();
-    final confirmed = await showDialog<bool>(
+    final value = await showDialog<String>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(l10n.phoneAdd),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.phone,
-          decoration: InputDecoration(labelText: l10n.phoneOptional),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.notesCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.notesSave),
-          ),
-        ],
+      builder: (_) => _SingleFieldDialog(
+        title: context.l10n.phoneAdd,
+        labelText: context.l10n.phoneOptional,
+        keyboardType: TextInputType.phone,
       ),
     );
-    if (confirmed == true && controller.text.trim().isNotEmpty) {
-      if (!context.mounted) {
-        controller.dispose();
-        return;
-      }
-      await cubit.addPhone(controller.text);
+    if (value != null && value.trim().isNotEmpty && context.mounted) {
+      await cubit.addPhone(value);
     }
-    controller.dispose();
   }
 
   Future<void> _showAddress(BuildContext context) async {
-    final l10n = context.l10n;
     final cubit = context.read<CardDetailsCubit>();
-    final controller = TextEditingController();
-    final confirmed = await showDialog<bool>(
+    final value = await showDialog<String>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(l10n.addressAdd),
-        content: TextField(
-          controller: controller,
-          minLines: 2,
-          maxLines: 4,
-          decoration: InputDecoration(labelText: l10n.addressOptional),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.notesCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.notesSave),
-          ),
-        ],
+      builder: (_) => _SingleFieldDialog(
+        title: context.l10n.addressAdd,
+        labelText: context.l10n.addressOptional,
+        minLines: 2,
+        maxLines: 4,
       ),
     );
-    if (confirmed == true && controller.text.trim().isNotEmpty) {
-      if (!context.mounted) {
-        controller.dispose();
-        return;
-      }
-      await cubit.addAddress(controller.text);
+    if (value != null && value.trim().isNotEmpty && context.mounted) {
+      await cubit.addAddress(value);
     }
-    controller.dispose();
   }
 
   Future<void> _showAppointment(
@@ -522,95 +396,21 @@ class _DetailsBody extends StatelessWidget {
   ) async {
     final l10n = context.l10n;
     final cubit = context.read<CardDetailsCubit>();
-    DateTime date = existing?.date ?? DateTime.now();
-    AppointmentSource source = existing?.source ?? AppointmentSource.customer;
-    bool mandatory = existing?.isMandatory ?? true;
-    final address = TextEditingController(text: existing?.addressLabel ?? '');
-    final note = TextEditingController(text: existing?.note ?? '');
-    final confirmed = await showModalBottomSheet<bool>(
+    final result = await showModalBottomSheet<_AppointmentResult>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              OutlinedButton(
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    firstDate: DateTime.now().subtract(
-                      const Duration(days: 365),
-                    ),
-                    lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-                    initialDate: date,
-                  );
-                  if (picked != null) setSheetState(() => date = picked);
-                },
-                child: Text(formatDate(date)),
-              ),
-              DropdownButtonFormField<AppointmentSource>(
-                initialValue: source,
-                decoration: InputDecoration(labelText: l10n.appointmentSource),
-                items: AppointmentSource.values
-                    .map(
-                      (value) => DropdownMenuItem(
-                        value: value,
-                        child: Text(l10n.appointmentSourceLabel(value)),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value != null) setSheetState(() => source = value);
-                },
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: mandatory,
-                title: Text(l10n.appointmentMandatory),
-                onChanged: (value) => setSheetState(() => mandatory = value),
-              ),
-              TextField(
-                controller: address,
-                decoration: InputDecoration(
-                  labelText: l10n.labelAppointmentAddress,
-                ),
-              ),
-              TextField(
-                controller: note,
-                decoration: InputDecoration(labelText: l10n.followUpNote),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              FilledButton(
-                onPressed: () => Navigator.pop(sheetContext, true),
-                child: Text(l10n.notesSave),
-              ),
-            ],
-          ),
-        ),
-      ),
+      builder: (_) => _AppointmentSheet(existing: existing),
     );
-    if (confirmed == true) {
-      if (!context.mounted) {
-        address.dispose();
-        note.dispose();
-        return;
-      }
-      final result = await cubit.saveAppointment(
-        date: date,
-        source: source,
-        isMandatory: mandatory,
-        addressLabel: address.text,
-        note: note.text,
+    if (result != null && context.mounted) {
+      final saveResult = await cubit.saveAppointment(
+        date: result.date,
+        source: result.source,
+        isMandatory: result.isMandatory,
+        addressLabel: result.addressLabel,
+        note: result.note,
       );
       if (context.mounted) {
-        final message = switch (result) {
+        final message = switch (saveResult) {
           AppointmentSaveResult.saved => l10n.notesSave,
           AppointmentSaveResult.customerAppointmentPriority =>
             l10n.appointmentCustomerPriority,
@@ -622,106 +422,28 @@ class _DetailsBody extends StatelessWidget {
         ).showSnackBar(SnackBar(content: Text(message)));
       }
     }
-    address.dispose();
-    note.dispose();
   }
 
   Future<void> _showCardFollowUp(BuildContext context) async {
-    final l10n = context.l10n;
     final cubit = context.read<CardDetailsCubit>();
-    final title = TextEditingController();
-    final note = TextEditingController();
-    DateTime date = DateTime.now();
-    TimeOfDay time = TimeOfDay.now();
-    final confirmed = await showModalBottomSheet<bool>(
+    final result = await showModalBottomSheet<_CardFollowUpResult>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: title,
-                decoration: InputDecoration(
-                  labelText: l10n.followUpDescription,
-                ),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          firstDate: DateTime.now().subtract(
-                            const Duration(days: 365),
-                          ),
-                          lastDate: DateTime.now().add(
-                            const Duration(days: 365 * 5),
-                          ),
-                          initialDate: date,
-                        );
-                        if (picked != null) setSheetState(() => date = picked);
-                      },
-                      child: Text(formatDate(date)),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final picked = await showTimePicker(
-                          context: context,
-                          initialTime: time,
-                        );
-                        if (picked != null) setSheetState(() => time = picked);
-                      },
-                      child: Text(time.format(context)),
-                    ),
-                  ),
-                ],
-              ),
-              TextField(
-                controller: note,
-                decoration: InputDecoration(labelText: l10n.followUpNote),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              FilledButton(
-                onPressed: () => Navigator.pop(sheetContext, true),
-                child: Text(l10n.followUpSave),
-              ),
-            ],
-          ),
-        ),
-      ),
+      builder: (_) => const _CardFollowUpSheet(),
     );
-    if (confirmed == true && title.text.trim().isNotEmpty) {
-      if (!context.mounted) {
-        title.dispose();
-        note.dispose();
-        return;
-      }
+    if (result != null && result.title.trim().isNotEmpty && context.mounted) {
       await cubit.createFollowUp(
-        title: title.text,
+        title: result.title,
         dueAt: DateTime(
-          date.year,
-          date.month,
-          date.day,
-          time.hour,
-          time.minute,
+          result.date.year,
+          result.date.month,
+          result.date.day,
+          result.time.hour,
+          result.time.minute,
         ),
-        note: note.text,
+        note: result.note,
       );
     }
-    title.dispose();
-    note.dispose();
   }
 
   List<Widget> _appointmentRows(AppLocalizations l10n, AppointmentInfo a) => [
@@ -930,6 +652,446 @@ class _NotesEditorState extends State<_NotesEditor> {
             onPressed: _startEditing,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ContactAttemptResult {
+  const _ContactAttemptResult({
+    required this.outcome,
+    required this.channel,
+    required this.note,
+    required this.learnedPhone,
+    required this.learnedAddress,
+  });
+
+  final ContactOutcome outcome;
+  final ContactChannel channel;
+  final String note;
+  final String learnedPhone;
+  final String learnedAddress;
+}
+
+class _ContactAttemptSheet extends StatefulWidget {
+  const _ContactAttemptSheet();
+
+  @override
+  State<_ContactAttemptSheet> createState() => _ContactAttemptSheetState();
+}
+
+class _ContactAttemptSheetState extends State<_ContactAttemptSheet> {
+  final _note = TextEditingController();
+  final _phone = TextEditingController();
+  final _address = TextEditingController();
+  ContactOutcome _outcome = ContactOutcome.noAnswer;
+  ContactChannel _channel = ContactChannel.phoneCall;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    _phone.dispose();
+    _address.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<ContactOutcome>(
+              initialValue: _outcome,
+              decoration: InputDecoration(
+                labelText: l10n.contactOutcome,
+                border: const OutlineInputBorder(),
+              ),
+              items: ContactOutcome.values
+                  .map(
+                    (value) => DropdownMenuItem(
+                      value: value,
+                      child: Text(l10n.contactOutcomeLabel(value)),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) setState(() => _outcome = value);
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            DropdownButtonFormField<ContactChannel>(
+              initialValue: _channel,
+              decoration: InputDecoration(
+                labelText: l10n.contactChannel,
+                border: const OutlineInputBorder(),
+              ),
+              items: [ContactChannel.phoneCall, ContactChannel.whatsapp]
+                  .map(
+                    (value) => DropdownMenuItem(
+                      value: value,
+                      child: Text(l10n.contactChannelLabel(value)),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) setState(() => _channel = value);
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              controller: _note,
+              decoration: InputDecoration(
+                labelText: l10n.followUpNote,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: l10n.phoneOptional,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              controller: _address,
+              textDirection: TextDirection.rtl,
+              decoration: InputDecoration(
+                labelText: l10n.addressOptional,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                _ContactAttemptResult(
+                  outcome: _outcome,
+                  channel: _channel,
+                  note: _note.text,
+                  learnedPhone: _phone.text,
+                  learnedAddress: _address.text,
+                ),
+              ),
+              child: Text(l10n.contactSave),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SingleFieldDialog extends StatefulWidget {
+  const _SingleFieldDialog({
+    required this.title,
+    required this.labelText,
+    this.keyboardType,
+    this.minLines,
+    this.maxLines = 1,
+  });
+
+  final String title;
+  final String labelText;
+  final TextInputType? keyboardType;
+  final int? minLines;
+  final int maxLines;
+
+  @override
+  State<_SingleFieldDialog> createState() => _SingleFieldDialogState();
+}
+
+class _SingleFieldDialogState extends State<_SingleFieldDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        keyboardType: widget.keyboardType,
+        minLines: widget.minLines,
+        maxLines: widget.maxLines,
+        decoration: InputDecoration(labelText: widget.labelText),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.notesCancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: Text(l10n.notesSave),
+        ),
+      ],
+    );
+  }
+}
+
+class _AppointmentResult {
+  const _AppointmentResult({
+    required this.date,
+    required this.source,
+    required this.isMandatory,
+    required this.addressLabel,
+    required this.note,
+  });
+
+  final DateTime date;
+  final AppointmentSource source;
+  final bool isMandatory;
+  final String addressLabel;
+  final String note;
+}
+
+class _AppointmentSheet extends StatefulWidget {
+  const _AppointmentSheet({this.existing});
+
+  final AppointmentInfo? existing;
+
+  @override
+  State<_AppointmentSheet> createState() => _AppointmentSheetState();
+}
+
+class _AppointmentSheetState extends State<_AppointmentSheet> {
+  late final TextEditingController _address;
+  late final TextEditingController _note;
+  late DateTime _date;
+  late AppointmentSource _source;
+  late bool _mandatory;
+
+  @override
+  void initState() {
+    super.initState();
+    _date = widget.existing?.date ?? DateTime.now();
+    _source = widget.existing?.source ?? AppointmentSource.customer;
+    _mandatory = widget.existing?.isMandatory ?? true;
+    _address = TextEditingController(text: widget.existing?.addressLabel ?? '');
+    _note = TextEditingController(text: widget.existing?.note ?? '');
+  }
+
+  @override
+  void dispose() {
+    _address.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md,
+          MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            OutlinedButton(
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  firstDate: DateTime.now().subtract(
+                    const Duration(days: 365),
+                  ),
+                  lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+                  initialDate: _date,
+                );
+                if (picked != null && mounted) {
+                  setState(() => _date = picked);
+                }
+              },
+              child: Text(formatDate(_date)),
+            ),
+            DropdownButtonFormField<AppointmentSource>(
+              initialValue: _source,
+              decoration: InputDecoration(labelText: l10n.appointmentSource),
+              items: AppointmentSource.values
+                  .map(
+                    (value) => DropdownMenuItem(
+                      value: value,
+                      child: Text(l10n.appointmentSourceLabel(value)),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) setState(() => _source = value);
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _mandatory,
+              title: Text(l10n.appointmentMandatory),
+              onChanged: (value) => setState(() => _mandatory = value),
+            ),
+            TextField(
+              controller: _address,
+              decoration: InputDecoration(
+                labelText: l10n.labelAppointmentAddress,
+              ),
+            ),
+            TextField(
+              controller: _note,
+              decoration: InputDecoration(labelText: l10n.followUpNote),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                _AppointmentResult(
+                  date: _date,
+                  source: _source,
+                  isMandatory: _mandatory,
+                  addressLabel: _address.text,
+                  note: _note.text,
+                ),
+              ),
+              child: Text(l10n.notesSave),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CardFollowUpResult {
+  const _CardFollowUpResult({
+    required this.title,
+    required this.date,
+    required this.time,
+    required this.note,
+  });
+
+  final String title;
+  final DateTime date;
+  final TimeOfDay time;
+  final String note;
+}
+
+class _CardFollowUpSheet extends StatefulWidget {
+  const _CardFollowUpSheet();
+
+  @override
+  State<_CardFollowUpSheet> createState() => _CardFollowUpSheetState();
+}
+
+class _CardFollowUpSheetState extends State<_CardFollowUpSheet> {
+  final _title = TextEditingController();
+  final _note = TextEditingController();
+  DateTime _date = DateTime.now();
+  TimeOfDay _time = TimeOfDay.now();
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md,
+          MediaQuery.viewInsetsOf(context).bottom + AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _title,
+              decoration: InputDecoration(
+                labelText: l10n.followUpDescription,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        firstDate: DateTime.now().subtract(
+                          const Duration(days: 365),
+                        ),
+                        lastDate: DateTime.now().add(
+                          const Duration(days: 365 * 5),
+                        ),
+                        initialDate: _date,
+                      );
+                      if (picked != null && mounted) {
+                        setState(() => _date = picked);
+                      }
+                    },
+                    child: Text(formatDate(_date)),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: _time,
+                      );
+                      if (picked != null && mounted) {
+                        setState(() => _time = picked);
+                      }
+                    },
+                    child: Text(_time.format(context)),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              controller: _note,
+              decoration: InputDecoration(labelText: l10n.followUpNote),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                _CardFollowUpResult(
+                  title: _title.text,
+                  date: _date,
+                  time: _time,
+                  note: _note.text,
+                ),
+              ),
+              child: Text(l10n.followUpSave),
+            ),
+          ],
+        ),
       ),
     );
   }

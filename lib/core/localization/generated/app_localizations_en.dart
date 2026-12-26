@@ -781,4 +781,168 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appointmentCustomerPriority =>
       'A customer appointment is already set and cannot be replaced by a supervisor appointment.';
+
+  @override
+  String get titleManualCustody => 'Manual custody update';
+
+  @override
+  String get manualCustodyLocalOnly =>
+      'This is a local action in Smart Runner only. It does not transfer, deliver, return, or close any card in the official company system.';
+
+  @override
+  String get manualCustodyActionIn => 'Add to custody (IN)';
+
+  @override
+  String get manualCustodyActionOut => 'Remove locally (OUT)';
+
+  @override
+  String get manualCustodyActionRestore => 'Restore removed (RESTORE)';
+
+  @override
+  String get manualCustodyZipLabel =>
+      'ZIP5 codes (one per line, or separated by spaces or commas)';
+
+  @override
+  String get manualCustodyZipHint => 'e.g. AB12C';
+
+  @override
+  String get manualCustodyStartDate => 'Custody start date';
+
+  @override
+  String get manualCustodyChangeDate => 'Change date';
+
+  @override
+  String get manualCustodyMissingStartDate => 'Select the custody start date.';
+
+  @override
+  String get manualCustodyInvalidStartDate =>
+      'Choose today or an earlier date as the custody start date.';
+
+  @override
+  String get manualCustodyEmptyInput => 'Enter at least one ZIP5 code.';
+
+  @override
+  String get manualCustodyCustomerNameLabel => 'Customer name';
+
+  @override
+  String get manualCustodyCardTypeLabel => 'Card type';
+
+  @override
+  String get manualCustodyAddressOptional => 'Address (optional)';
+
+  @override
+  String get manualCustodyMissingCustomerName => 'Enter the customer name.';
+
+  @override
+  String get manualCustodyMissingCardType => 'Select the card type.';
+
+  @override
+  String get manualCustodyMissingDestination =>
+      'Select the delivery destination.';
+
+  @override
+  String get manualCustodyMissingRunnerCode =>
+      'Configure the distributor code in Settings before adding a card manually.';
+
+  @override
+  String get manualCustodyUnderDeliveryLocal => 'Under delivery (local)';
+
+  @override
+  String get cardTypeAXA => 'AXA';
+
+  @override
+  String get cardTypeCIB => 'CIB';
+
+  @override
+  String get cardTypeQNB => 'QNB';
+
+  @override
+  String get cardTypeHDB => 'HDB';
+
+  @override
+  String get cardTypeBM => 'BM';
+
+  @override
+  String get cardTypeNBE => 'NBE';
+
+  @override
+  String get cardTypeBDCA => 'BDCA';
+
+  @override
+  String get cardTypeADIB => 'ADIB';
+
+  @override
+  String get manualCustodyReview => 'Review';
+
+  @override
+  String get manualCustodyReviewTitle => 'Review manual custody changes';
+
+  @override
+  String manualCustodyEligibleCount(int count) {
+    return 'Cards to update: $count';
+  }
+
+  @override
+  String manualCustodySkippedCount(int count) {
+    return 'Skipped: $count';
+  }
+
+  @override
+  String manualCustodyInvalidCount(int count) {
+    return 'Invalid ZIP5: $count';
+  }
+
+  @override
+  String get manualCustodyConfirmTitle => 'Apply manual custody changes?';
+
+  @override
+  String manualCustodyConfirmMessage(int count) {
+    return 'This changes local custody for $count card(s). It does not complete any official company or bank operation.';
+  }
+
+  @override
+  String get manualCustodyApply => 'Apply';
+
+  @override
+  String get manualCustodyDone => 'Done';
+
+  @override
+  String get manualCustodyResultTitle => 'Result';
+
+  @override
+  String manualCustodyAppliedCount(int count) {
+    return 'Updated locally: $count';
+  }
+
+  @override
+  String get manualCustodyNoEligible =>
+      'No cards are eligible for this action.';
+
+  @override
+  String get manualCustodyFailure =>
+      'The manual custody update could not be completed. No custody data was changed.';
+
+  @override
+  String get manualCustodyStatusCreated => 'Will be added as manual';
+
+  @override
+  String get manualCustodyStatusRemoved => 'Will be removed locally';
+
+  @override
+  String get manualCustodyStatusRestored => 'Will be restored locally';
+
+  @override
+  String get manualCustodyStatusInvalidZip5 => 'Invalid ZIP5';
+
+  @override
+  String get manualCustodyStatusDuplicateInInput => 'Duplicate in input';
+
+  @override
+  String get manualCustodyStatusAlreadyExists => 'Already exists locally';
+
+  @override
+  String get manualCustodyStatusNotInCustody => 'Not in active custody';
+
+  @override
+  String get manualCustodyStatusNotRemoved => 'Not in Removed status';
 }

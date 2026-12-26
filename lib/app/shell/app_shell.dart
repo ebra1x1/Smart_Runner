@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:smart_runner/app/router/route_names.dart';
 import 'package:smart_runner/app/shell/provisional_menu_button.dart';
 import 'package:smart_runner/core/localization/l10n_extension.dart';
 
@@ -46,6 +47,13 @@ class AppShell extends StatelessWidget {
             title: Text(destinations[currentIndex].label),
             actions: const [ProvisionalMenuButton()],
           ),
+          floatingActionButton: currentIndex == 1
+              ? FloatingActionButton(
+                  tooltip: l10n.titleManualCustody,
+                  onPressed: () => context.pushNamed(RouteNames.manualCustody),
+                  child: const Icon(Icons.swap_horiz_outlined),
+                )
+              : null,
           body: isWide
               ? Row(
                   children: [

@@ -52,6 +52,9 @@ class CardListItem extends StatelessWidget {
       color: isSelected ? scheme.primaryContainer : null,
       child: InkWell(
         onTap: onTap,
+        onLongPress: isSelectable && onSelectionChanged != null
+            ? () => onSelectionChanged!(!isSelected)
+            : null,
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(

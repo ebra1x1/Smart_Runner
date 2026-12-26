@@ -50,23 +50,42 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     )..orderBy([(card) => OrderingTerm.asc(card.normalizedZip5)])).get();
   }
 
+  /// Raw `SorDate` text for a manual custody start, matching the imported
+  /// display format: day-month-year with a 12-hour clock.
+  static String manualCustodyStartRaw(DateTime date) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    final hour12 = date.hour % 12 == 0 ? 12 : date.hour % 12;
+    final amPm = date.hour < 12 ? 'AM' : 'PM';
+    return '${two(date.day)}/${two(date.month)}/${date.year} '
+        '${two(hour12)}:${two(date.minute)} $amPm';
+  }
+
   Future<int> addManualCard({
     required String zip5Raw,
     required String normalizedZip5,
     required DateTime custodyStart,
     String? name,
     String? note,
+    String? runnerCode,
+    String? cardTypeCode,
+    String? address,
+    DeliveryDestination? destination,
   }) {
     return into(cards).insert(
       CardsCompanion.insert(
         zip5Raw: zip5Raw,
         normalizedZip5: normalizedZip5,
         customerNameRaw: Value(name),
+        runnerRaw: Value(runnerCode),
+        issueTextRaw: Value(cardTypeCode),
+        companyAddressRaw: Value(address),
         origin: CardOrigin.manual,
         itemKind: ItemKind.card,
         custodyStatus: CustodyStatus.inCustody,
+        destination: Value(destination ?? DeliveryDestination.customer),
         custodyStartSource: const Value(CustodyStartSource.manual),
         sorDate: Value(custodyStart),
+        sorDateRaw: Value(manualCustodyStartRaw(custodyStart)),
         localNotes: Value(note),
       ),
     );

@@ -1,15 +1,20 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:smart_runner/app/router/not_found_page.dart';
 import 'package:smart_runner/app/router/route_names.dart';
 import 'package:smart_runner/app/shell/app_shell.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
+import 'package:smart_runner/core/settings/distributor_codes.dart';
 import 'package:smart_runner/features/cards/presentation/pages/card_details_page.dart';
 import 'package:smart_runner/features/cards/presentation/pages/cards_page.dart';
+import 'package:smart_runner/features/cards/domain/repositories/manual_custody_repository.dart';
+import 'package:smart_runner/features/cards/presentation/pages/manual_custody_page.dart';
 import 'package:smart_runner/features/closing/presentation/pages/closing_page.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/excel_import/presentation/pages/excel_import_page.dart';
 import 'package:smart_runner/features/follow_ups/presentation/pages/follow_ups_page.dart';
 import 'package:smart_runner/features/route/presentation/pages/route_page.dart';
+import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 import 'package:smart_runner/features/settings/presentation/pages/settings_page.dart';
 import 'package:smart_runner/features/today/presentation/pages/today_page.dart';
 
@@ -100,6 +105,21 @@ GoRouter createAppRouter({
           importService: createImportService?.call(),
           logger: createLogger?.call(),
         ),
+      ),
+      GoRoute(
+        path: RoutePaths.manualCustody,
+        name: RouteNames.manualCustody,
+        builder: (context, state) {
+          final configured = normalizeRunnerCode(
+            context.read<AppPreferencesCubit>().state.distributorCode ?? '',
+          );
+          return ManualCustodyPage(
+            repository: context.read<ManualCustodyRepository>(),
+            runnerCode: isValidDistributorCode(configured)
+                ? configured
+                : null,
+          );
+        },
       ),
       GoRoute(
         path: RoutePaths.settings,

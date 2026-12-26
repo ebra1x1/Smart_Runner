@@ -280,5 +280,79 @@
   "appointmentCreate": "إنشاء موعد",
   "appointmentReschedule": "إعادة جدولة الموعد",
   "appointmentSource": "مصدر الموعد",
-  "appointmentCustomerPriority": "يوجد موعد للعميل بالفعل ولا يمكن استبداله بموعد مشرف."
+  "appointmentCustomerPriority": "يوجد موعد للعميل بالفعل ولا يمكن استبداله بموعد مشرف.",
+  "titleManualCustody": "تحديث الحيازة يدويًا",
+  "manualCustodyLocalOnly": "هذا إجراء محلي داخل التطبيق فقط. لا ينقل البطاقة ولا يسلّمها ولا يُرجعها ولا يُغلقها في النظام الرسمي للشركة.",
+  "manualCustodyActionIn": "إضافة إلى الحيازة (داخل)",
+  "manualCustodyActionOut": "إزالة محلية (خارج)",
+  "manualCustodyActionRestore": "استعادة بطاقة مُزالة",
+  "manualCustodyZipLabel": "رموز ZIP5 (واحد في كل سطر، أو مفصولة بمسافات أو فواصل)",
+  "manualCustodyZipHint": "مثال: AB12C",
+  "manualCustodyStartDate": "تاريخ بدء الحيازة",
+  "manualCustodyChangeDate": "تغيير التاريخ",
+  "manualCustodyMissingStartDate": "اختر تاريخ بدء الحيازة.",
+  "manualCustodyInvalidStartDate": "اختر تاريخ اليوم أو تاريخًا سابقًا لتاريخ بدء الحيازة.",
+  "manualCustodyEmptyInput": "أدخل رمز ZIP5 واحدًا على الأقل.",
+  "manualCustodyCustomerNameLabel": "اسم العميل",
+  "manualCustodyCardTypeLabel": "نوع البطاقة",
+  "manualCustodyAddressOptional": "العنوان (اختياري)",
+  "manualCustodyMissingCustomerName": "أدخل اسم العميل.",
+  "manualCustodyMissingCardType": "اختر نوع البطاقة.",
+  "manualCustodyMissingDestination": "اختر جهة التسليم.",
+  "manualCustodyMissingRunnerCode": "اضبط كود الموزع من الإعدادات قبل إضافة بطاقة يدويًا.",
+  "manualCustodyUnderDeliveryLocal": "تحت التسليم (محلي)",
+  "cardTypeAXA": "AXA",
+  "cardTypeCIB": "CIB",
+  "cardTypeQNB": "QNB",
+  "cardTypeHDB": "HDB",
+  "cardTypeBM": "BM",
+  "cardTypeNBE": "NBE",
+  "cardTypeBDCA": "BDCA",
+  "cardTypeADIB": "ADIB",
+  "manualCustodyReview": "مراجعة",
+  "manualCustodyReviewTitle": "مراجعة تغييرات الحيازة اليدوية",
+  "manualCustodyEligibleCount": "البطاقات التي ستُحدَّث: {count}",
+  "@manualCustodyEligibleCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodySkippedCount": "المتجاهلة: {count}",
+  "@manualCustodySkippedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyInvalidCount": "رموز غير صالحة: {count}",
+  "@manualCustodyInvalidCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyConfirmTitle": "تطبيق تغييرات الحيازة اليدوية؟",
+  "manualCustodyConfirmMessage": "سيتم تغيير الحيازة المحلية لـ {count} بطاقة. لا يُعد هذا إتمامًا لأي عملية رسمية في الشركة أو البنك.",
+  "@manualCustodyConfirmMessage": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyApply": "تطبيق",
+  "manualCustodyDone": "تم",
+  "manualCustodyResultTitle": "النتيجة",
+  "manualCustodyAppliedCount": "تم التحديث محليًا: {count}",
+  "@manualCustodyAppliedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyNoEligible": "لا توجد بطاقات مؤهلة لهذا الإجراء.",
+  "manualCustodyFailure": "تعذّر إتمام تحديث الحيازة اليدوي. لم تتغير بيانات الحيازة.",
+  "manualCustodyStatusCreated": "ستُضاف كبطاقة يدوية",
+  "manualCustodyStatusRemoved": "ستُزال محليًا من الحيازة",
+  "manualCustodyStatusRestored": "ستُعاد إلى الحيازة محليًا",
+  "manualCustodyStatusInvalidZip5": "رمز ZIP5 غير صالح",
+  "manualCustodyStatusDuplicateInInput": "مكرر في الإدخال",
+  "manualCustodyStatusAlreadyExists": "موجودة بالفعل محليًا",
+  "manualCustodyStatusNotInCustody": "ليست في الحيازة النشطة",
+  "manualCustodyStatusNotRemoved": "ليست بحالة «مُزالة»"
 }

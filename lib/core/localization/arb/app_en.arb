@@ -283,5 +283,79 @@
   "appointmentCreate": "Create appointment",
   "appointmentReschedule": "Reschedule appointment",
   "appointmentSource": "Appointment source",
-  "appointmentCustomerPriority": "A customer appointment is already set and cannot be replaced by a supervisor appointment."
+  "appointmentCustomerPriority": "A customer appointment is already set and cannot be replaced by a supervisor appointment.",
+  "titleManualCustody": "Manual custody update",
+  "manualCustodyLocalOnly": "This is a local action in Smart Runner only. It does not transfer, deliver, return, or close any card in the official company system.",
+  "manualCustodyActionIn": "Add to custody (IN)",
+  "manualCustodyActionOut": "Remove locally (OUT)",
+  "manualCustodyActionRestore": "Restore removed (RESTORE)",
+  "manualCustodyZipLabel": "ZIP5 codes (one per line, or separated by spaces or commas)",
+  "manualCustodyZipHint": "e.g. AB12C",
+  "manualCustodyStartDate": "Custody start date",
+  "manualCustodyChangeDate": "Change date",
+  "manualCustodyMissingStartDate": "Select the custody start date.",
+  "manualCustodyInvalidStartDate": "Choose today or an earlier date as the custody start date.",
+  "manualCustodyEmptyInput": "Enter at least one ZIP5 code.",
+  "manualCustodyCustomerNameLabel": "Customer name",
+  "manualCustodyCardTypeLabel": "Card type",
+  "manualCustodyAddressOptional": "Address (optional)",
+  "manualCustodyMissingCustomerName": "Enter the customer name.",
+  "manualCustodyMissingCardType": "Select the card type.",
+  "manualCustodyMissingDestination": "Select the delivery destination.",
+  "manualCustodyMissingRunnerCode": "Configure the distributor code in Settings before adding a card manually.",
+  "manualCustodyUnderDeliveryLocal": "Under delivery (local)",
+  "cardTypeAXA": "AXA",
+  "cardTypeCIB": "CIB",
+  "cardTypeQNB": "QNB",
+  "cardTypeHDB": "HDB",
+  "cardTypeBM": "BM",
+  "cardTypeNBE": "NBE",
+  "cardTypeBDCA": "BDCA",
+  "cardTypeADIB": "ADIB",
+  "manualCustodyReview": "Review",
+  "manualCustodyReviewTitle": "Review manual custody changes",
+  "manualCustodyEligibleCount": "Cards to update: {count}",
+  "@manualCustodyEligibleCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodySkippedCount": "Skipped: {count}",
+  "@manualCustodySkippedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyInvalidCount": "Invalid ZIP5: {count}",
+  "@manualCustodyInvalidCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyConfirmTitle": "Apply manual custody changes?",
+  "manualCustodyConfirmMessage": "This changes local custody for {count} card(s). It does not complete any official company or bank operation.",
+  "@manualCustodyConfirmMessage": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyApply": "Apply",
+  "manualCustodyDone": "Done",
+  "manualCustodyResultTitle": "Result",
+  "manualCustodyAppliedCount": "Updated locally: {count}",
+  "@manualCustodyAppliedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyNoEligible": "No cards are eligible for this action.",
+  "manualCustodyFailure": "The manual custody update could not be completed. No custody data was changed.",
+  "manualCustodyStatusCreated": "Will be added as manual",
+  "manualCustodyStatusRemoved": "Will be removed locally",
+  "manualCustodyStatusRestored": "Will be restored locally",
+  "manualCustodyStatusInvalidZip5": "Invalid ZIP5",
+  "manualCustodyStatusDuplicateInInput": "Duplicate in input",
+  "manualCustodyStatusAlreadyExists": "Already exists locally",
+  "manualCustodyStatusNotInCustody": "Not in active custody",
+  "manualCustodyStatusNotRemoved": "Not in Removed status"
 }

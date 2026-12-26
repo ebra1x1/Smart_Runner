@@ -20,6 +20,10 @@ class ProvisionalMenuButton extends StatelessWidget {
           value: RouteNames.excelImport,
           child: Text(l10n.titleExcelImport),
         ),
+        PopupMenuItem(
+          value: RouteNames.manualCustody,
+          child: Text(l10n.titleManualCustody),
+        ),
         PopupMenuItem(value: RouteNames.route, child: Text(l10n.titleRoute)),
         PopupMenuItem(
           value: RouteNames.closing,

@@ -12,6 +12,11 @@ library;
 /// How a card entered the app. Not a status.
 enum CardOrigin { imported, manual }
 
+/// Card-issuing bank, chosen by the distributor for manually added cards.
+/// Members are the uppercase issuer codes shown and stored as-is.
+// ignore: constant_identifier_names
+enum CardType { AXA, CIB, QNB, HDB, BM, NBE, BDCA, ADIB }
+
 /// Kind of item. Statements are stored but their rules are undecided.
 enum ItemKind { card, statement }
 

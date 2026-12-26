@@ -778,4 +778,166 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get appointmentCustomerPriority =>
       'يوجد موعد للعميل بالفعل ولا يمكن استبداله بموعد مشرف.';
+
+  @override
+  String get titleManualCustody => 'تحديث الحيازة يدويًا';
+
+  @override
+  String get manualCustodyLocalOnly =>
+      'هذا إجراء محلي داخل التطبيق فقط. لا ينقل البطاقة ولا يسلّمها ولا يُرجعها ولا يُغلقها في النظام الرسمي للشركة.';
+
+  @override
+  String get manualCustodyActionIn => 'إضافة إلى الحيازة (داخل)';
+
+  @override
+  String get manualCustodyActionOut => 'إزالة محلية (خارج)';
+
+  @override
+  String get manualCustodyActionRestore => 'استعادة بطاقة مُزالة';
+
+  @override
+  String get manualCustodyZipLabel =>
+      'رموز ZIP5 (واحد في كل سطر، أو مفصولة بمسافات أو فواصل)';
+
+  @override
+  String get manualCustodyZipHint => 'مثال: AB12C';
+
+  @override
+  String get manualCustodyStartDate => 'تاريخ بدء الحيازة';
+
+  @override
+  String get manualCustodyChangeDate => 'تغيير التاريخ';
+
+  @override
+  String get manualCustodyMissingStartDate => 'اختر تاريخ بدء الحيازة.';
+
+  @override
+  String get manualCustodyInvalidStartDate =>
+      'اختر تاريخ اليوم أو تاريخًا سابقًا لتاريخ بدء الحيازة.';
+
+  @override
+  String get manualCustodyEmptyInput => 'أدخل رمز ZIP5 واحدًا على الأقل.';
+
+  @override
+  String get manualCustodyCustomerNameLabel => 'اسم العميل';
+
+  @override
+  String get manualCustodyCardTypeLabel => 'نوع البطاقة';
+
+  @override
+  String get manualCustodyAddressOptional => 'العنوان (اختياري)';
+
+  @override
+  String get manualCustodyMissingCustomerName => 'أدخل اسم العميل.';
+
+  @override
+  String get manualCustodyMissingCardType => 'اختر نوع البطاقة.';
+
+  @override
+  String get manualCustodyMissingDestination => 'اختر جهة التسليم.';
+
+  @override
+  String get manualCustodyMissingRunnerCode =>
+      'اضبط كود الموزع من الإعدادات قبل إضافة بطاقة يدويًا.';
+
+  @override
+  String get manualCustodyUnderDeliveryLocal => 'تحت التسليم (محلي)';
+
+  @override
+  String get cardTypeAXA => 'AXA';
+
+  @override
+  String get cardTypeCIB => 'CIB';
+
+  @override
+  String get cardTypeQNB => 'QNB';
+
+  @override
+  String get cardTypeHDB => 'HDB';
+
+  @override
+  String get cardTypeBM => 'BM';
+
+  @override
+  String get cardTypeNBE => 'NBE';
+
+  @override
+  String get cardTypeBDCA => 'BDCA';
+
+  @override
+  String get cardTypeADIB => 'ADIB';
+
+  @override
+  String get manualCustodyReview => 'مراجعة';
+
+  @override
+  String get manualCustodyReviewTitle => 'مراجعة تغييرات الحيازة اليدوية';
+
+  @override
+  String manualCustodyEligibleCount(int count) {
+    return 'البطاقات التي ستُحدَّث: $count';
+  }
+
+  @override
+  String manualCustodySkippedCount(int count) {
+    return 'المتجاهلة: $count';
+  }
+
+  @override
+  String manualCustodyInvalidCount(int count) {
+    return 'رموز غير صالحة: $count';
+  }
+
+  @override
+  String get manualCustodyConfirmTitle => 'تطبيق تغييرات الحيازة اليدوية؟';
+
+  @override
+  String manualCustodyConfirmMessage(int count) {
+    return 'سيتم تغيير الحيازة المحلية لـ $count بطاقة. لا يُعد هذا إتمامًا لأي عملية رسمية في الشركة أو البنك.';
+  }
+
+  @override
+  String get manualCustodyApply => 'تطبيق';
+
+  @override
+  String get manualCustodyDone => 'تم';
+
+  @override
+  String get manualCustodyResultTitle => 'النتيجة';
+
+  @override
+  String manualCustodyAppliedCount(int count) {
+    return 'تم التحديث محليًا: $count';
+  }
+
+  @override
+  String get manualCustodyNoEligible => 'لا توجد بطاقات مؤهلة لهذا الإجراء.';
+
+  @override
+  String get manualCustodyFailure =>
+      'تعذّر إتمام تحديث الحيازة اليدوي. لم تتغير بيانات الحيازة.';
+
+  @override
+  String get manualCustodyStatusCreated => 'ستُضاف كبطاقة يدوية';
+
+  @override
+  String get manualCustodyStatusRemoved => 'ستُزال محليًا من الحيازة';
+
+  @override
+  String get manualCustodyStatusRestored => 'ستُعاد إلى الحيازة محليًا';
+
+  @override
+  String get manualCustodyStatusInvalidZip5 => 'رمز ZIP5 غير صالح';
+
+  @override
+  String get manualCustodyStatusDuplicateInInput => 'مكرر في الإدخال';
+
+  @override
+  String get manualCustodyStatusAlreadyExists => 'موجودة بالفعل محليًا';
+
+  @override
+  String get manualCustodyStatusNotInCustody => 'ليست في الحيازة النشطة';
+
+  @override
+  String get manualCustodyStatusNotRemoved => 'ليست بحالة «مُزالة»';
 }
