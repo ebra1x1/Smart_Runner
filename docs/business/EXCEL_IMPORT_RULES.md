@@ -2,7 +2,7 @@
 
 Expected business behavior, not implementation details. Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention).
 
-This document records approved Excel import business decisions, including D1-D8. It should be read together with `docs/DATABASE_ARCHITECTURE.md` and the current code/tests for implementation status.
+This document records approved Excel import business decisions, including D1-D8. Note that under R6 (2026-12-26), manual entry is the primary way to add cards to custody, and Excel import is a secondary, optional way. It should be read together with `docs/DATABASE_ARCHITECTURE.md` and the current code/tests for implementation status.
 
 ## 1. Column dictionary
 
@@ -54,9 +54,9 @@ This document records approved Excel import business decisions, including D1-D8.
 | **Repeated import** | Never replace the local database. Merge per card by `ZIP5`. | CONFIRMED (S) |
 | **New card** | Add as an official-custody card with delivery destination "customer" (default). | CONFIRMED (S, R5) |
 | **Existing card** | Update company-owned fields; leave local fields untouched, including a bank-branch destination set manually. | CONFIRMED (S, R5) |
-| **Missing card** (known locally, absent from the daily file) | Reported as absent for that import only. The import does not delete it or change custody, delivered/returned, closing or voucher state. The distributor later confirms its removal and explicitly tells the app whether it was **delivered** or **returned**. If delivered, the app shows a page to fill in the delivered card's data (so it is stored for later), then the voucher question ("was the voucher handed over?"), so a delivered card with an outstanding voucher stays visible for handover. If returned, the return reason is chosen from the list. | CONFIRMED (S, R3, R4, R5). Permanent vs temporary: OQ-047. Fields of the data page: OQ-053 residual |
+| **Missing card** (known locally, absent from the daily file) | Superseded (R6): Cards absent from an imported file are ignored (no flag, badge, filter, review, removal prompt, or delivered/returned question). (Deprecated by R6, still implemented in code). | CONFIRMED (R6) |
 | **Previously removed card reappears** | The distributor is asked whether to restore it to custody. If confirmed, restore it to the appropriate custody state and record the local restoration action. If declined, keep it Removed. Restore is local and never represents an official bank transfer or automatic reopening of custody. | APPROVED D5 |
-| **Manually added card** | Added by the distributor for custody changes after the file was pulled. Marked as manually added; `Receiving` and `Final` cannot be entered; the distributor sets its start date. A later file with the same `ZIP5` is reconciled into one card; company values come from the file, local data is kept. | CONFIRMED (R3, R4). Other minimum fields: OQ-028 |
+| **Manually added card** | Manual entry is the primary way to add cards to custody. Required fields: ZIP5, customer name, bank name, card type, delivery destination, address, phone, FirstDay (bank-branch destination: address/phone not required; bank name and card type extensible pick lists; typed address is Original Address; Receiving not entered). Optional: SorDate (defaults to today as custody day 1), Final. A later file with the same `ZIP5` is reconciled into one card; company values come from the file, local data is kept. | CONFIRMED (R6) |
 | **Transferred card** | Card age (from `Receiving`) is not reset. `FirstDay` stays; `SorDate` reflects the latest transfer. | CONFIRMED (S, R2); handling of a changed `SorDate` PROPOSED |
 | **Changed company data** | New company-owned values are stored. For Excel `ADDRESS`, update only Original Address from a valid non-empty value. | Update CONFIRMED; ADDRESS D7 APPROVED |
 | **Changed local data** | Never silently overwritten. | CONFIRMED (S) |

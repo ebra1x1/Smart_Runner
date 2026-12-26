@@ -1,11 +1,10 @@
 # Edge Cases
 
-Expected behaviour is based **only on confirmed requirements**. Anything else is listed as a missing decision. Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention). Updated after R5 (2026-12-03).
+Expected behaviour is based **only on confirmed requirements**. Anything else is listed as a missing decision. Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention). Updated after R6 (2026-12-26).
 
-## EC-01 Card transferred after the Excel export
-- **Scenario:** Excel received at 10:00; at 11:00 another card is transferred to the distributor.
-- **Expected:** The card is not in the file. The distributor can add it manually. Later imports do not delete it silently (if the next daily file still lacks it, the distributor is asked to verify, R3). A later Excel containing the same `ZIP5` is reconciled with the manual card. (CONFIRMED S, R1)
-- **Missing:** Minimum fields for a manual card (OQ-028). The distributor enters its start date (R4); per R3 it has no `Receiving` or `Final`.
+## EC-01 Card transferred or added manually (Superseded by R6)
+- **Scenario:** Card received or transferred.
+- **Expected:** Manual entry is now the primary way to add cards to custody. Excel import is secondary and optional. (CONFIRMED R6)
 
 ## EC-02 Transferred card with an old FirstDay
 - **Scenario:** Card spent days with another distributor; `FirstDay` is old, `SorDate` is today.
@@ -48,9 +47,8 @@ Expected behaviour is based **only on confirmed requirements**. Anything else is
 - **Expected:** Recorded as a delivery-attempt outcome, subject to company rules. (CONFIRMED S)
 - **Missing:** The rules themselves (OQ-031).
 
-## EC-12 Card missing from a new Excel
-- **Expected:** Not deleted silently and not marked completed; shown differently. The distributor confirms removal after the new file is pulled and custody is updated, and the app asks whether the card was delivered or returned. If delivered: a page to fill in the delivered card's data and the voucher question; if returned: choose a return reason. (CONFIRMED S, R3, R4, R5)
-- **Missing:** Permanent vs temporary removal and fate of local data (OQ-047).
+## EC-12 Card missing from a new Excel (Superseded by R6)
+- **Expected:** Per R6 rule 2, cards absent from an imported file are ignored (no flag, badge, filter, review, removal prompt, or delivered/returned question). (Deprecated by R6, still implemented in code).
 
 ## EC-13 Manually added card appears in a later Excel
 - **Expected:** Matched by `ZIP5` and merged into one card. Local data is preserved. Company values are stored. (CONFIRMED S, R1)
@@ -76,11 +74,11 @@ Expected behaviour is based **only on confirmed requirements**. Anything else is
 | EC-20 | Appointment label on a card not in the Excel (e.g. a manually added card) | Marked manually per R3 |
 | EC-21 | Day 3 ended and the customer can only receive the card afterwards | Per R3: inform supervisor, keep the card, deliver next day; rules OQ-048 |
 | EC-22 | Returned card re-issued by the company before `Final` | OQ-025 |
-| EC-23 | Daily file arrives while manually added cards exist | Reconcile by `ZIP5`; unmatched manual cards need verification (OQ-047) |
+| EC-23 | Daily file arrives while manually added cards exist | Superseded (R6): unmatched cards are ignored per R6 rule 2 |
 | EC-24 | Card delivered and closed, voucher not yet handed over | The card stays visible; the Today screen reminds daily (R4, R5); closing before the voucher is allowed (R5) |
 | EC-25 | Customer address missing or outdated | The distributor writes a route address (R4); stored with the card data; the card address never changes (R5); relation to the local corrected address OQ-056 |
 | EC-26 | Card with several phone numbers, WhatsApp message | Which number is used: OQ-055 |
-| EC-27 | Delivered card absent from the new file, voucher not handed over | **Resolved (R5):** the app asks delivered or returned, shows the data page, then the voucher question; the card stays visible until the voucher is handed over |
+| EC-27 | Delivered card absent from the new file, voucher not handed over | Superseded (R6): absent cards are ignored per R6 rule 2 |
 | EC-28 | The limit day falls across a Friday or holiday | Non-working days are skipped (R5); source of the holiday list OQ-049 |
 | EC-29 | Many cards must be delivered to a bank branch | The distributor multi-selects cards and assigns them as branch delivery; one stamped voucher lists all their `ZIP5` (R5). Reversibility of the assignment: UNKNOWN |
 | EC-30 | Bank-branch card transferred on Thursday | Friday and Saturday are not counted, so day 2 is Sunday (R5); the alert starts Sunday (PROPOSED illustration) |
@@ -94,3 +92,8 @@ Expected behaviour is based **only on confirmed requirements**. Anything else is
 | EC-38 | Cleanup removes old card data | Productivity records are stored separately and never deleted (R5) |
 | EC-39 | No route exists when Today opens | Today shows a prompt to create a new route (R5) |
 | EC-40 | Customer-card Saturday | Counts as a working day for customer cards but not for branch cards (R5) |
+| EC-41 | Active ZIP5 added twice | An active ZIP5 cannot be added twice (PROPOSED) |
+| EC-42 | Adding the ZIP5 of a removed card | Adding the ZIP5 of a removed card offers to restore it (PROPOSED) |
+| EC-43 | Transfer out of custody | User removes one or more cards from custody without marking them delivered or returned, providing receiving distributor code X01–X66 (differing from user's own code); kept as local record, does not count in productivity (PROPOSED) |
+| EC-44 | FirstDay and SorDate validation | FirstDay and SorDate cannot be in the future; SorDate >= FirstDay (PROPOSED) |
+| EC-45 | Excel matching for manual cards | Excel matching by ZIP5 and the existing Original Address update rule still apply to manual cards (PROPOSED) |

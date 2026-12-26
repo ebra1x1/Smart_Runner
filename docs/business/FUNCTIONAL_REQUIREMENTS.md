@@ -1,6 +1,6 @@
 # Functional Requirements
 
-Each requirement has a unique ID. Status labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention). **Blocked by** lists open questions that prevent finalising the requirement. No requirement describes implementation. Updated after R5 (2026-12-03).
+Each requirement has a unique ID. Status labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention). **Blocked by** lists open questions that prevent finalising the requirement. No requirement describes implementation. Updated after R6 (2026-12-26).
 
 ## 1. Excel import
 | ID | Requirement | Status | Blocked by |
@@ -11,7 +11,7 @@ Each requirement has a unique ID. Status labels: see [BUSINESS_OVERVIEW.md](BUSI
 | FR-004 | Save a reusable mapping profile. | PROPOSED | — |
 | FR-005 | Preserve unmapped or unknown columns. | CONFIRMED | — |
 | FR-006 | Never replace the whole local data set on import. | CONFIRMED | — |
-| FR-007 | Cards absent from the new daily file are never silently deleted or completed; they are shown differently and need the distributor's removal confirmation, at which the app asks whether the card was delivered or returned. | CONFIRMED (R3, R4, R5) | OQ-047 |
+| FR-007 | Superseded (R6): Cards absent from an imported file are ignored (no removal confirmation, flag, review, or delivered/returned question). | CONFIRMED (R6) | — |
 | FR-008 | Match rows to existing cards by `ZIP5`. | CONFIRMED | OQ-004 (normalisation) |
 | FR-009 | Report duplicate `ZIP5` values within a file; do not merge silently. | PROPOSED | — |
 | FR-010 | Reconcile manually added cards with later imports. | CONFIRMED | OQ-028 |
@@ -24,11 +24,11 @@ Each requirement has a unique ID. Status labels: see [BUSINESS_OVERVIEW.md](BUSI
 | ID | Requirement | Status | Blocked by |
 |---|---|---|---|
 | FR-015 | List and view cards in custody, separating company data from local data. | CONFIRMED | — |
-| FR-016 | Add a card manually (custody changes after the file was pulled); mark it as manually added; the distributor sets its start date; `Receiving` and `Final` cannot be entered. | CONFIRMED (R3, R4) | OQ-028 |
+| FR-016 | Superseded (R6): Manual add is now the primary way to add cards to custody, with required and optional fields defined in FR-095–FR-097. | CONFIRMED (R6) | — |
 | FR-017 | Search and filter cards (by `ZIP5`, name, bank, card type, delivery type, delivery destination). | PROPOSED | — |
 | FR-018 | Display official status, custody status, local status, attempt outcomes and closing/voucher status as separate values. | CONFIRMED | OQ-015 |
 | FR-019 | Allow local notes on a card. | PROPOSED | — |
-| FR-020 | Show cards absent from the latest file distinctly and require the distributor to confirm removal, telling the app whether the card was delivered or returned. | CONFIRMED (R4, R5) | OQ-047 |
+| FR-020 | Superseded (R6): Cards absent from the latest file are ignored per R6 rule 2. | CONFIRMED (R6) | — |
 
 ## 3. Custody and transfers
 | ID | Requirement | Status | Blocked by |
@@ -153,3 +153,13 @@ Each requirement has a unique ID. Status labels: see [BUSINESS_OVERVIEW.md](BUSI
 | FR-090 | Today shows daily productivity: number of cards closed as delivered and closed as returned that day; counted on the closing day; resets the next day. | CONFIRMED (R5) | — |
 | FR-091 | Keep a productivity history for months and statistics per bank (deliveries and returns); stored separately from card data and never deleted. | CONFIRMED (R5) | retention length UNKNOWN |
 | FR-092 | Show the Today route section as a prompt to create a new route when no route exists. | CONFIRMED (R5) | — |
+
+## 16. Added after review round 6
+| ID | Requirement | Status | Blocked by |
+|---|---|---|---|
+| FR-093 | Manual entry is the primary way to add cards to custody; Excel import stays as a secondary, optional way to add and update cards. | CONFIRMED (R6) | — |
+| FR-094 | Cards absent from an imported file are ignored: no flag, badge, filter, review, removal prompt, or delivered/returned question. | CONFIRMED (R6) | — |
+| FR-095 | Manual add requires ZIP5, customer name, bank name, card type, delivery destination, address, phone, and FirstDay; except for bank-branch destination where address and phone are not required. Bank name and card type are separate fields, picked from lists the user can extend. The typed address is the Original Address. FirstDay keeps its existing meaning (first transfer to any distributor). Receiving is not entered for manual cards. | CONFIRMED (R6) | OQ-064 |
+| FR-096 | Manual add optional fields include SorDate (defaults to today as custody day 1) and Final. | CONFIRMED (R6) | — |
+| FR-097 | Manual add supports an optional "Has appointment" switch which when on requires a date, uses the card address by default, records source (customer or supervisor, defaulting to customer), and is mandatory by default. | CONFIRMED (R6) | — |
+| FR-098 | Support transfer-out of one or more cards from custody without marking them delivered or returned, prompting for the receiving distributor code, keeping the card and its history as a local record. | CONFIRMED (R6) | — |

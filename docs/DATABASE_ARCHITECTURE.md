@@ -117,7 +117,7 @@ Only `X01` through `X66`, generated from one centralized fixed-length list,
 are valid. Stored legacy values such as `X9` remain unconfigured and are never
 silently rewritten or normalized.
 
-Missing from latest file:
+Missing from latest file (deprecated by R6 rule 2, still implemented in code):
 
 - active cards absent from the latest valid file are flagged with
   `Cards.isMissingFromLatestSnapshot`; `Cards.custodyStatus` remains unchanged
