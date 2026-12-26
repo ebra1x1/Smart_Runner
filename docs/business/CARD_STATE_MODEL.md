@@ -1,6 +1,6 @@
 # Card State Model
 
-Five separate dimensions (E, closing and voucher, added in R4 and reshaped in R5). **They must never be merged into one enum.** Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention). Updated after R5 (2026-12-03).
+Five separate dimensions (E, closing and voucher, added in R4 and reshaped in R5). **They must never be merged into one enum.** Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention). Updated after R6 (2026-12-26).
 
 | Dimension | Meaning | Who owns it | Source |
 |---|---|---|---|
@@ -29,16 +29,13 @@ The app never changes dimension A on its own. It only reflects imported values a
 | Value | Meaning | Status |
 |---|---|---|
 | In my custody (official) | Transferred to me in the company system | CONFIRMED (S) |
-| In my custody (added manually, not yet in any Excel) | Added after the last snapshot | CONFIRMED (S) need; wording PROPOSED |
-| Removed from custody list (temporary) | The distributor confirmed the card is not with him | CONFIRMED (R3). Meaning of "temporary" and fate of local data UNKNOWN (OQ-047) |
+| In my custody (added manually, single-card form) | Added manually | CONFIRMED (R6) |
+| Removed from custody list (transfer out / local) | Transferred out or removed locally | CONFIRMED (R6) |
 | Returned to company | Distributor confirmed return; card is back at the branch and may be re-issued if `Final` has not passed | CONFIRMED (S, R2); visibility in lists UNKNOWN (OQ-025) |
 | Delivered | Distributor recorded delivery (to the customer, or to a bank branch); the card stays visible until closed and its voucher is handed over | CONFIRMED (S, R4, R5) |
-| Held by another distributor / transferred out | Not described in the spec | UNKNOWN |
+| Held by another distributor / transferred out | Transferred out to another distributor (X01–X66) | CONFIRMED (R6) |
 
-Absence from the latest Excel is a separate reconciliation marker, not a
-custody transition. The card keeps its existing custody state and remains
-available for review until the distributor confirms a documented operation.
-The app records which import last contained the card.
+Cards absent from an imported file are ignored per R6 rule 2; absence does not change custody state.
 
 ## C. Local organisational status (PROPOSED, requires owner confirmation)
 
@@ -77,9 +74,9 @@ Returned cards have a shorter path: awaiting closing (with return reason) → cl
 | # | Dimension | From → To | Trigger | Status |
 |---|---|---|---|---|
 | T1 | B | (none) → In my custody (official) | Excel import contains card | CONFIRMED |
-| T2 | B | (none) → In my custody (manual) | Distributor adds card after export | CONFIRMED |
+| T2 | B | (none) → In my custody (manual) | Distributor adds card manually (single-card form) | CONFIRMED (R6) |
 | T3 | B | Manual → Official | Later Excel contains same `ZIP5` | CONFIRMED need; merge rules → [EXCEL_IMPORT_RULES.md](EXCEL_IMPORT_RULES.md) |
-| T4 | Reconciliation | Present → marked absent from latest snapshot | Newer daily file lacks the card; custody state is unchanged | CONFIRMED (S, R3) |
+| T4 | Reconciliation | Present → absent from snapshot | Card absent from imported file is ignored per R6 rule 2 | CONFIRMED (R6) |
 | T5 | B | Any → Returned to company | Distributor confirms return was done officially (and picks a return reason) | CONFIRMED principle; reason list OQ-058 |
 | T6 | B | Any → Delivered | Distributor confirms delivery (customer or bank branch) | CONFIRMED principle |
 | T7 | A | Any → Returned | Company system change | CONFIRMED (R1); done outside the app |
@@ -93,7 +90,7 @@ Returned cards have a shorter path: awaiting closing (with return reason) → cl
 | T15 | B | Final card → Delivered on the `Final` day | Distributor delivers | CONFIRMED (R3) |
 | T16 | B | Returned → back in custody | Company re-issues the card (only if `Final` has not passed) | CONFIRMED (R2, R3); the count restarts from the new `SorDate` |
 | T17 | B/C | In custody → flagged return-required (alert) | Customer card: 3rd working day (or the bank's longer limit); branch card: 2nd working day; `SorDate` day = day 1 | CONFIRMED (R3, R4, R5) |
-| T18 | Reconciliation | Missing marker → asks delivered or returned → documented custody action | Distributor confirms | CONFIRMED (R3, R4, R5); delivered → data page + voucher question; permanence UNKNOWN (OQ-047) |
+| T18 | Reconciliation | Missing marker review | Superseded by R6 rule 2: absent cards are ignored (no review) | CONFIRMED (R6) |
 | T19 | B/C | Return-required → kept one more day | Day 3 ended, customer reached later, supervisor informed | CONFIRMED (R3); rules UNKNOWN (OQ-048) |
 | T20 | E | (none) → Awaiting closing | Card marked delivered or returned; leaves the route; appears on the Closing page (page is shown after the last route card; can be used later) | CONFIRMED (R5) |
 | T21 | E | Awaiting closing → Closed in company system | Distributor closes the card in the company system and confirms; counted in that day's productivity | CONFIRMED (R5) |
@@ -115,7 +112,6 @@ stateDiagram-v2
     ClosedInSystem --> FullyClosed: Voucher handed over
     FullyClosed --> [*]
     note right of InCustodyOfficial
-      Absence from the latest snapshot is a separate review marker.
-      It does not change custody state.
+      Cards absent from an imported file are ignored per R6 rule 2.
     end note
 ```

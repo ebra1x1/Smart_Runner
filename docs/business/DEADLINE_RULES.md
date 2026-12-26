@@ -1,6 +1,6 @@
 # Deadline Rules
 
-Documents known facts only. Updated after owner review round 5 (R5, 2026-12-03). Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention).
+Documents known facts only. Updated after owner review round 6 (R6, 2026-12-26). Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention).
 
 **Key principle (R4):** the working-day limit, `Final` and appointments are **alerts** from the app. The distributor is responsible for acting, including returning a card to the company. The app never returns a card or changes a status because of a deadline.
 
@@ -19,7 +19,7 @@ Documents known facts only. Updated after owner review round 5 (R5, 2026-12-03).
 | Bank-branch custody limit | rule | Delivered the same day or at most the next day: the alert starts on **day 2** (the `SorDate` day = day 1). The period is **fixed**, not a setting. | CONFIRMED (R5) |
 | Appointment | label printed on the card, or supervisor | At most one per card. The label shows the delivery date and the address. Not in the Excel, so the distributor marks it manually. If the customer and the supervisor set different ones, the customer's applies. | CONFIRMED (R1, R3, R4, R5) |
 | Appointment obligation | rule | Mandatory by default, unless the distributor reaches the customer and agrees another day. | CONFIRMED (R4) |
-| Manually added card | local | No `Receiving` or `Final`; marked as manually added; the distributor sets its start date. | CONFIRMED (R3, R4) |
+| Manually added card | local | No `Receiving`; working-day limit applies; Final alert also applies when Final is entered; marked as manually added; the distributor sets its start date; bank name and card type are separate fields from extensible lists. | CONFIRMED (R3, R4, R6) |
 
 ## 2. Working days (R5)
 
@@ -56,7 +56,7 @@ Illustration (PROPOSED, derived from the rules above, to be confirmed with the o
 | D10 | A card the distributor holds does not receive a new appointment from the company; the distributor may move it after agreeing another day with the customer. | CONFIRMED (R3, R4) |
 | D11 | **Exception:** if day 3 has ended and the distributor then reaches the customer, he informs his supervisor, keeps the card and delivers next day. | CONFIRMED (R3) |
 | D12 | An appointment does not extend the limit. | CONFIRMED (R2) |
-| D13 | A manually added card has no `Receiving` or `Final`; only the working-day limit can apply. | CONFIRMED (R3, R4) |
+| D13 | No `Receiving`. The working-day limit applies; the Final alert also applies when Final is entered. | CONFIRMED (R3, R4, R6) |
 | D14 | All deadlines are alerts; the distributor decides and acts. | CONFIRMED (R4) |
 | D15 | The app may let the distributor add an extra period to a card past its limit. | Owner suggestion ("may") (R4); wanted in v1? → OQ-048 |
 | D16 | The per-card maximum period controls the customer-card limit (3 days standard, longer for some banks). | CONFIRMED (R5). How it is stored and whether longer limits count working days: OQ-054 |

@@ -1,6 +1,6 @@
 # Card Lifecycle
 
-Labels are explained in [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention). Updated after R5 (2026-12-03).
+Labels are explained in [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention). Updated after R6 (2026-12-26).
 
 ## 1. Flow (known parts only)
 
@@ -8,33 +8,34 @@ Labels are explained in [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-
 flowchart TD
     A[Card arrives at company branch<br/>field: Receiving] --> B[Card assigned to a distributor<br/>or transferred from another distributor]
     B --> C[Distributor transfers card into own custody<br/>in company system<br/>field: SorDate = day 1]
-    C --> D[Excel pulled every day<br/>all cards in custody]
-    D --> E[Import into app<br/>cards may also be added manually]
-    E --> E2{Delivery type}
-    E2 -->|Customer delivery default| F{Appointment?<br/>one per card}
-    E2 -->|Bank branch: set manually, multi-select| BR[Delivered to bank branch<br/>same day or next day at most]
-    F -->|Label on card or supervisor| G[Scheduled]
-    F -->|None| H[Unscheduled]
-    G --> I[Contact attempts<br/>call center result + distributor calls]
-    H --> I
-    I --> J[Route / visit / delivery attempt<br/>route re-sorts after each card]
-    J -->|Delivered| K[Marked delivered in app<br/>ID card photo or typed national ID<br/>card leaves the route]
-    J -->|Not delivered| L{Final reached or<br/>3rd working day?}
-    L -->|No| I
-    L -->|Yes, alert only| M[Distributor decides:<br/>return, or keep while time remains]
-    M -->|Return| N[Return to company, Returned status in company system]
-    N --> O[Distributor confirms return in app<br/>chooses return reason from list]
-    M -->|Keep and try again| I
+    C --> D[Manual addition<br/>primary way to add cards to custody]
+    C --> E[Excel import<br/>secondary and optional]
+    D --> F{Delivery type}
+    E --> F
+    F -->|Customer delivery default| G{Appointment?<br/>one per card}
+    F -->|Bank branch: set manually, multi-select| BR[Delivered to bank branch<br/>same day or next day at most]
+    G -->|Label on card or supervisor| H[Scheduled]
+    G -->|None| I[Unscheduled]
+    H --> J[Contact attempts<br/>call center result + distributor calls]
+    I --> J
+    J --> K[Route / visit / delivery attempt<br/>route re-sorts after each card]
+    K -->|Delivered| L[Marked delivered in app<br/>ID card photo or typed national ID<br/>card leaves the route]
+    K -->|Not delivered| M{Final reached or<br/>3rd working day?}
+    M -->|No| J
+    M -->|Yes, alert only| N[Distributor decides:<br/>return, or keep while time remains]
+    N -->|Return| O[Return to company, Returned status in company system]
+    O --> P[Distributor confirms return in app<br/>chooses return reason from list]
+    N -->|Keep and try again| J
     BR --> K2[Branch employee stamps one voucher<br/>with ZIP5 of all cards]
-    K --> CP[Closing page<br/>appears after last route card, can be used later]
+    L --> CP[Closing page<br/>appears after last route card, can be used later]
     K2 --> CP
-    O --> CP
+    P --> CP
     CP --> V[Distributor closes each card in company system<br/>delivered: photo, national ID, ZIP5, recipient capacity<br/>returned: reason only]
     V --> W[Voucher handed to company<br/>independent step, daily reminder on Today]
     W --> X[Card fully closed<br/>counted in productivity on its closing day]
-    G -.->|Customer not reached| M
-    O -.->|Company may re-issue if Final not passed| B
-    M -.->|Day 3 ended, customer reached later| Q[Inform supervisor, keep card, deliver next day]
+    H -.->|Customer not reached| N
+    P -.->|Company may re-issue if Final not passed| B
+    N -.->|Day 3 ended, customer reached later| Q[Inform supervisor, keep card, deliver next day]
 ```
 
 ## 2. Step table
@@ -45,8 +46,8 @@ flowchart TD
 | 2 | Card age at company | `Receiving` starts the card's age at the company. `FirstDay` is the first date the card was transferred into **any** distributor's custody. | CONFIRMED (R2) |
 | 3 | Card enters distributor custody | Distributor receives cards at the branch and transfers them officially in the company system. `SorDate` = date and time of the most recent custody transfer. | CONFIRMED (S, R2) |
 | 4 | Transfer between distributors | A card may be received from another distributor (confirmed reason: customer address change; others UNKNOWN, OQ-027). Transfer does not reset age. | CONFIRMED (S, R1) |
-| 5 | Daily Excel | Pulled every day, contains all cards in custody. Cards in the app are updated, new cards added. A card absent from the file is shown differently; the distributor confirms its removal and tells the app whether it was **delivered** or **returned**. If delivered, the app shows a page to fill in the delivered card's data, followed by the voucher question. | CONFIRMED (R3, R4, R5). Permanent vs temporary: OQ-047 |
-| 6 | Manual addition | Custody changes after the file was pulled are added manually; marked as manually added; no `Receiving` or `Final`; the distributor sets its start date. | CONFIRMED (R3, R4). Other minimum fields: OQ-028 |
+| 5 | Excel import | Optional secondary way to update cards and add new ones. Cards absent from an imported file are ignored per R6 rule 2. | CONFIRMED (R3, R6) |
+| 6 | Manual addition | Primary way to add cards to custody (single-card form). Required fields: ZIP5, customer name, bank name and card type (separate extensible pick lists), delivery destination, address, phone, FirstDay; no `Receiving`; `Final` is optional (when entered, the Final alert applies). Optional: SorDate (defaults to today as custody day 1), and appointment. | CONFIRMED (R3, R4, R6) |
 | 7 | Appointments | At most one per card, from the printed label (date and address) or the supervisor; not in the Excel; marked manually. If the customer and the supervisor set different ones, the customer's applies. | CONFIRMED (R1, R3, R4, R5) |
 | 8 | Mandatory vs flexible | A label appointment is mandatory by default, unless the distributor reaches the customer and agrees another day. All are alerts. | CONFIRMED (R4) |
 | 9 | Appointment that cannot be kept | If the customer is not reached, the distributor chooses: return the card to the company, or keep it while there is still time to try again. The R1 flow (Returned status + inform group supervisor) is an option, not an obligation. | CONFIRMED (R1, R4, R5). C-09 resolved |
@@ -54,8 +55,8 @@ flowchart TD
 | 11 | Delivery attempts | Outcomes: delivered, not present, bad address, reschedule, refused, alternate recipient. Recorded locally without changing official status. | CONFIRMED (S) |
 | 12 | Urgent handling outside Excel | Complaint, urgent customer request, supervisor/company urgent appointment. | CONFIRMED (S) |
 | 13 | Reaching Final | May be delivered on the `Final` day; otherwise it must be returned. `Final` = `FinalGov`. | CONFIRMED (S, R1, R3) |
-| 14 | Exceeding permitted period | Customer card: from its 3rd working day (the `SorDate` day = day 1; Friday and official holidays do not count; Saturday counts). The per-card maximum period controls this limit: 3 is the standard, some banks allow longer. The app alerts; the distributor decides. Day-3 exception: customer reached later, inform supervisor, keep and deliver next day. | CONFIRMED (R3, R4, R5). Extra period: OQ-048 |
-| 15 | Bank-branch delivery | A card may be delivered to a bank branch instead of the customer. It is an ordinary card with customer data. The distributor sets the delivery type manually, with multi-select ("assign as branch delivery"). Branch cards are delivered the same day or at most the next day; the alert starts on day 2 (fixed period); Friday, Saturday and official holidays do not count. No phone, address or ID photo is needed. A branch employee stamps one voucher listing the `ZIP5` of all the cards. | CONFIRMED (R5) |
+| 14 | Exceeding permitted period | Customer card: from its 3rd working day (the `SorDate` day = day 1; Friday and official holidays not counted, Saturday counts). The per-card maximum period controls this limit: 3 is the standard, some banks allow longer. The app alerts; the distributor decides. Day-3 exception: customer reached later, inform supervisor, keep and deliver next day. | CONFIRMED (R3, R4, R5). Extra period: OQ-048 |
+| 15 | Bank-branch delivery | A card may be delivered to a bank branch instead of the customer. It is an ordinary card with customer data. The distributor sets the delivery type manually, with multi-select ("assign as branch delivery"). Branch cards are delivered the same day or at most the next day; the alert starts on day 2 (fixed period); Friday, Saturday and official holidays not counted. No phone, address or ID photo is needed. A branch employee stamps one voucher listing the `ZIP5` of all the cards. | CONFIRMED (R5) |
 | 16 | Official delivery / return | Performed in the company system. The app records only the distributor's explicit confirmation. | CONFIRMED (S); proof/receipt UNKNOWN (OQ-017) |
 | 17 | After return | Card goes back to the branch. The company may re-issue it if `Final` has not passed; the 3 days count from the new `SorDate`. | CONFIRMED (R2, R3). List visibility: OQ-025 |
 | 18 | Delivery to customer | The distributor marks the card delivered in the app and it leaves the route. The customer's personal ID card is photographed (optional, only the distributor sees photos). If there is no photo, the national ID typed as text is mandatory. The distributor obtains the national ID after delivery and needs it for closing. | CONFIRMED (R4, R5). Text ID optional when a photo exists: assumed, OQ-052 |

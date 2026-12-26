@@ -94,6 +94,6 @@ Expected behaviour is based **only on confirmed requirements**. Anything else is
 | EC-40 | Customer-card Saturday | Counts as a working day for customer cards but not for branch cards (R5) |
 | EC-41 | Active ZIP5 added twice | An active ZIP5 cannot be added twice (PROPOSED) |
 | EC-42 | Adding the ZIP5 of a removed card | Adding the ZIP5 of a removed card offers to restore it (PROPOSED) |
-| EC-43 | Transfer out of custody | User removes one or more cards from custody without marking them delivered or returned, providing receiving distributor code X01–X66 (differing from user's own code); kept as local record, does not count in productivity (PROPOSED) |
+| EC-43 | Transfer out of custody | User removes one or more cards from custody without marking them delivered or returned; the app asks for the receiving distributor code (CONFIRMED R6). Code format X01–X66, not own code, not counted in productivity (PROPOSED). |
 | EC-44 | FirstDay and SorDate validation | FirstDay and SorDate cannot be in the future; SorDate >= FirstDay (PROPOSED) |
 | EC-45 | Excel matching for manual cards | Excel matching by ZIP5 and the existing Original Address update rule still apply to manual cards (PROPOSED) |

@@ -9,7 +9,7 @@ Every important statement is tagged with one of the labels below.
 
 | Label | Meaning |
 |---|---|
-| **CONFIRMED** | Stated by the application owner. Source tag: `(S)` = original specification, `(R1)` to `(R5)` = owner answers in review rounds 1 to 5 (R3, R4, R5 = 2026-12-03). Where a later round differs from an earlier one, the later round prevails and the change is recorded in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md). |
+| **CONFIRMED** | Stated by the application owner. Source tag: `(S)` = original specification, `(R1)` to `(R6)` = owner answers in review rounds 1 to 6 (R6 = 2026-12-26). Where a later round differs from an earlier one, the later round prevails and the change is recorded in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md). |
 | **PROPOSED** | Analyst suggestion derived from confirmed facts. Not a rule until the owner accepts it. |
 | **UNKNOWN** | No information available. Must not be guessed. |
 | **REQUIRES OWNER CONFIRMATION** | A plausible interpretation exists but the owner has not confirmed it, or two sources disagree. |
@@ -31,7 +31,7 @@ The core question the app answers is **"What should I do right now?"** **CONFIRM
 1. Know exactly what must be done today. (S)
 2. Identify urgent and mandatory cards. (S)
 3. Organise cards currently in custody. (S)
-4. Import and reconcile Excel files from the supervisor. (S)
+4. Import and reconcile Excel files from the supervisor (secondary and optional). (CONFIRMED R6)
 5. Track cards transferred from other distributors. (S)
 6. Manage customer appointments and follow-ups. (S)
 7. Record customer contact attempts. (S)

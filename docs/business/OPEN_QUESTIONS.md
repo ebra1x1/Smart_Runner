@@ -2,7 +2,7 @@
 
 Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention). No question is answered by guessing.
 
-**Review rounds 2 to 5 (R2 to R5) are incorporated.** R5 = 2026-12-03. Where a later round differs from an earlier one, the later round prevails.
+**Review rounds 2 to 6 (R2 to R6) are incorporated.** R6 = 2026-12-26. Where a later round differs from an earlier one, the later round prevails.
 
 **Status values:** RESOLVED · PARTIALLY RESOLVED · OPEN. "Blocks" means implementation of the affected feature must not start until answered.
 
@@ -41,8 +41,8 @@ Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention).
 | OQ-024 | `SorDate` format. | RESOLVED (R4) | 12-hour clock; other dates day-month-year only; no rule depends on the time. | No |
 | OQ-025 | What happens to a returned card in lists and later files? | PARTIALLY RESOLVED | Goes back to the branch; may be re-issued if `Final` has not passed; the count restarts from the new `SorDate`. R5: returned cards appear on the Closing page with the return reason. Remaining: does it leave custody lists at once; how it appears in later files? | No |
 | OQ-026 | Does a customer address change move the card out of this distributor's custody? | OPEN | — | No |
-| OQ-027 | Reasons for transfers between distributors; can transfers out occur? | PARTIALLY RESOLVED (R3) | The file lists cards in custody. Remaining: reasons, transfers out. | No |
-| OQ-028 | Minimum fields of a manually added card? | RESOLVED (R6) | Required: ZIP5, customer name, bank name, card type, delivery destination, address, phone, FirstDay (bank-branch destination: address/phone not required; bank name and card type extensible pick lists; typed address is Original Address; Receiving not entered). Optional: SorDate (defaults to today as custody day 1), Final. | No |
+| OQ-027 | Reasons for transfers between distributors; can transfers out occur? | PARTIALLY RESOLVED (R6) | Transfers out occur (CONFIRMED R6, see FR-098). Remaining: reasons for transfers. | No |
+| OQ-028 | Minimum fields of a manually added card? | RESOLVED (R6) | Required: ZIP5, customer name, bank name, card type, delivery destination, address, phone, FirstDay (bank-branch destination: address/phone not required; bank name and card type extensible pick lists; typed address is Original Address; Receiving not entered). Optional: SorDate (defaults to today as custody day 1), Final (optional). | No |
 | OQ-029 | Time zone and "today" boundary; weekly days off and holidays? | PARTIALLY RESOLVED | Working hours 09:00–18:00; working-day rules resolved in R5 (OQ-049). Remaining: time zone, day boundary, final-day cut-off time. | Partly |
 | OQ-030 | Does `تأجيل الاتصال` carry a callback date? Do repeated no-answers trigger anything? | OPEN | — | No |
 | OQ-031 | Company rules for alternate recipients. | OPEN | — | No |
@@ -91,7 +91,7 @@ Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention).
 | C-03 | `Final` vs `FinalGov` | Spec: do not assume identical | R1: treat as the same | R1 followed; both raw values kept (OQ-022) |
 | C-04 | `Receiving` vs `FirstDay` | Spec vs R1 | — | **RESOLVED (R2)** |
 | C-05 | `CcResult` wording | Spec: English | R1: Arabic | Arabic list used; OQ-016 |
-| C-06 | Completeness of the Excel and missing cards | Spec: partial snapshot | R3: pulled daily with all cards | R3 followed; removal only after distributor confirmation; OQ-047 |
+| C-06 | Completeness of the Excel and missing cards | Spec: partial snapshot | R3: pulled daily with all cards | Superseded (R6): daily Excel is secondary/optional; missing cards ignored per R6 rule 2 |
 | C-07 | Postponing a flexible appointment | Spec: may be postponed | R3: held card gets no appointment unless it returns from the branch | R4 allows moving after agreeing with the customer; effectively resolved |
 | C-08 | 3-day limit "regardless of appointment" | R2 | R3: day-3 exception | Recorded as a supervisor-informed extension (OQ-048) |
 | C-09 | Mandatory appointment that cannot be kept | R1: Returned status + inform group supervisor | R4: mandatory unless the customer agrees another day | **RESOLVED (R5):** if the customer is not reached, the distributor chooses to return or keep while time remains |

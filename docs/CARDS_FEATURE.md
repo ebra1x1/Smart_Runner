@@ -3,10 +3,9 @@
 The Cards feature provides a database-backed custody list, card details page, and
 a manual custody update screen. Manual entry is now the primary way to add cards to custody,
 with Excel import as a secondary, optional way. The Cards list/details UI is mostly read-oriented.
-Currently supported local card actions are editing the distributor note, local
+Currently supported local card actions in code are editing the distributor note, local
 missing-card custody review actions (deprecated by R6 rule 2, still implemented in code),
-transfer out (local record removing cards without marking delivered/returned, prompting for receiving distributor code),
-and immediate manual IN / OUT / RESTORE custody updates on the manual custody screen.
+and basic manual custody updates on the manual custody screen (manual IN as a single-card form, and OUT / RESTORE using pasted ZIP5 codes).
 Follow-up-related workflows are surfaced from related features. These are local app actions and
 must not be described as official company/bank delivery/return/transfer completion.
 
@@ -25,17 +24,22 @@ pages, the details route `/cards/:id` and the manual custody route
 More-menu entry. The Cards page receives `onOpenCard`, so the feature never
 imports the router.
 
-## Behaviour
+## Behaviour: Current Implementation vs Not Yet Implemented
 
+### Current Implementation (Proven by Code)
 - Default list: active cards in custody, ordered by `ZIP5`; snapshot absence is a separate reconciliation marker.
 - Search (debounced 300 ms): `ZIP5`, customer name, `ISSUETXT`, `ISSUE`; case-insensitive, wildcards escaped; runs in SQL.
 - Filters: custody and delivery destination; "not in latest file" filter and missing-card review are deprecated by R6 rule 2 (ignored in R6, still implemented in code).
 - Paging: 50 rows, more are requested near the end of the list.
 - Cards missing from the latest file: deprecated by R6 rule 2 (still implemented in code).
-- Transfer out: user can remove one or more cards from custody without marking them delivered or returned, prompting for receiving distributor code (X01–X66), keeping the card and its history as a local record.
-- Manual entry (primary): required fields include ZIP5, customer name, bank name, card type, delivery destination, address, phone, and FirstDay (bank-branch destination: address/phone not required; bank name and card type separate extensible lists; typed address is Original Address; Receiving not entered). Optional: SorDate (defaults to today as custody day 1), Final, and optional "Has appointment" switch.
+- Manual entry (manual IN via `/manual-custody`): single-card form requiring ZIP5, customer name, card type, delivery destination, and custody start date (optional address). `Receiving` is not entered, and `Final` is optional / not entered today in the manual IN form (defaults to null).
 - A Removed card that reappears in a selected Excel snapshot is not restored automatically. The Excel import preview requires an explicit local Confirm or Decline decision. Confirm changes local custody to in-custody and records local restoration history; Decline keeps the card Removed. These actions are organizational only and must not be presented as official bank/company custody transfer or completion.
-- Manual custody update (`/manual-custody`): a fast local-only screen for pasting one or many `ZIP5` codes with an IN / OUT / RESTORE selector and a preview before confirmation. IN adds only new `ZIP5` codes as `origin = manual`, `custodyStartSource = manual`, with a distributor-chosen start date (today or earlier; no `Receiving` or `Final`). OUT marks active or missing-from-snapshot cards as local `removed` and clears only the snapshot-missing marker. RESTORE changes only `removed` cards back to `inCustody` and records a `CardRestorationHistories` row with `importBatchId = null`. Each commit recomputes the preview inside one Drift transaction and rolls back on a stale-state or write failure; company fields, reconciliation history, notes, addresses, phones, appointments, attempts, and closing/voucher data are never overwritten. All three actions are local custody organization only and never represent an official bank/company transfer, delivery, return, or closing. Manual restores are separate from the Excel D5 reappearance Confirm/Decline decision.
+- Manual custody update (`/manual-custody`): a fast local-only screen with an IN / OUT / RESTORE selector and a preview before confirmation. IN is the single-card form described above (blocked without the configured runner code); OUT and RESTORE paste one or many `ZIP5` codes. IN adds the card only when its `ZIP5` does not already exist, as `origin = manual`, `custodyStartSource = manual`, with a distributor-chosen start date (today or earlier; no `Receiving` or `Final`). OUT marks active or missing-from-snapshot cards as local `removed` and clears only the snapshot-missing marker. RESTORE changes only `removed` cards back to `inCustody` and records a `CardRestorationHistories` row with `importBatchId = null`. Each commit recomputes the preview inside one Drift transaction and rolls back on a stale-state or write failure; company fields, reconciliation history, notes, addresses, phones, appointments, attempts, and closing/voucher data are never overwritten. All three actions are local custody organization only and never represent an official bank/company transfer, delivery, return, or closing. Manual restores are separate from the Excel D5 reappearance Confirm/Decline decision.
+
+### Not Yet Implemented / Specified Rules
+- Transfer-out: user can remove one or more cards from custody without marking them delivered or returned, prompting for receiving distributor code (X01–X66), keeping the card and its history as a local record (not yet implemented in current code).
+- Full R6 manual entry rich form (extensible pick lists for bank name and card type, optional Final date input in UI, and "Has appointment" switch).
+- Pasting many ZIP5 codes is restricted to OUT (asking for receiving distributor code) and RESTORE; manual IN is strictly a single-card form with the R6 fields (not yet fully implemented in UI).
 - Restoration history persistence is implemented in the database/import flow, but there is currently no dedicated Cards-details history section. This UI remains intentionally deferred.
 - Details: company data (raw imported values as stored), custody, then local data (notes, corrected/route addresses, phones, appointment, attempt counts, closing/voucher) shown only when it exists. Address presentation must keep Original Address, Confirmed Address, and Customer Location separate as D7 concepts; current schema stores current Original Address in `companyAddressRaw` and local corrected/route addresses separately, but does not yet implement full Confirmed Address/Address History/Customer Location workflows.
 

@@ -40,7 +40,7 @@ This document records approved Excel import business decisions, including D1-D8.
 | R6 | A normalized `ZIP5` appearing more than once across selected worksheets keeps the first occurrence only, in selected-sheet order and then row order. Later occurrences are reported and ignored; they cannot create or update cards or replace an invalid first occurrence. | APPROVED D2 |
 | R7 | Statements about column meaning must not be inferred beyond the table above. | CONFIRMED (S) |
 | R8 | Dates are day-month-year without time, except `SorDate` (12-hour time). Keep it raw; no rule depends on the time. | CONFIRMED (R4) |
-| R9 | The file is pulled every day and lists all cards in the distributor's custody at export time. | CONFIRMED (R3) |
+| R9 | The file is pulled every day and lists all cards in the distributor's custody at export time. | Superseded (R6) |
 | R10 | Local fields set by the distributor (delivery destination type, appointment, route address, confirmed address, customer location, address history, notes, delivery data, voucher and closing status) are never overwritten or deleted by an import. | CONFIRMED (S, R5); approved D7 |
 | R11 | Presence in the snapshot and eligibility to update card data are separate decisions. | APPROVED D1-D2 |
 | R12 | A non-empty malformed `RUNNER` is invalid, not an excluded other-distributor row. `X9` is invalid; the configured format is fixed-width, for example `X09`. | APPROVED D3 |
@@ -54,9 +54,9 @@ This document records approved Excel import business decisions, including D1-D8.
 | **Repeated import** | Never replace the local database. Merge per card by `ZIP5`. | CONFIRMED (S) |
 | **New card** | Add as an official-custody card with delivery destination "customer" (default). | CONFIRMED (S, R5) |
 | **Existing card** | Update company-owned fields; leave local fields untouched, including a bank-branch destination set manually. | CONFIRMED (S, R5) |
-| **Missing card** (known locally, absent from the daily file) | Superseded (R6): Cards absent from an imported file are ignored (no flag, badge, filter, review, removal prompt, or delivered/returned question). (Deprecated by R6, still implemented in code). | CONFIRMED (R6) |
+| **Missing card** (known locally, absent from the daily file) | Superseded (R6): Cards absent from an imported file are ignored (no flag, badge, filter, review, removal prompt, or delivered/returned question). ("not in file" count and Missing reconciliation deprecated by R6, still implemented in code). | CONFIRMED (R6) |
 | **Previously removed card reappears** | The distributor is asked whether to restore it to custody. If confirmed, restore it to the appropriate custody state and record the local restoration action. If declined, keep it Removed. Restore is local and never represents an official bank transfer or automatic reopening of custody. | APPROVED D5 |
-| **Manually added card** | Manual entry is the primary way to add cards to custody. Required fields: ZIP5, customer name, bank name, card type, delivery destination, address, phone, FirstDay (bank-branch destination: address/phone not required; bank name and card type extensible pick lists; typed address is Original Address; Receiving not entered). Optional: SorDate (defaults to today as custody day 1), Final. A later file with the same `ZIP5` is reconciled into one card; company values come from the file, local data is kept. | CONFIRMED (R6) |
+| **Manually added card** | Manual entry is the primary way to add cards to custody. Required fields: ZIP5, customer name, bank name, card type, delivery destination, address, phone, FirstDay (bank-branch destination: address/phone not required; bank name and card type extensible pick lists; typed address is Original Address; Receiving not entered). Optional: SorDate (defaults to today as custody day 1), Final (optional). A later file with the same `ZIP5` is reconciled into one card; company values come from the file, local data is kept. | CONFIRMED (R6) |
 | **Transferred card** | Card age (from `Receiving`) is not reset. `FirstDay` stays; `SorDate` reflects the latest transfer. | CONFIRMED (S, R2); handling of a changed `SorDate` PROPOSED |
 | **Changed company data** | New company-owned values are stored. For Excel `ADDRESS`, update only Original Address from a valid non-empty value. | Update CONFIRMED; ADDRESS D7 APPROVED |
 | **Changed local data** | Never silently overwritten. | CONFIRMED (S) |
@@ -107,7 +107,7 @@ Zero-card blocking cannot be overridden by confirmation.
 
 ## 6. Import preview
 
-Before committing, show counts of: new, changed, unchanged, not-in-file, invalid, duplicate. Let the user inspect conflicts. Because the import is daily, the verification of missing cards must take few taps (NFR-027).
+Before committing, show counts of: new, changed, unchanged, not-in-file (deprecated by R6, still implemented), invalid, duplicate. Let the user inspect conflicts.
 
 The preview and commit confirmation must cover the exact workbook, selected sheet, header row, mappings, and manually selected snapshot date. If any of these inputs change, invalidate affected confirmations and require a fresh review.
 Validation issues must be aggregated by category and affected count. They must not generate one UI notification per source row.
@@ -116,9 +116,9 @@ Invalid-row confirmation is required to exclude invalid rows only; it never conv
 
 ## 7. Selected worksheet and reconciliation safety
 
-The distributor may select one or more worksheets. Only selected worksheets are parsed, imported, and used for Missing reconciliation; they define the complete scope. Unselected worksheets have zero impact. A card existing only in an unselected sheet may be flagged Missing like any card absent from the selected scope; this only sets the review flag and never changes custody. Selected-sheet order is the user's tick order and is preserved in preview, duplicate resolution, batch sheetName, and mapping JSON.
+The distributor may select one or more worksheets. Only selected worksheets are parsed, imported, and used for Missing reconciliation (deprecated by R6, still implemented); they define the complete scope. Unselected worksheets have zero impact. A card existing only in an unselected sheet may be flagged Missing like any card absent from the selected scope; this only sets the review flag and never changes custody. Selected-sheet order is the user's tick order and is preserved in preview, duplicate resolution, batch sheetName, and mapping JSON.
 
-Missing-record reconciliation is scoped to the selected worksheets for each successful import. The reconciliation scope must not silently expand to unselected worksheets.
+Missing-record reconciliation is scoped to the selected worksheets for each successful import (deprecated by R6, still implemented). The reconciliation scope must not silently expand to unselected worksheets.
 
 This is a reconciliation safety constraint. It requires the implementation to preserve the currently selected-sheet behavior while ensuring that absence means absence from the approved selected snapshot scope, not absence from the entire workbook.
 
@@ -250,7 +250,7 @@ changed by import. Confirmed Address, Address History, and Customer Location are
 approved D7 concepts but are not current Excel-import targets and must not be
 modified by Excel re-import. Cards absent from the included snapshot are
 flagged as missing from the latest snapshot without changing their custody or
-lifecycle state. The flag is cleared when the card appears again or is
+lifecycle state (deprecated by R6 rule 2, still implemented). The flag is cleared when the card appears again or is
 explicitly resolved; missing cards remain available for review. Manual cards
 and cards owned by another runner are excluded from missing-record marking.
 
@@ -285,7 +285,7 @@ field remains Present and the existing card must not be reported as Missing.
 The invalid row must not create or update card data.
 
 Absence still only marks
-`notInLatestFile`/custody review; it never changes custody, delivered, returned,
+`notInLatestFile`/custody review (deprecated by R6, still implemented); it never changes custody, delivered, returned,
 closed or voucher state.
 
 The existing import flow offers a numeric manual header-row input for the selected
