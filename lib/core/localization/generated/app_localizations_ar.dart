@@ -953,4 +953,39 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get manualCustodyStatusNotRemoved => 'ليست بحالة «مُزالة»';
+
+  @override
+  String get manualCustodyHasAppointment => 'لديه موعد';
+
+  @override
+  String get manualCustodyHasAppointmentHint =>
+      'موعد محلي اختياري لهذه البطاقة.';
+
+  @override
+  String get manualCustodyAppointmentDateLabel => 'تاريخ الموعد';
+
+  @override
+  String get manualCustodyAppointmentAddressHint =>
+      'يستخدم الموعد عنوان البطاقة المُدخل أعلاه.';
+
+  @override
+  String get manualCustodyMissingAppointmentDate => 'اختر تاريخ الموعد.';
+
+  @override
+  String get manualCustodyRestoreOfferTitle =>
+      'استعادة البطاقة المُزالة محليًا؟';
+
+  @override
+  String get manualCustodyRestoreOfferMessage =>
+      'رمز ZIP5 هذا يخص بطاقة أُزيلت محليًا. هل تريد استعادتها إلى الحيازة المحلية؟';
+
+  @override
+  String get manualCustodyRestoreOfferLocalOnly =>
+      'هذا إجراء محلي داخل تطبيق Smart Runner فقط. ليس إجراءً رسميًا من الشركة أو البنك ولا يغيّر حالة البطاقة في النظام الرسمي للشركة.';
+
+  @override
+  String get manualCustodyRestoreOfferConfirm => 'استعادة محليًا';
+
+  @override
+  String get manualCustodyRestoreOfferDecline => 'متابعة التعديل';
 }

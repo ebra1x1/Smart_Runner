@@ -43,11 +43,17 @@ void main() {
 
   Future<void> scrollTo(WidgetTester tester, Finder finder) async {
     if (finder.evaluate().isEmpty) {
-      await tester.scrollUntilVisible(
-        finder,
-        200,
-        scrollable: find.byType(Scrollable).first,
+      final scrollable = find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
       );
+      final state = tester.state<ScrollableState>(scrollable.first);
+      state.position.jumpTo(state.position.minScrollExtent);
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 30 && finder.evaluate().isEmpty; i++) {
+        await tester.drag(scrollable.first, const Offset(0, -240));
+        await tester.pumpAndSettle();
+      }
     }
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
@@ -75,6 +81,44 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
+  }
+
+  Future<void> fillValidCustomerForm(
+    WidgetTester tester, {
+    String zip = 'AB12C',
+  }) async {
+    final zipField = find.widgetWithText(TextField, en.labelZip5);
+    await scrollTo(tester, zipField);
+    await tester.enterText(zipField, zip);
+    final nameField = find.widgetWithText(
+      TextField,
+      en.manualCustodyCustomerNameLabel,
+    );
+    await scrollTo(tester, nameField);
+    await tester.enterText(nameField, 'Ahmed Ali');
+    await selectDropdownValue(
+      tester,
+      label: en.manualCustodyBankNameLabel,
+      option: 'QNB',
+    );
+    await selectDropdownValue(
+      tester,
+      label: en.manualCustodyCardTypeLabel,
+      option: 'Debit',
+    );
+    final addressField = find.widgetWithText(
+      TextField,
+      en.manualCustodyAddressLabel,
+    );
+    await scrollTo(tester, addressField);
+    await tester.enterText(addressField, '12 Nile Street');
+    final phoneField = find.widgetWithText(
+      TextField,
+      en.manualCustodyPhoneLabel(1),
+    );
+    await scrollTo(tester, phoneField);
+    await tester.enterText(phoneField, '01012345678');
+    await pickTodayInDateField(tester, en.manualCustodyFirstDayLabel);
   }
 
   testWidgets('auto-uppercases and limits ZIP5 to 5 alphanumeric characters', (
@@ -453,6 +497,246 @@ void main() {
     expect(find.text('01199998888'), findsOneWidget);
   });
 
+  testWidgets(
+    'Has appointment switch is off by default, validates date, and saves appointment',
+    (tester) async {
+      final repo = FakeManualCustodyRepository();
+      await openPage(tester, repo, preferences: configuredPreferences());
+      await fillValidCustomerForm(tester);
+
+      final appointmentSwitch = find.widgetWithText(
+        SwitchListTile,
+        en.manualCustodyHasAppointment,
+      );
+      await scrollTo(tester, appointmentSwitch);
+      expect(tester.widget<SwitchListTile>(appointmentSwitch).value, isFalse);
+      expect(find.text(en.manualCustodyAppointmentDateLabel), findsNothing);
+
+      await tester.tap(appointmentSwitch);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(
+                SwitchListTile,
+                en.manualCustodyHasAppointment,
+              ),
+            )
+            .value,
+        isTrue,
+      );
+      expect(find.text(en.manualCustodyAppointmentDateLabel), findsOneWidget);
+      expect(find.text(en.appointmentSource), findsOneWidget);
+      expect(find.text(en.partyCustomer), findsWidgets);
+
+      final saveButton = find.widgetWithText(
+        FilledButton,
+        en.manualCustodySave,
+      );
+      await scrollTo(tester, saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+      expect(find.text(en.manualCustodyMissingAppointmentDate), findsOneWidget);
+      expect(repo.applyCallCount, 0);
+
+      await selectDropdownValue(
+        tester,
+        label: en.appointmentSource,
+        option: en.partySupervisor,
+      );
+      await pickTodayInDateField(tester, en.manualCustodyAppointmentDateLabel);
+      await scrollTo(tester, saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      final appointment = repo.lastApplyCard!.appointment;
+      expect(appointment, isNotNull);
+      expect(appointment!.source, AppointmentSource.supervisor);
+      final now = DateTime.now();
+      expect(
+        appointment.appointmentDate,
+        DateTime(now.year, now.month, now.day),
+      );
+
+      await scrollTo(tester, find.text(en.manualCustodyResultTitle));
+      expect(find.text(en.manualCustodyResultTitle), findsOneWidget);
+      final resetSwitch = find.widgetWithText(
+        SwitchListTile,
+        en.manualCustodyHasAppointment,
+      );
+      await scrollTo(tester, resetSwitch);
+      expect(tester.widget<SwitchListTile>(resetSwitch).value, isFalse);
+      expect(find.text(en.manualCustodyAppointmentDateLabel), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'appointment date picker allows dates from 1 January of last year',
+    (tester) async {
+      final repo = FakeManualCustodyRepository();
+      await openPage(tester, repo, preferences: configuredPreferences());
+      await fillValidCustomerForm(tester);
+
+      final appointmentSwitch = find.widgetWithText(
+        SwitchListTile,
+        en.manualCustodyHasAppointment,
+      );
+      await scrollTo(tester, appointmentSwitch);
+      await tester.tap(appointmentSwitch);
+      await tester.pumpAndSettle();
+
+      final field = find.text(en.manualCustodyAppointmentDateLabel);
+      await scrollTo(tester, field);
+      await tester.tap(
+        find.ancestor(of: field, matching: find.byType(InkWell)).first,
+      );
+      await tester.pumpAndSettle();
+
+      final picker = tester.widget<CalendarDatePicker>(
+        find.byType(CalendarDatePicker),
+      );
+      final now = DateTime.now();
+      expect(picker.firstDate, DateTime(now.year - 1, 1, 1));
+      expect(picker.lastDate, DateTime(now.year + 10, 12, 31));
+
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'turning Has appointment off hides fields and saves no appointment',
+    (tester) async {
+      final repo = FakeManualCustodyRepository();
+      await openPage(tester, repo, preferences: configuredPreferences());
+      await fillValidCustomerForm(tester);
+
+      final appointmentSwitch = find.widgetWithText(
+        SwitchListTile,
+        en.manualCustodyHasAppointment,
+      );
+      await scrollTo(tester, appointmentSwitch);
+      await tester.tap(appointmentSwitch);
+      await tester.pumpAndSettle();
+      await pickTodayInDateField(tester, en.manualCustodyAppointmentDateLabel);
+      await selectDropdownValue(
+        tester,
+        label: en.appointmentSource,
+        option: en.partySupervisor,
+      );
+
+      final switchAgain = find.widgetWithText(
+        SwitchListTile,
+        en.manualCustodyHasAppointment,
+      );
+      await scrollTo(tester, switchAgain);
+      await tester.tap(switchAgain);
+      await tester.pumpAndSettle();
+      expect(find.text(en.manualCustodyAppointmentDateLabel), findsNothing);
+      expect(find.text(en.appointmentSource), findsNothing);
+
+      final saveButton = find.widgetWithText(
+        FilledButton,
+        en.manualCustodySave,
+      );
+      await scrollTo(tester, saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(repo.lastApplyCard, isNotNull);
+      expect(repo.lastApplyCard!.appointment, isNull);
+    },
+  );
+
+  testWidgets(
+    'offers local-only restore for a removed ZIP5 and keeps values on decline',
+    (tester) async {
+      final repo = FakeManualCustodyRepository(
+        manualInZipStatus: ManualInZipStatus.restoreRequired,
+      );
+      await openPage(tester, repo, preferences: configuredPreferences());
+
+      final zipField = find.widgetWithText(TextField, en.labelZip5);
+      await scrollTo(tester, zipField);
+      await tester.enterText(zipField, 'BB222');
+      final nameField = find.widgetWithText(
+        TextField,
+        en.manualCustodyCustomerNameLabel,
+      );
+      await scrollTo(tester, nameField);
+      await tester.enterText(nameField, 'Typed Name');
+
+      final saveButton = find.widgetWithText(
+        FilledButton,
+        en.manualCustodySave,
+      );
+      await scrollTo(tester, saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text(en.manualCustodyRestoreOfferTitle), findsOneWidget);
+      expect(find.text(en.manualCustodyRestoreOfferMessage), findsOneWidget);
+      expect(find.text(en.manualCustodyRestoreOfferLocalOnly), findsOneWidget);
+      expect(repo.applyCallCount, 0);
+
+      await tester.tap(
+        find.widgetWithText(TextButton, en.manualCustodyRestoreOfferDecline),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.widget<TextField>(zipField).controller!.text, 'BB222');
+      expect(
+        tester.widget<TextField>(nameField).controller!.text,
+        'Typed Name',
+      );
+      expect(repo.applyCallCount, 0);
+
+      await scrollTo(tester, saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, en.manualCustodyRestoreOfferConfirm),
+      );
+      await tester.pumpAndSettle();
+
+      expect(repo.lastApplyAction, ManualCustodyAction.restoreRemoved);
+      expect(repo.lastApplyInput, 'BB222');
+      expect(repo.lastApplyCard, isNull);
+      expect(repo.applyCallCount, 1);
+
+      await scrollTo(tester, find.text(en.manualCustodyResultTitle));
+      expect(find.text(en.manualCustodyResultTitle), findsOneWidget);
+      final clearedZipField = find.widgetWithText(TextField, en.labelZip5);
+      await scrollTo(tester, clearedZipField);
+      expect(
+        tester.widget<TextField>(clearedZipField).controller!.text,
+        isEmpty,
+      );
+    },
+  );
+
+  testWidgets('blocks an active duplicate ZIP5 without calling apply', (
+    tester,
+  ) async {
+    final repo = FakeManualCustodyRepository(
+      manualInZipStatus: ManualInZipStatus.alreadyExists,
+    );
+    await openPage(tester, repo, preferences: configuredPreferences());
+
+    final zipField = find.widgetWithText(TextField, en.labelZip5);
+    await scrollTo(tester, zipField);
+    await tester.enterText(zipField, 'CC333');
+    final saveButton = find.widgetWithText(FilledButton, en.manualCustodySave);
+    await scrollTo(tester, saveButton);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.manualCustodyDuplicateZip5), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(repo.applyCallCount, 0);
+  });
+
   testWidgets('supports Arabic RTL', (tester) async {
     final repo = FakeManualCustodyRepository();
     await openPage(
@@ -467,5 +751,123 @@ void main() {
       Directionality.of(tester.element(find.byType(ManualCustodyPage))),
       TextDirection.rtl,
     );
+    final arabicSwitch = find.text(ar.manualCustodyHasAppointment);
+    await scrollTo(tester, arabicSwitch);
+    expect(arabicSwitch, findsOneWidget);
+  });
+
+  testWidgets('locks form fields and Save while ZIP5 lookup is in flight', (
+    tester,
+  ) async {
+    final lookup = Completer<ManualInZipStatus>();
+    final repo = FakeManualCustodyRepository(lookupCompleter: lookup);
+    await openPage(tester, repo, preferences: configuredPreferences());
+    await fillValidCustomerForm(tester);
+
+    final saveButton = find.widgetWithText(FilledButton, en.manualCustodySave);
+    await scrollTo(tester, saveButton);
+    await tester.tap(saveButton);
+    await tester.pump();
+
+    expect(repo.lookupCallCount, 1);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed,
+      isNull,
+    );
+
+    final scrollable = find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
+    final scrollState = tester.state<ScrollableState>(scrollable.first);
+    scrollState.position.jumpTo(scrollState.position.minScrollExtent);
+    await tester.pump();
+
+    final zipField = find.widgetWithText(TextField, en.labelZip5);
+    final nameField = find.widgetWithText(
+      TextField,
+      en.manualCustodyCustomerNameLabel,
+    );
+    expect(tester.widget<TextField>(zipField).enabled, isFalse);
+    expect(tester.widget<TextField>(nameField).enabled, isFalse);
+
+    lookup.complete(ManualInZipStatus.available);
+    await tester.pumpAndSettle();
+
+    expect(repo.applyCallCount, 1);
+    await scrollTo(tester, find.text(en.manualCustodyResultTitle));
+    expect(find.text(en.manualCustodyResultTitle), findsOneWidget);
+  });
+
+  testWidgets(
+    'dismissing the restore dialog via the barrier writes nothing and keeps values',
+    (tester) async {
+      final repo = FakeManualCustodyRepository(
+        manualInZipStatus: ManualInZipStatus.restoreRequired,
+      );
+      await openPage(tester, repo, preferences: configuredPreferences());
+
+      final zipField = find.widgetWithText(TextField, en.labelZip5);
+      await scrollTo(tester, zipField);
+      await tester.enterText(zipField, 'BB222');
+      final nameField = find.widgetWithText(
+        TextField,
+        en.manualCustodyCustomerNameLabel,
+      );
+      await scrollTo(tester, nameField);
+      await tester.enterText(nameField, 'Typed Name');
+
+      final saveButton = find.widgetWithText(
+        FilledButton,
+        en.manualCustodySave,
+      );
+      await scrollTo(tester, saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(repo.applyCallCount, 0);
+      expect(find.text(en.manualCustodyFailure), findsNothing);
+      expect(tester.widget<TextField>(zipField).controller!.text, 'BB222');
+      expect(
+        tester.widget<TextField>(nameField).controller!.text,
+        'Typed Name',
+      );
+    },
+  );
+
+  testWidgets('restore dialog renders in Arabic', (tester) async {
+    final repo = FakeManualCustodyRepository(
+      manualInZipStatus: ManualInZipStatus.restoreRequired,
+    );
+    await openPage(
+      tester,
+      repo,
+      preferences: AppPreferencesCubit()..setLanguage(AppLanguage.arabic),
+    );
+
+    final zipField = find.widgetWithText(TextField, ar.labelZip5);
+    await scrollTo(tester, zipField);
+    await tester.enterText(zipField, 'BB222');
+    final saveButton = find.widgetWithText(FilledButton, ar.manualCustodySave);
+    await scrollTo(tester, saveButton);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text(ar.manualCustodyRestoreOfferTitle), findsOneWidget);
+    expect(find.text(ar.manualCustodyRestoreOfferMessage), findsOneWidget);
+    expect(find.text(ar.manualCustodyRestoreOfferLocalOnly), findsOneWidget);
+    expect(find.text(ar.manualCustodyRestoreOfferConfirm), findsOneWidget);
+    expect(find.text(ar.manualCustodyRestoreOfferDecline), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.byType(AlertDialog))),
+      TextDirection.rtl,
+    );
+    expect(repo.applyCallCount, 0);
   });
 }

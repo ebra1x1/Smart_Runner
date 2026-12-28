@@ -100,6 +100,17 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
     return text.contains('unique') || text.contains('constraint failed');
   }
 
+  @override
+  Future<ManualInZipStatus> lookupManualInZip(String zip5) async {
+    final normalized = normalizeManualZip5(zip5);
+    if (normalized.isEmpty) return ManualInZipStatus.available;
+    final card = await _db.cardsDao.findByZip5(normalized);
+    if (card == null) return ManualInZipStatus.available;
+    return card.custodyStatus == CustodyStatus.removed
+        ? ManualInZipStatus.restoreRequired
+        : ManualInZipStatus.alreadyExists;
+  }
+
   void _validate({
     required ManualCustodyAction action,
     required DateTime? custodyStart,
@@ -123,6 +134,8 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
       sorDate: custodyStart ?? card.custodyStart,
       runnerCode: card.runnerCode,
       now: _now(),
+      hasAppointment: card.appointment != null,
+      appointmentDate: card.appointment?.appointmentDate,
     );
     if (errors.isNotEmpty) {
       throw ManualCustodyValidationException(errors.values.first);
@@ -200,6 +213,8 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
               for (final phone in manual.nonEmptyPhones)
                 normalizeEgyptianPhone(phone)!,
             ];
+            final appointment = manual.appointment;
+            final address = manual.hasAddress ? manual.address!.trim() : null;
             for (final item in eligible) {
               final cardId = await _db.cardsDao.addManualCard(
                 zip5Raw: item.rawZip5,
@@ -216,7 +231,7 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
                 finalRaw: finalDateOnly == null
                     ? null
                     : CardsDao.manualDateOnlyRaw(finalDateOnly),
-                address: manual.hasAddress ? manual.address!.trim() : null,
+                address: address,
                 destination: manual.destination,
               );
               for (final phone in phones) {
@@ -228,6 +243,23 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
                         phone: phone,
                         source: PhoneSource.manual,
                         createdAt: Value(now),
+                      ),
+                    );
+              }
+              if (appointment != null) {
+                await _db
+                    .into(_db.appointments)
+                    .insert(
+                      AppointmentsCompanion.insert(
+                        cardId: cardId,
+                        source: appointment.source,
+                        createdVia: AppointmentCreatedVia.manual,
+                        appointmentDate: appointment.dateOnly,
+                        addressLabel: Value<String?>(address),
+                        isMandatory: const Value(true),
+                        isActive: const Value(true),
+                        createdAt: Value(now),
+                        updatedAt: Value(now),
                       ),
                     );
               }

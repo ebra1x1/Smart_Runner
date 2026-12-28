@@ -57,7 +57,21 @@ String? normalizeEgyptianPhone(String rawPhone) {
   return null;
 }
 
-/// Validates the R6 manual IN card form fields (FR-095, FR-096, FR-099, EC-44).
+/// Normalizes a manual `ZIP5` the same way the local card identity stores it.
+String normalizeManualZip5(String rawZip5) => rawZip5.trim().toUpperCase();
+
+/// Validates one manual `ZIP5` without requiring the rest of the form.
+ManualCustodyValidationReason? validateManualZip5(String rawZip5) {
+  final normalized = normalizeManualZip5(rawZip5);
+  if (normalized.isEmpty) return ManualCustodyValidationReason.emptyInput;
+  if (!_manualZip5Pattern.hasMatch(normalized)) {
+    return ManualCustodyValidationReason.invalidZip5;
+  }
+  return null;
+}
+
+/// Validates the R6 manual IN card form fields (FR-095, FR-096, FR-097,
+/// FR-099, EC-44).
 ///
 /// Returns a map from each invalid field to its validation reason. An empty
 /// map means the input is valid.
@@ -73,15 +87,15 @@ Map<ManualCardField, ManualCustodyValidationReason> validateManualCardFields({
   required DateTime? sorDate,
   required String runnerCode,
   required DateTime now,
+  bool hasAppointment = false,
+  DateTime? appointmentDate,
 }) {
   final errors = <ManualCardField, ManualCustodyValidationReason>{};
   final today = _dateOnly(now);
 
-  final normalizedZip5 = zip5.trim().toUpperCase();
-  if (normalizedZip5.isEmpty) {
-    errors[ManualCardField.zip5] = ManualCustodyValidationReason.emptyInput;
-  } else if (!_manualZip5Pattern.hasMatch(normalizedZip5)) {
-    errors[ManualCardField.zip5] = ManualCustodyValidationReason.invalidZip5;
+  final zipIssue = validateManualZip5(zip5);
+  if (zipIssue != null) {
+    errors[ManualCardField.zip5] = zipIssue;
   }
 
   final trimmedName = customerName.trim();
@@ -149,6 +163,11 @@ Map<ManualCardField, ManualCustodyValidationReason> validateManualCardFields({
   if (runnerCode.trim().isEmpty) {
     errors[ManualCardField.runnerCode] =
         ManualCustodyValidationReason.missingRunnerCode;
+  }
+
+  if (hasAppointment && appointmentDate == null) {
+    errors[ManualCardField.appointmentDate] =
+        ManualCustodyValidationReason.missingAppointmentDate;
   }
 
   return errors;

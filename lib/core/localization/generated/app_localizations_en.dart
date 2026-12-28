@@ -960,4 +960,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manualCustodyStatusNotRemoved => 'Not in Removed status';
+
+  @override
+  String get manualCustodyHasAppointment => 'Has appointment';
+
+  @override
+  String get manualCustodyHasAppointmentHint =>
+      'Optional local appointment for this card.';
+
+  @override
+  String get manualCustodyAppointmentDateLabel => 'Appointment date';
+
+  @override
+  String get manualCustodyAppointmentAddressHint =>
+      'The appointment uses the card address entered above.';
+
+  @override
+  String get manualCustodyMissingAppointmentDate =>
+      'Select the appointment date.';
+
+  @override
+  String get manualCustodyRestoreOfferTitle => 'Restore removed card locally?';
+
+  @override
+  String get manualCustodyRestoreOfferMessage =>
+      'This ZIP5 belongs to a card that was removed locally. Restore it to local custody?';
+
+  @override
+  String get manualCustodyRestoreOfferLocalOnly =>
+      'This is a local action in Smart Runner only. It is not an official company or bank action and does not change the card in the official company system.';
+
+  @override
+  String get manualCustodyRestoreOfferConfirm => 'Restore locally';
+
+  @override
+  String get manualCustodyRestoreOfferDecline => 'Keep editing';
 }

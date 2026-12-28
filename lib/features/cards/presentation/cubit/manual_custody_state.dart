@@ -25,6 +25,10 @@ class ManualCustodyState {
     this.phones = const [''],
     this.firstDay,
     this.finalDate,
+    this.hasAppointment = false,
+    this.appointmentDate,
+    this.appointmentSource = AppointmentSource.customer,
+    this.restoreOfferZip5,
     this.bankNames = const [],
     this.cardTypes = const [],
     this.lookupsLoading = false,
@@ -47,6 +51,13 @@ class ManualCustodyState {
   final DateTime? firstDay;
   final DateTime custodyStart;
   final DateTime? finalDate;
+  final bool hasAppointment;
+  final DateTime? appointmentDate;
+  final AppointmentSource appointmentSource;
+
+  /// Normalized `ZIP5` of a removed card that the distributor is being offered
+  /// to restore locally instead of adding a new card.
+  final String? restoreOfferZip5;
   final List<String> bankNames;
   final List<String> cardTypes;
   final bool lookupsLoading;
@@ -60,6 +71,8 @@ class ManualCustodyState {
   bool get isAddToCustody => action == ManualCustodyAction.addToCustody;
 
   bool get isSaving => status == ManualCustodyStatus.committing;
+
+  bool get hasRestoreOffer => restoreOfferZip5 != null;
 
   bool get canSave => isAddToCustody && !isSaving;
 
@@ -92,6 +105,12 @@ class ManualCustodyState {
     DateTime? custodyStart,
     DateTime? finalDate,
     bool clearFinalDate = false,
+    bool? hasAppointment,
+    DateTime? appointmentDate,
+    bool clearAppointmentDate = false,
+    AppointmentSource? appointmentSource,
+    String? restoreOfferZip5,
+    bool clearRestoreOfferZip5 = false,
     List<String>? bankNames,
     List<String>? cardTypes,
     bool? lookupsLoading,
@@ -117,6 +136,14 @@ class ManualCustodyState {
       firstDay: clearFirstDay ? null : (firstDay ?? this.firstDay),
       custodyStart: custodyStart ?? this.custodyStart,
       finalDate: clearFinalDate ? null : (finalDate ?? this.finalDate),
+      hasAppointment: hasAppointment ?? this.hasAppointment,
+      appointmentDate: clearAppointmentDate
+          ? null
+          : (appointmentDate ?? this.appointmentDate),
+      appointmentSource: appointmentSource ?? this.appointmentSource,
+      restoreOfferZip5: clearRestoreOfferZip5
+          ? null
+          : (restoreOfferZip5 ?? this.restoreOfferZip5),
       bankNames: bankNames ?? this.bankNames,
       cardTypes: cardTypes ?? this.cardTypes,
       lookupsLoading: lookupsLoading ?? this.lookupsLoading,
@@ -146,6 +173,10 @@ class ManualCustodyState {
           other.firstDay == firstDay &&
           other.custodyStart == custodyStart &&
           other.finalDate == finalDate &&
+          other.hasAppointment == hasAppointment &&
+          other.appointmentDate == appointmentDate &&
+          other.appointmentSource == appointmentSource &&
+          other.restoreOfferZip5 == restoreOfferZip5 &&
           listEquals(other.bankNames, bankNames) &&
           listEquals(other.cardTypes, cardTypes) &&
           other.lookupsLoading == lookupsLoading &&
@@ -157,7 +188,7 @@ class ManualCustodyState {
           other.validationReason == validationReason;
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     action,
     zip5Input,
     customerName,
@@ -169,6 +200,10 @@ class ManualCustodyState {
     firstDay,
     custodyStart,
     finalDate,
+    hasAppointment,
+    appointmentDate,
+    appointmentSource,
+    restoreOfferZip5,
     Object.hashAll(bankNames),
     Object.hashAll(cardTypes),
     lookupsLoading,
@@ -180,5 +215,5 @@ class ManualCustodyState {
     preview,
     result,
     validationReason,
-  );
+  ]);
 }

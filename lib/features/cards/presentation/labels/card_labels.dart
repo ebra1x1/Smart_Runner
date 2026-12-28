@@ -102,6 +102,8 @@ extension ManualCustodyLabels on AppLocalizations {
     ManualCustodyValidationReason.addressTooLong => manualCustodyAddressTooLong,
     ManualCustodyValidationReason.missingRunnerCode =>
       manualCustodyMissingRunnerCode,
+    ManualCustodyValidationReason.missingAppointmentDate =>
+      manualCustodyMissingAppointmentDate,
     ManualCustodyValidationReason.emptyLookupName =>
       manualCustodyEmptyLookupName,
     ManualCustodyValidationReason.duplicateLookupName =>

@@ -174,6 +174,8 @@ appointment priority, and SQL-backed card search. Appointment display has
 separate read models in Cards and Follow-ups, but both are mapped from the same
 Appointments table to avoid writing duplicate persistence representations.
 
+- Manual IN inserts the initial appointment in the card transaction.
+
 ## 14. How to add a feature
 
 1. Create `features/<name>/{domain,data,presentation}` as needed (domain first).

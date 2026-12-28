@@ -5,6 +5,29 @@ import 'package:smart_runner/core/database/enums/database_enums.dart';
 /// delivery, return, or closing (BUSINESS_OVERVIEW.md, CARD_STATE_MODEL.md).
 enum ManualCustodyAction { addToCustody, removeFromCustody, restoreRemoved }
 
+/// Optional local appointment entered with a manually added card (FR-097).
+///
+/// The appointment address follows the card address entered in the form, so
+/// no separate address is stored here.
+class ManualAppointmentInput {
+  const ManualAppointmentInput({
+    required this.appointmentDate,
+    this.source = AppointmentSource.customer,
+  });
+
+  /// Calendar date; past and future dates are allowed.
+  final DateTime appointmentDate;
+
+  /// Customer by default, or supervisor.
+  final AppointmentSource source;
+
+  DateTime get dateOnly => DateTime(
+    appointmentDate.year,
+    appointmentDate.month,
+    appointmentDate.day,
+  );
+}
+
 /// Distributor-entered data for one manually added card (IN). Only local
 /// custody data; official company fields are never fabricated (OQ-041).
 class ManualCardInput {
@@ -21,6 +44,7 @@ class ManualCardInput {
     this.finalDate,
     this.address,
     this.phones = const [],
+    this.appointment,
   });
 
   final String rawZip5;
@@ -58,6 +82,10 @@ class ManualCardInput {
   /// phone is required for customer delivery; optional for bank branch.
   final List<String> phones;
 
+  /// Optional appointment created with the card. Null when the "Has
+  /// appointment" switch is off, so hidden values are never persisted.
+  final ManualAppointmentInput? appointment;
+
   bool get hasAddress => address?.trim().isNotEmpty ?? false;
 
   List<String> get nonEmptyPhones => [
@@ -81,6 +109,20 @@ enum ManualCardField {
   firstDay,
   sorDate,
   runnerCode,
+  appointmentDate,
+}
+
+/// Result of a read-only manual IN lookup for one `ZIP5`.
+enum ManualInZipStatus {
+  /// No local card exists with this `ZIP5`; manual IN may create it.
+  available,
+
+  /// A local card with this `ZIP5` exists with `custodyStatus = removed`;
+  /// offer a local restore instead of adding a new card.
+  restoreRequired,
+
+  /// A local card with this `ZIP5` exists in any other custody status.
+  alreadyExists,
 }
 
 /// Outcome of one entered `ZIP5` code in a manual custody review or result.
@@ -171,6 +213,7 @@ enum ManualCustodyValidationReason {
   customerNameTooLong,
   addressTooLong,
   missingRunnerCode,
+  missingAppointmentDate,
   emptyLookupName,
   duplicateLookupName,
   lookupNameTooLong,

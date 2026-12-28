@@ -1864,6 +1864,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not in Removed status'**
   String get manualCustodyStatusNotRemoved;
+
+  /// No description provided for @manualCustodyHasAppointment.
+  ///
+  /// In en, this message translates to:
+  /// **'Has appointment'**
+  String get manualCustodyHasAppointment;
+
+  /// No description provided for @manualCustodyHasAppointmentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional local appointment for this card.'**
+  String get manualCustodyHasAppointmentHint;
+
+  /// No description provided for @manualCustodyAppointmentDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Appointment date'**
+  String get manualCustodyAppointmentDateLabel;
+
+  /// No description provided for @manualCustodyAppointmentAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The appointment uses the card address entered above.'**
+  String get manualCustodyAppointmentAddressHint;
+
+  /// No description provided for @manualCustodyMissingAppointmentDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the appointment date.'**
+  String get manualCustodyMissingAppointmentDate;
+
+  /// No description provided for @manualCustodyRestoreOfferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore removed card locally?'**
+  String get manualCustodyRestoreOfferTitle;
+
+  /// No description provided for @manualCustodyRestoreOfferMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This ZIP5 belongs to a card that was removed locally. Restore it to local custody?'**
+  String get manualCustodyRestoreOfferMessage;
+
+  /// No description provided for @manualCustodyRestoreOfferLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a local action in Smart Runner only. It is not an official company or bank action and does not change the card in the official company system.'**
+  String get manualCustodyRestoreOfferLocalOnly;
+
+  /// No description provided for @manualCustodyRestoreOfferConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore locally'**
+  String get manualCustodyRestoreOfferConfirm;
+
+  /// No description provided for @manualCustodyRestoreOfferDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get manualCustodyRestoreOfferDecline;
 }
 
 class _AppLocalizationsDelegate

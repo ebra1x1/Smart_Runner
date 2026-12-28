@@ -77,6 +77,7 @@ class _ManualCustodyViewState extends State<_ManualCustodyView> {
   final List<TextEditingController> _phoneControllers = [
     TextEditingController(),
   ];
+  bool _restoreOfferDialogOpen = false;
 
   @override
   void dispose() {
@@ -179,6 +180,69 @@ class _ManualCustodyViewState extends State<_ManualCustodyView> {
     }
   }
 
+  Future<void> _pickAppointmentDate(
+    BuildContext context,
+    ManualCustodyCubit cubit,
+    DateTime? selected,
+  ) async {
+    final today = cubit.today;
+    final firstDate = DateTime(today.year - 1, 1, 1);
+    final lastDate = DateTime(today.year + 10, 12, 31);
+    var initialDate = selected ?? today;
+    if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+    final picked = await showDatePicker(
+      context: context,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      initialDate: initialDate,
+    );
+    if (picked != null && context.mounted) {
+      cubit.setAppointmentDate(picked);
+    }
+  }
+
+  Future<void> _showRestoreOfferDialog(
+    BuildContext context,
+    ManualCustodyCubit cubit,
+  ) async {
+    final l10n = context.l10n;
+    final restore = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.manualCustodyRestoreOfferTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.manualCustodyRestoreOfferMessage),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              l10n.manualCustodyRestoreOfferLocalOnly,
+              style: Theme.of(dialogContext).textTheme.bodySmall,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.manualCustodyRestoreOfferDecline),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.manualCustodyRestoreOfferConfirm),
+          ),
+        ],
+      ),
+    );
+    if (cubit.isClosed) return;
+    if (restore == true) {
+      await cubit.confirmRestore();
+    } else {
+      cubit.declineRestore();
+    }
+  }
+
   Future<void> _showAddLookupDialog(
     BuildContext context, {
     required String title,
@@ -232,6 +296,15 @@ class _ManualCustodyViewState extends State<_ManualCustodyView> {
               state.status == ManualCustodyStatus.success) {
             _clearAddFormControllers();
           }
+          if (state.isAddToCustody &&
+              state.restoreOfferZip5 != null &&
+              !_restoreOfferDialogOpen) {
+            _restoreOfferDialogOpen = true;
+            _showRestoreOfferDialog(
+              context,
+              context.read<ManualCustodyCubit>(),
+            ).whenComplete(() => _restoreOfferDialogOpen = false);
+          }
         },
         builder: (context, state) {
           final cubit = context.read<ManualCustodyCubit>();
@@ -261,8 +334,9 @@ class _ManualCustodyViewState extends State<_ManualCustodyView> {
                       ),
                     ],
                     selected: {state.action},
-                    onSelectionChanged: (selection) =>
-                        cubit.setAction(selection.first),
+                    onSelectionChanged: state.isSaving
+                        ? null
+                        : (selection) => cubit.setAction(selection.first),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   if (state.isAddToCustody) ...[
@@ -294,6 +368,11 @@ class _ManualCustodyViewState extends State<_ManualCustodyView> {
                       ),
                       onPickFinalDate: () =>
                           _pickFinalDate(context, cubit, state.finalDate),
+                      onPickAppointmentDate: () => _pickAppointmentDate(
+                        context,
+                        cubit,
+                        state.appointmentDate,
+                      ),
                     ),
                     if (state.status == ManualCustodyStatus.failure)
                       _ErrorText(message: l10n.manualCustodyFailure),
@@ -470,6 +549,7 @@ class _AddCardFormFields extends StatelessWidget {
     required this.onPickFirstDay,
     required this.onPickSorDate,
     required this.onPickFinalDate,
+    required this.onPickAppointmentDate,
   });
 
   final ManualCustodyState state;
@@ -484,6 +564,7 @@ class _AddCardFormFields extends StatelessWidget {
   final VoidCallback onPickFirstDay;
   final VoidCallback onPickSorDate;
   final VoidCallback onPickFinalDate;
+  final VoidCallback onPickAppointmentDate;
 
   @override
   Widget build(BuildContext context) {
@@ -524,6 +605,7 @@ class _AddCardFormFields extends StatelessWidget {
         ],
         TextField(
           controller: zipController,
+          enabled: !state.isSaving,
           onChanged: cubit.setZip5Input,
           textDirection: TextDirection.ltr,
           textCapitalization: TextCapitalization.characters,
@@ -541,6 +623,7 @@ class _AddCardFormFields extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
         TextField(
           controller: nameController,
+          enabled: !state.isSaving,
           onChanged: cubit.setCustomerName,
           inputFormatters: [
             LengthLimitingTextInputFormatter(
@@ -580,13 +663,15 @@ class _AddCardFormFields extends StatelessWidget {
               ),
             ),
           ],
-          onChanged: (value) {
-            if (value == _addNewLookupSentinel) {
-              onAddBankName();
-            } else {
-              cubit.setBankName(value);
-            }
-          },
+          onChanged: state.isSaving
+              ? null
+              : (value) {
+                  if (value == _addNewLookupSentinel) {
+                    onAddBankName();
+                  } else {
+                    cubit.setBankName(value);
+                  }
+                },
         ),
         const SizedBox(height: AppSpacing.sm),
         DropdownButtonFormField<String>(
@@ -614,13 +699,15 @@ class _AddCardFormFields extends StatelessWidget {
               ),
             ),
           ],
-          onChanged: (value) {
-            if (value == _addNewLookupSentinel) {
-              onAddCardType();
-            } else {
-              cubit.setCardType(value);
-            }
-          },
+          onChanged: state.isSaving
+              ? null
+              : (value) {
+                  if (value == _addNewLookupSentinel) {
+                    onAddCardType();
+                  } else {
+                    cubit.setCardType(value);
+                  }
+                },
         ),
         const SizedBox(height: AppSpacing.sm),
         DropdownButtonFormField<DeliveryDestination>(
@@ -640,13 +727,16 @@ class _AddCardFormFields extends StatelessWidget {
                 ),
               )
               .toList(),
-          onChanged: (value) {
-            if (value != null) cubit.setDestination(value);
-          },
+          onChanged: state.isSaving
+              ? null
+              : (value) {
+                  if (value != null) cubit.setDestination(value);
+                },
         ),
         const SizedBox(height: AppSpacing.sm),
         TextField(
           controller: addressController,
+          enabled: !state.isSaving,
           onChanged: cubit.setAddress,
           inputFormatters: [
             LengthLimitingTextInputFormatter(manualCustodyAddressMaxLength),
@@ -669,6 +759,7 @@ class _AddCardFormFields extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: phoneControllers[i],
+                  enabled: !state.isSaving,
                   onChanged: (value) => cubit.updatePhone(i, value),
                   keyboardType: TextInputType.phone,
                   inputFormatters: [
@@ -690,7 +781,7 @@ class _AddCardFormFields extends StatelessWidget {
                 const SizedBox(width: AppSpacing.xs),
                 IconButton(
                   tooltip: l10n.manualCustodyRemovePhone,
-                  onPressed: () => cubit.removePhone(i),
+                  onPressed: state.isSaving ? null : () => cubit.removePhone(i),
                   icon: const Icon(Icons.remove_circle_outline),
                 ),
               ],
@@ -701,7 +792,8 @@ class _AddCardFormFields extends StatelessWidget {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
-            onPressed: state.phones.length >= manualCustodyMaxPhones
+            onPressed:
+                state.isSaving || state.phones.length >= manualCustodyMaxPhones
                 ? null
                 : cubit.addPhone,
             icon: const Icon(Icons.add),
@@ -713,14 +805,14 @@ class _AddCardFormFields extends StatelessWidget {
           label: l10n.manualCustodyFirstDayLabel,
           valueText: state.firstDay == null ? '' : formatDate(state.firstDay!),
           errorText: errorText(ManualCardField.firstDay),
-          onTap: onPickFirstDay,
+          onTap: state.isSaving ? null : onPickFirstDay,
         ),
         const SizedBox(height: AppSpacing.sm),
         _DatePickerField(
           label: l10n.manualCustodySorDateLabel,
           valueText: formatDate(state.custodyStart),
           errorText: errorText(ManualCardField.sorDate),
-          onTap: onPickSorDate,
+          onTap: state.isSaving ? null : onPickSorDate,
         ),
         const SizedBox(height: AppSpacing.sm),
         _DatePickerField(
@@ -728,9 +820,59 @@ class _AddCardFormFields extends StatelessWidget {
           valueText: state.finalDate == null
               ? ''
               : formatDate(state.finalDate!),
-          onTap: onPickFinalDate,
-          onClear: state.finalDate == null ? null : cubit.clearFinalDate,
+          onTap: state.isSaving ? null : onPickFinalDate,
+          onClear: state.isSaving || state.finalDate == null
+              ? null
+              : cubit.clearFinalDate,
         ),
+        const SizedBox(height: AppSpacing.sm),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.manualCustodyHasAppointment),
+          subtitle: Text(l10n.manualCustodyHasAppointmentHint),
+          value: state.hasAppointment,
+          onChanged: state.isSaving ? null : cubit.setHasAppointment,
+        ),
+        if (state.hasAppointment) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _DatePickerField(
+            label: l10n.manualCustodyAppointmentDateLabel,
+            valueText: state.appointmentDate == null
+                ? ''
+                : formatDate(state.appointmentDate!),
+            errorText: errorText(ManualCardField.appointmentDate),
+            onTap: state.isSaving ? null : onPickAppointmentDate,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          DropdownButtonFormField<AppointmentSource>(
+            key: ValueKey('appointmentSource_${state.appointmentSource.name}'),
+            initialValue: state.appointmentSource,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: l10n.appointmentSource,
+              border: const OutlineInputBorder(),
+            ),
+            items: [
+              for (final source in AppointmentSource.values)
+                DropdownMenuItem<AppointmentSource>(
+                  value: source,
+                  child: Text(l10n.appointmentSourceLabel(source)),
+                ),
+            ],
+            onChanged: state.isSaving
+                ? null
+                : (value) {
+                    if (value != null) cubit.setAppointmentSource(value);
+                  },
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            l10n.manualCustodyAppointmentAddressHint,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.sm),
 
         if (errorText(ManualCardField.runnerCode) != null)
@@ -752,41 +894,44 @@ class _DatePickerField extends StatelessWidget {
   final String label;
   final String valueText;
   final String? errorText;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: InputDecorator(
-        isEmpty: valueText.isEmpty,
-        decoration: InputDecoration(
-          labelText: label,
-          errorText: errorText,
-          border: const OutlineInputBorder(),
-          suffixIcon: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (onClear != null)
-                IconButton(
-                  tooltip: l10n.manualCustodyClearDate,
-                  onPressed: onClear,
-                  icon: const Icon(Icons.clear),
+    return Opacity(
+      opacity: onTap == null ? 0.5 : 1,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(4),
+        child: InputDecorator(
+          isEmpty: valueText.isEmpty,
+          decoration: InputDecoration(
+            labelText: label,
+            errorText: errorText,
+            border: const OutlineInputBorder(),
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (onClear != null)
+                  IconButton(
+                    tooltip: l10n.manualCustodyClearDate,
+                    onPressed: onClear,
+                    icon: const Icon(Icons.clear),
+                  ),
+                const Padding(
+                  padding: EdgeInsetsDirectional.only(end: AppSpacing.sm),
+                  child: Icon(Icons.calendar_today_outlined),
                 ),
-              const Padding(
-                padding: EdgeInsetsDirectional.only(end: AppSpacing.sm),
-                child: Icon(Icons.calendar_today_outlined),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        child: Text(
-          valueText,
-          textDirection: TextDirection.ltr,
-          style: Theme.of(context).textTheme.bodyLarge,
+          child: Text(
+            valueText,
+            textDirection: TextDirection.ltr,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
         ),
       ),
     );

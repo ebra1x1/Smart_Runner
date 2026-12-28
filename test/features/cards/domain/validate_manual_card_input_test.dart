@@ -20,6 +20,8 @@ void main() {
     bool omitFirstDay = false,
     DateTime? sor,
     String runnerCode = 'X25',
+    bool hasAppointment = false,
+    DateTime? appointmentDate,
   }) => validateManualCardFields(
     zip5: zip5,
     customerName: customerName,
@@ -32,6 +34,8 @@ void main() {
     sorDate: sor ?? sorDate,
     runnerCode: runnerCode,
     now: now,
+    hasAppointment: hasAppointment,
+    appointmentDate: appointmentDate,
   );
 
   test('accepts valid Egyptian mobile and landline phone formats', () {
@@ -199,6 +203,36 @@ void main() {
       validate(zip5: 'AB-12')[ManualCardField.zip5],
       ManualCustodyValidationReason.invalidZip5,
     );
+  });
+
+  test('validates the optional manual IN appointment date (FR-097)', () {
+    expect(validate(hasAppointment: true), {
+      ManualCardField.appointmentDate:
+          ManualCustodyValidationReason.missingAppointmentDate,
+    });
+    expect(
+      validate(hasAppointment: true, appointmentDate: DateTime(2026, 12, 24)),
+      isEmpty,
+    );
+    expect(
+      validate(hasAppointment: true, appointmentDate: DateTime(2026, 12, 25)),
+      isEmpty,
+    );
+    expect(
+      validate(hasAppointment: true, appointmentDate: DateTime(2026, 12, 26)),
+      isEmpty,
+    );
+    expect(validate(appointmentDate: DateTime(2026, 12, 24)), isEmpty);
+  });
+
+  test('validates a standalone ZIP5 before the rest of the form', () {
+    expect(validateManualZip5('  '), ManualCustodyValidationReason.emptyInput);
+    expect(
+      validateManualZip5('AB-12'),
+      ManualCustodyValidationReason.invalidZip5,
+    );
+    expect(validateManualZip5(' ab12c '), isNull);
+    expect(normalizeManualZip5(' ab12c '), 'AB12C');
   });
 
   test('enforces EC-44 date rules for FirstDay and SorDate', () {

@@ -18,6 +18,11 @@ abstract interface class ManualCustodyRepository {
   /// Adds a card type option. Rejects blank and case/whitespace duplicates.
   Future<String> addCardType(String name);
 
+  /// Read-only lookup for a manual IN `ZIP5`. Normalizes with trim + uppercase
+  /// and never writes. Returns [ManualInZipStatus.restoreRequired] when the
+  /// existing card has `custodyStatus = removed`.
+  Future<ManualInZipStatus> lookupManualInZip(String zip5);
+
   /// [card] is required for [ManualCustodyAction.addToCustody] and carries the
   /// distributor-entered manual card data; it is ignored for other actions.
   Future<ManualCustodyPreview> preview({

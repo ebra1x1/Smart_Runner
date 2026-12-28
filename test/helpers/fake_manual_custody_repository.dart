@@ -12,7 +12,10 @@ class FakeManualCustodyRepository implements ManualCustodyRepository {
     this.previewError,
     this.applyError,
     this.loadLookupsError,
+    this.lookupError,
+    this.manualInZipStatus = ManualInZipStatus.available,
     this.applyCompleter,
+    this.lookupCompleter,
     List<String>? bankNames,
     List<String>? cardTypes,
   }) : bankNames = List<String>.of(
@@ -41,7 +44,13 @@ class FakeManualCustodyRepository implements ManualCustodyRepository {
   Object? previewError;
   Object? applyError;
   Object? loadLookupsError;
+  Object? lookupError;
+  ManualInZipStatus manualInZipStatus;
   Completer<ManualCustodyResult>? applyCompleter;
+  Completer<ManualInZipStatus>? lookupCompleter;
+  String? lastLookupZip;
+  int lookupCallCount = 0;
+  int applyCallCount = 0;
 
   ManualCustodyAction? lastPreviewAction;
   String? lastPreviewInput;
@@ -83,6 +92,15 @@ class FakeManualCustodyRepository implements ManualCustodyRepository {
   }
 
   @override
+  Future<ManualInZipStatus> lookupManualInZip(String zip5) async {
+    lookupCallCount++;
+    lastLookupZip = zip5;
+    if (lookupError != null) throw lookupError!;
+    if (lookupCompleter != null) return lookupCompleter!.future;
+    return manualInZipStatus;
+  }
+
+  @override
   Future<ManualCustodyPreview> preview({
     required ManualCustodyAction action,
     required String zip5Input,
@@ -98,10 +116,17 @@ class FakeManualCustodyRepository implements ManualCustodyRepository {
         ManualCustodyPreview(
           action: action,
           items: [
-            const ManualCustodyItem(
+            ManualCustodyItem(
               rawZip5: 'AB12C',
               normalizedZip5: 'AB12C',
-              status: ManualCustodyItemStatus.created,
+              status: switch (action) {
+                ManualCustodyAction.addToCustody =>
+                  ManualCustodyItemStatus.created,
+                ManualCustodyAction.removeFromCustody =>
+                  ManualCustodyItemStatus.removed,
+                ManualCustodyAction.restoreRemoved =>
+                  ManualCustodyItemStatus.restored,
+              },
             ),
           ],
         );
@@ -114,6 +139,7 @@ class FakeManualCustodyRepository implements ManualCustodyRepository {
     DateTime? custodyStart,
     ManualCardInput? card,
   }) async {
+    applyCallCount++;
     lastApplyAction = action;
     lastApplyInput = zip5Input;
     lastApplyStartDate = custodyStart;
@@ -124,10 +150,17 @@ class FakeManualCustodyRepository implements ManualCustodyRepository {
         ManualCustodyResult(
           action: action,
           items: [
-            const ManualCustodyItem(
+            ManualCustodyItem(
               rawZip5: 'AB12C',
               normalizedZip5: 'AB12C',
-              status: ManualCustodyItemStatus.created,
+              status: switch (action) {
+                ManualCustodyAction.addToCustody =>
+                  ManualCustodyItemStatus.created,
+                ManualCustodyAction.removeFromCustody =>
+                  ManualCustodyItemStatus.removed,
+                ManualCustodyAction.restoreRemoved =>
+                  ManualCustodyItemStatus.restored,
+              },
             ),
           ],
         );

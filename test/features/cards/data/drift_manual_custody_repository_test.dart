@@ -30,6 +30,9 @@ void main() {
     bool isMissingFromLatestSnapshot = false,
     String? localNotes,
     String? runnerRaw,
+    DateTime? sorDate,
+    String? sorDateRaw,
+    CustodyStartSource? custodyStartSource,
   }) => db
       .into(db.cards)
       .insert(
@@ -42,6 +45,9 @@ void main() {
           isMissingFromLatestSnapshot: Value(isMissingFromLatestSnapshot),
           localNotes: Value(localNotes),
           runnerRaw: Value(runnerRaw),
+          sorDate: Value(sorDate),
+          sorDateRaw: Value(sorDateRaw),
+          custodyStartSource: Value(custodyStartSource),
         ),
       );
 
@@ -61,6 +67,7 @@ void main() {
     DateTime? first,
     DateTime? custodyStart,
     DateTime? finalDt,
+    ManualAppointmentInput? appointment,
   }) => ManualCardInput(
     rawZip5: rawZip5,
     normalizedZip5: rawZip5.toUpperCase(),
@@ -74,6 +81,7 @@ void main() {
     finalDate: finalDt,
     address: address,
     phones: phones,
+    appointment: appointment,
   );
 
   group('lookup options', () {
@@ -214,6 +222,143 @@ void main() {
         '031234567',
       ]);
     });
+
+    test(
+      'saves one active manual appointment with the card address when enabled',
+      () async {
+        final appointmentDate = DateTime(2026, 12, 28, 15, 30);
+        await repository.apply(
+          action: ManualCustodyAction.addToCustody,
+          zip5Input: 'AB12C',
+          custodyStart: sorDate,
+          card: cardInput(
+            address: '  12 Nile Street  ',
+            appointment: ManualAppointmentInput(
+              appointmentDate: appointmentDate,
+              source: AppointmentSource.supervisor,
+            ),
+          ),
+        );
+
+        final card = await db.cardsDao.findByZip5('AB12C');
+        expect(card!.companyAddressRaw, '12 Nile Street');
+        final appointments = await db.select(db.appointments).get();
+        expect(appointments.length, 1);
+        final appointment = appointments.single;
+        expect(appointment.cardId, card.id);
+        expect(appointment.source, AppointmentSource.supervisor);
+        expect(appointment.createdVia, AppointmentCreatedVia.manual);
+        expect(
+          (
+            appointment.appointmentDate.year,
+            appointment.appointmentDate.month,
+            appointment.appointmentDate.day,
+          ),
+          (2026, 12, 28),
+        );
+        expect(appointment.addressLabel, '12 Nile Street');
+        expect(appointment.isMandatory, isTrue);
+        expect(appointment.isActive, isTrue);
+        expect(appointment.note, isNull);
+      },
+    );
+
+    test(
+      'defaults appointment source to customer and stores null address for branch',
+      () async {
+        await repository.apply(
+          action: ManualCustodyAction.addToCustody,
+          zip5Input: 'XY99Z',
+          custodyStart: sorDate,
+          card: cardInput(
+            rawZip5: 'XY99Z',
+            address: '   ',
+            phones: const [],
+            destination: DeliveryDestination.bankBranch,
+            appointment: ManualAppointmentInput(
+              appointmentDate: DateTime(2026, 12, 25),
+            ),
+          ),
+        );
+
+        final card = await db.cardsDao.findByZip5('XY99Z');
+        final appointment = (await db.select(db.appointments).get()).single;
+        expect(appointment.cardId, card!.id);
+        expect(appointment.source, AppointmentSource.customer);
+        expect(appointment.createdVia, AppointmentCreatedVia.manual);
+        expect(appointment.addressLabel, isNull);
+        expect(appointment.isActive, isTrue);
+      },
+    );
+
+    test('saves no appointment when the switch is off', () async {
+      await repository.apply(
+        action: ManualCustodyAction.addToCustody,
+        zip5Input: 'AB12C',
+        custodyStart: sorDate,
+        card: cardInput(),
+      );
+
+      expect(await db.select(db.appointments).get(), isEmpty);
+    });
+
+    test('saves a past appointment date', () async {
+      await repository.apply(
+        action: ManualCustodyAction.addToCustody,
+        zip5Input: 'AB12C',
+        custodyStart: sorDate,
+        card: cardInput(
+          appointment: ManualAppointmentInput(
+            appointmentDate: DateTime(2026, 12, 24),
+          ),
+        ),
+      );
+
+      final card = await db.cardsDao.findByZip5('AB12C');
+      expect(card, isNotNull);
+      final appointment = (await db.select(db.appointments).get()).single;
+      expect(appointment.cardId, card!.id);
+      expect(appointment.createdVia, AppointmentCreatedVia.manual);
+      expect(
+        (
+          appointment.appointmentDate.year,
+          appointment.appointmentDate.month,
+          appointment.appointmentDate.day,
+        ),
+        (2026, 12, 24),
+      );
+      expect(appointment.isActive, isTrue);
+    });
+
+    test(
+      'rolls back card, phones, and appointment if appointment insert fails',
+      () async {
+        await db.customStatement(
+          'CREATE TRIGGER fail_appointments '
+          'BEFORE INSERT ON appointments '
+          "BEGIN SELECT RAISE(FAIL, 'injected appointment failure'); END;",
+        );
+
+        await expectLater(
+          repository.apply(
+            action: ManualCustodyAction.addToCustody,
+            zip5Input: 'AB12C',
+            custodyStart: sorDate,
+            card: cardInput(
+              phones: const ['01000000001'],
+              appointment: ManualAppointmentInput(
+                appointmentDate: DateTime(2026, 12, 28),
+              ),
+            ),
+          ),
+          throwsA(isA<Exception>()),
+        );
+
+        expect(await db.select(db.cards).get(), isEmpty);
+        expect(await db.select(db.cardPhones).get(), isEmpty);
+        expect(await db.select(db.appointments).get(), isEmpty);
+      },
+    );
 
     test('rolls back card insert if inserting a phone fails', () async {
       await db.customStatement(
@@ -362,6 +507,72 @@ void main() {
     });
   });
 
+  group('manual IN ZIP5 lookup', () {
+    test(
+      'normalizes ZIP5 and distinguishes available, removed, and existing cards',
+      () async {
+        await insertCard('AA111');
+        await insertCard('BB222', status: CustodyStatus.removed);
+        await insertCard('CC333', status: CustodyStatus.delivered);
+
+        expect(
+          await repository.lookupManualInZip(' zz999 '),
+          ManualInZipStatus.available,
+        );
+        expect(
+          await repository.lookupManualInZip('  aa111  '),
+          ManualInZipStatus.alreadyExists,
+        );
+        expect(
+          await repository.lookupManualInZip('bb222'),
+          ManualInZipStatus.restoreRequired,
+        );
+        expect(
+          await repository.lookupManualInZip('cC333'),
+          ManualInZipStatus.alreadyExists,
+        );
+
+        expect((await db.select(db.cards).get()).length, 3);
+        expect(
+          (await db.cardsDao.findByZip5('BB222'))!.custodyStatus,
+          CustodyStatus.removed,
+        );
+        expect(await db.select(db.cardRestorationHistories).get(), isEmpty);
+      },
+    );
+
+    test('manual IN does not add or overwrite a removed ZIP5', () async {
+      final removedId = await insertCard(
+        'AA111',
+        status: CustodyStatus.removed,
+        localNotes: 'Keep me',
+      );
+
+      final result = await repository.apply(
+        action: ManualCustodyAction.addToCustody,
+        zip5Input: 'AA111',
+        custodyStart: sorDate,
+        card: cardInput(
+          rawZip5: 'AA111',
+          appointment: ManualAppointmentInput(
+            appointmentDate: DateTime(2026, 12, 28),
+          ),
+        ),
+      );
+
+      expect(result.appliedCount, 0);
+      expect(result.items.single.status, ManualCustodyItemStatus.alreadyExists);
+      final cards = await db.select(db.cards).get();
+      expect(cards.length, 1);
+      expect(cards.single.id, removedId);
+      expect(cards.single.custodyStatus, CustodyStatus.removed);
+      expect(cards.single.localNotes, 'Keep me');
+      expect(await db.select(db.cardPhones).get(), isEmpty);
+      expect(await db.select(db.appointments).get(), isEmpty);
+      expect(await db.select(db.cardRestorationHistories).get(), isEmpty);
+    });
+  });
+
   group('OUT (local remove only)', () {
     test(
       'removes active and missing-from-snapshot cards while preserving local data',
@@ -466,6 +677,9 @@ void main() {
           status: CustodyStatus.removed,
           localNotes: 'Keep this note',
           runnerRaw: 'X25',
+          sorDate: DateTime(2026, 12, 5, 8, 15),
+          sorDateRaw: '05/12/2026 08:15',
+          custodyStartSource: CustodyStartSource.sorDate,
         );
         await insertCard('BB222', status: CustodyStatus.delivered);
         await insertCard('CC333', status: CustodyStatus.returned);
@@ -495,6 +709,19 @@ void main() {
         expect(restored.isMissingFromLatestSnapshot, isFalse);
         expect(restored.localNotes, 'Keep this note');
         expect(restored.runnerRaw, 'X25');
+        expect(restored.sorDate, isNotNull);
+        expect(
+          (
+            restored.sorDate!.year,
+            restored.sorDate!.month,
+            restored.sorDate!.day,
+            restored.sorDate!.hour,
+            restored.sorDate!.minute,
+          ),
+          (2026, 12, 5, 8, 15),
+        );
+        expect(restored.sorDateRaw, '05/12/2026 08:15');
+        expect(restored.custodyStartSource, CustodyStartSource.sorDate);
         expect(
           (await db.cardsDao.findByZip5('BB222'))!.custodyStatus,
           CustodyStatus.delivered,
@@ -511,6 +738,162 @@ void main() {
         expect(histories.single.cardId, removedId);
         expect(histories.single.importBatchId, isNull);
         expect(histories.single.restoredAt, now);
+      },
+    );
+
+    test(
+      'restore offer confirmation preserves stored card, phone, address, and appointment data',
+      () async {
+        final removedId = await insertCard(
+          'BB222',
+          status: CustodyStatus.removed,
+          localNotes: 'Keep this note',
+          runnerRaw: 'X25',
+          sorDate: DateTime(2026, 12, 10, 7, 45),
+          sorDateRaw: '10/12/2026 07:45',
+          custodyStartSource: CustodyStartSource.sorDate,
+        );
+        await (db.update(db.cards)..where((c) => c.id.equals(removedId))).write(
+          const CardsCompanion(
+            customerNameRaw: Value('Stored Customer'),
+            companyAddressRaw: Value('Stored Address'),
+            bankName: Value('QNB'),
+            cardType: Value('Debit'),
+          ),
+        );
+        await db
+            .into(db.cardPhones)
+            .insert(
+              CardPhonesCompanion.insert(
+                cardId: removedId,
+                phone: '01000000000',
+                source: PhoneSource.manual,
+              ),
+            );
+        await db
+            .into(db.localAddresses)
+            .insert(
+              LocalAddressesCompanion.insert(
+                cardId: removedId,
+                kind: LocalAddressKind.corrected,
+                address: 'Local address',
+              ),
+            );
+        await db
+            .into(db.appointments)
+            .insert(
+              AppointmentsCompanion.insert(
+                cardId: removedId,
+                source: AppointmentSource.supervisor,
+                createdVia: AppointmentCreatedVia.manual,
+                appointmentDate: DateTime(2026, 12, 29),
+                addressLabel: const Value('Stored Address'),
+                isMandatory: const Value(true),
+                isActive: const Value(true),
+              ),
+            );
+
+        final result = await repository.apply(
+          action: ManualCustodyAction.restoreRemoved,
+          zip5Input: '  bb222  ',
+          custodyStart: sorDate,
+        );
+
+        expect(result.appliedCount, 1);
+        expect(result.items.single.status, ManualCustodyItemStatus.restored);
+        final card = await db.cardsDao.findByZip5('BB222');
+        expect(card!.custodyStatus, CustodyStatus.inCustody);
+        expect(card.customerNameRaw, 'Stored Customer');
+        expect(card.companyAddressRaw, 'Stored Address');
+        expect(card.localNotes, 'Keep this note');
+        expect(card.bankName, 'QNB');
+        expect(card.cardType, 'Debit');
+        expect(card.sorDate, isNotNull);
+        expect(
+          (
+            card.sorDate!.year,
+            card.sorDate!.month,
+            card.sorDate!.day,
+            card.sorDate!.hour,
+            card.sorDate!.minute,
+          ),
+          (2026, 12, 10, 7, 45),
+        );
+        expect(card.sorDateRaw, '10/12/2026 07:45');
+        expect(card.custodyStartSource, CustodyStartSource.sorDate);
+        expect(
+          (await db.select(db.cardPhones).get()).single.phone,
+          '01000000000',
+        );
+        expect(
+          (await db.select(db.localAddresses).get()).single.address,
+          'Local address',
+        );
+        final appointments = await db.select(db.appointments).get();
+        expect(appointments.length, 1);
+        final appointment = appointments.single;
+        expect(appointment.cardId, removedId);
+        expect(appointment.source, AppointmentSource.supervisor);
+        expect(
+          (
+            appointment.appointmentDate.year,
+            appointment.appointmentDate.month,
+            appointment.appointmentDate.day,
+          ),
+          (2026, 12, 29),
+        );
+        expect(appointment.addressLabel, 'Stored Address');
+        expect(appointment.isActive, isTrue);
+        final histories = await db.select(db.cardRestorationHistories).get();
+        expect(histories.length, 1);
+        expect(histories.single.cardId, removedId);
+        expect(histories.single.importBatchId, isNull);
+        expect(histories.single.restoredAt, now);
+      },
+    );
+
+    test(
+      'a second stale restore creates no extra history row or changes',
+      () async {
+        await insertCard('AA111', status: CustodyStatus.removed);
+
+        final first = await repository.apply(
+          action: ManualCustodyAction.restoreRemoved,
+          zip5Input: 'AA111',
+        );
+        expect(first.appliedCount, 1);
+
+        final second = await repository.apply(
+          action: ManualCustodyAction.restoreRemoved,
+          zip5Input: 'AA111',
+        );
+        expect(second.appliedCount, 0);
+        expect(second.items.single.status, ManualCustodyItemStatus.notRemoved);
+        expect(
+          (await db.cardsDao.findByZip5('AA111'))!.custodyStatus,
+          CustodyStatus.inCustody,
+        );
+        expect((await db.select(db.cardRestorationHistories).get()).length, 1);
+      },
+    );
+
+    test(
+      'a stale restore of a card no longer removed writes nothing',
+      () async {
+        await insertCard('AA111', status: CustodyStatus.delivered);
+
+        final result = await repository.apply(
+          action: ManualCustodyAction.restoreRemoved,
+          zip5Input: 'AA111',
+        );
+
+        expect(result.appliedCount, 0);
+        expect(result.items.single.status, ManualCustodyItemStatus.notRemoved);
+        expect(
+          (await db.cardsDao.findByZip5('AA111'))!.custodyStatus,
+          CustodyStatus.delivered,
+        );
+        expect(await db.select(db.cardRestorationHistories).get(), isEmpty);
       },
     );
 

@@ -349,5 +349,15 @@
   "manualCustodyStatusDuplicateInInput": "مكرر في الإدخال",
   "manualCustodyStatusAlreadyExists": "موجودة بالفعل محليًا",
   "manualCustodyStatusNotInCustody": "ليست في الحيازة النشطة",
-  "manualCustodyStatusNotRemoved": "ليست بحالة «مُزالة»"
+  "manualCustodyStatusNotRemoved": "ليست بحالة «مُزالة»",
+  "manualCustodyHasAppointment": "لديه موعد",
+  "manualCustodyHasAppointmentHint": "موعد محلي اختياري لهذه البطاقة.",
+  "manualCustodyAppointmentDateLabel": "تاريخ الموعد",
+  "manualCustodyAppointmentAddressHint": "يستخدم الموعد عنوان البطاقة المُدخل أعلاه.",
+  "manualCustodyMissingAppointmentDate": "اختر تاريخ الموعد.",
+  "manualCustodyRestoreOfferTitle": "استعادة البطاقة المُزالة محليًا؟",
+  "manualCustodyRestoreOfferMessage": "رمز ZIP5 هذا يخص بطاقة أُزيلت محليًا. هل تريد استعادتها إلى الحيازة المحلية؟",
+  "manualCustodyRestoreOfferLocalOnly": "هذا إجراء محلي داخل تطبيق Smart Runner فقط. ليس إجراءً رسميًا من الشركة أو البنك ولا يغيّر حالة البطاقة في النظام الرسمي للشركة.",
+  "manualCustodyRestoreOfferConfirm": "استعادة محليًا",
+  "manualCustodyRestoreOfferDecline": "متابعة التعديل"
 }

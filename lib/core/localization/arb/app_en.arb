@@ -352,5 +352,15 @@
   "manualCustodyStatusDuplicateInInput": "Duplicate in input",
   "manualCustodyStatusAlreadyExists": "Already exists locally",
   "manualCustodyStatusNotInCustody": "Not in active custody",
-  "manualCustodyStatusNotRemoved": "Not in Removed status"
+  "manualCustodyStatusNotRemoved": "Not in Removed status",
+  "manualCustodyHasAppointment": "Has appointment",
+  "manualCustodyHasAppointmentHint": "Optional local appointment for this card.",
+  "manualCustodyAppointmentDateLabel": "Appointment date",
+  "manualCustodyAppointmentAddressHint": "The appointment uses the card address entered above.",
+  "manualCustodyMissingAppointmentDate": "Select the appointment date.",
+  "manualCustodyRestoreOfferTitle": "Restore removed card locally?",
+  "manualCustodyRestoreOfferMessage": "This ZIP5 belongs to a card that was removed locally. Restore it to local custody?",
+  "manualCustodyRestoreOfferLocalOnly": "This is a local action in Smart Runner only. It is not an official company or bank action and does not change the card in the official company system.",
+  "manualCustodyRestoreOfferConfirm": "Restore locally",
+  "manualCustodyRestoreOfferDecline": "Keep editing"
 }

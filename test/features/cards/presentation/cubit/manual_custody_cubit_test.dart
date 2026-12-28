@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/features/cards/domain/entities/manual_custody.dart';
@@ -39,6 +41,10 @@ void main() {
       expect(cubit.state.firstDay, isNull);
       expect(cubit.state.finalDate, isNull);
       expect(cubit.state.destination, DeliveryDestination.customer);
+      expect(cubit.state.hasAppointment, isFalse);
+      expect(cubit.state.appointmentDate, isNull);
+      expect(cubit.state.appointmentSource, AppointmentSource.customer);
+      expect(cubit.state.restoreOfferZip5, isNull);
       expect(cubit.state.bankNames, contains('QNB'));
       expect(cubit.state.cardTypes, contains('Debit'));
     },
@@ -277,4 +283,291 @@ void main() {
     }
     expect(cubit.state.phones.length, 3);
   });
+
+  test('turning Has appointment off clears date and source', () {
+    cubit
+      ..setHasAppointment(true)
+      ..setAppointmentDate(DateTime(2026, 12, 28))
+      ..setAppointmentSource(AppointmentSource.supervisor);
+    expect(cubit.state.hasAppointment, isTrue);
+    expect(cubit.state.appointmentDate, DateTime(2026, 12, 28));
+    expect(cubit.state.appointmentSource, AppointmentSource.supervisor);
+
+    cubit.setHasAppointment(false);
+    expect(cubit.state.hasAppointment, isFalse);
+    expect(cubit.state.appointmentDate, isNull);
+    expect(cubit.state.appointmentSource, AppointmentSource.customer);
+  });
+
+  test(
+    'requires an appointment date when enabled and saves a past date',
+    () async {
+      fillValidCustomerForm();
+      cubit.setHasAppointment(true);
+
+      await cubit.save(runnerCode: 'X25');
+      expect(cubit.state.status, ManualCustodyStatus.validationError);
+      expect(
+        cubit.state.errorFor(ManualCardField.appointmentDate),
+        ManualCustodyValidationReason.missingAppointmentDate,
+      );
+      expect(repo.applyCallCount, 0);
+      expect(cubit.state.customerName, 'Customer Name');
+
+      cubit.setAppointmentDate(DateTime(2026, 12, 24));
+      await cubit.save(runnerCode: 'X25');
+      expect(cubit.state.status, ManualCustodyStatus.success);
+      final appointment = repo.lastApplyCard!.appointment;
+      expect(appointment, isNotNull);
+      expect(appointment!.appointmentDate, DateTime(2026, 12, 24));
+      expect(repo.applyCallCount, 1);
+    },
+  );
+
+  test('saves a manual appointment with default customer source', () async {
+    fillValidCustomerForm();
+    cubit
+      ..setHasAppointment(true)
+      ..setAppointmentDate(DateTime(2026, 12, 25));
+
+    await cubit.save(runnerCode: 'X25');
+
+    expect(cubit.state.status, ManualCustodyStatus.success);
+    final appointment = repo.lastApplyCard!.appointment;
+    expect(appointment, isNotNull);
+    expect(appointment!.appointmentDate, DateTime(2026, 12, 25));
+    expect(appointment.source, AppointmentSource.customer);
+    expect(cubit.state.hasAppointment, isFalse);
+    expect(cubit.state.appointmentDate, isNull);
+    expect(cubit.state.appointmentSource, AppointmentSource.customer);
+  });
+
+  test(
+    'saves supervisor appointment source and resets appointment fields',
+    () async {
+      fillValidCustomerForm();
+      cubit
+        ..setHasAppointment(true)
+        ..setAppointmentDate(DateTime(2026, 12, 30))
+        ..setAppointmentSource(AppointmentSource.supervisor);
+
+      await cubit.save(runnerCode: 'X25');
+
+      expect(cubit.state.status, ManualCustodyStatus.success);
+      final appointment = repo.lastApplyCard!.appointment!;
+      expect(appointment.appointmentDate, DateTime(2026, 12, 30));
+      expect(appointment.source, AppointmentSource.supervisor);
+      expect(cubit.state.hasAppointment, isFalse);
+      expect(cubit.state.appointmentDate, isNull);
+      expect(cubit.state.appointmentSource, AppointmentSource.customer);
+    },
+  );
+
+  test('never sends appointment values when the switch is off', () async {
+    fillValidCustomerForm();
+    cubit
+      ..setHasAppointment(true)
+      ..setAppointmentDate(DateTime(2026, 12, 30))
+      ..setAppointmentSource(AppointmentSource.supervisor)
+      ..setHasAppointment(false);
+
+    await cubit.save(runnerCode: 'X25');
+
+    expect(cubit.state.status, ManualCustodyStatus.success);
+    expect(repo.lastApplyCard!.appointment, isNull);
+  });
+
+  test(
+    'offers local restore for a removed ZIP5 without requiring the full form',
+    () async {
+      repo.manualInZipStatus = ManualInZipStatus.restoreRequired;
+      cubit.setZip5Input(' ab12c');
+
+      await cubit.save(runnerCode: 'X25');
+
+      expect(cubit.state.status, ManualCustodyStatus.editing);
+      expect(cubit.state.restoreOfferZip5, 'AB12C');
+      expect(cubit.state.zip5Input, ' ab12c');
+      expect(repo.applyCallCount, 0);
+      expect(repo.lastLookupZip, ' ab12c');
+    },
+  );
+
+  test('declining restore writes nothing and keeps typed values', () async {
+    repo.manualInZipStatus = ManualInZipStatus.restoreRequired;
+    fillValidCustomerForm();
+    await cubit.save(runnerCode: 'X25');
+    expect(cubit.state.restoreOfferZip5, 'AB12C');
+
+    cubit.declineRestore();
+
+    expect(cubit.state.status, ManualCustodyStatus.editing);
+    expect(cubit.state.restoreOfferZip5, isNull);
+    expect(cubit.state.zip5Input, 'ab12c');
+    expect(cubit.state.customerName, 'Customer Name');
+    expect(cubit.state.address, 'Some street');
+    expect(repo.applyCallCount, 0);
+  });
+
+  test(
+    'confirming restore reuses RESTORE without card data and resets the form',
+    () async {
+      repo.manualInZipStatus = ManualInZipStatus.restoreRequired;
+      fillValidCustomerForm();
+      cubit
+        ..setHasAppointment(true)
+        ..setAppointmentDate(DateTime(2026, 12, 30))
+        ..setAppointmentSource(AppointmentSource.supervisor);
+      await cubit.save(runnerCode: 'X25');
+      expect(cubit.state.restoreOfferZip5, 'AB12C');
+      expect(repo.applyCallCount, 0);
+
+      await cubit.confirmRestore();
+
+      expect(cubit.state.status, ManualCustodyStatus.success);
+      expect(cubit.state.result!.action, ManualCustodyAction.restoreRemoved);
+      expect(repo.lastApplyAction, ManualCustodyAction.restoreRemoved);
+      expect(repo.lastApplyInput, 'AB12C');
+      expect(repo.lastApplyCard, isNull);
+      expect(cubit.state.restoreOfferZip5, isNull);
+      expect(cubit.state.zip5Input, isEmpty);
+      expect(cubit.state.customerName, isEmpty);
+      expect(cubit.state.address, isEmpty);
+      expect(cubit.state.hasAppointment, isFalse);
+      expect(cubit.state.appointmentDate, isNull);
+      expect(cubit.state.appointmentSource, AppointmentSource.customer);
+    },
+  );
+
+  test(
+    'stale restore confirmation keeps typed values and reports failure',
+    () async {
+      repo.manualInZipStatus = ManualInZipStatus.restoreRequired;
+      fillValidCustomerForm();
+      cubit
+        ..setHasAppointment(true)
+        ..setAppointmentDate(DateTime(2026, 12, 30));
+      await cubit.save(runnerCode: 'X25');
+
+      repo.applyResult = const ManualCustodyResult(
+        action: ManualCustodyAction.restoreRemoved,
+        items: [
+          ManualCustodyItem(
+            rawZip5: 'AB12C',
+            normalizedZip5: 'AB12C',
+            status: ManualCustodyItemStatus.notRemoved,
+          ),
+        ],
+      );
+      await cubit.confirmRestore();
+
+      expect(cubit.state.status, ManualCustodyStatus.failure);
+      expect(cubit.state.restoreOfferZip5, isNull);
+      expect(cubit.state.zip5Input, 'ab12c');
+      expect(cubit.state.customerName, 'Customer Name');
+      expect(cubit.state.hasAppointment, isTrue);
+      expect(cubit.state.appointmentDate, DateTime(2026, 12, 30));
+    },
+  );
+
+  test(
+    'thrown stale restoration error during confirm reports failure and keeps values',
+    () async {
+      repo.manualInZipStatus = ManualInZipStatus.restoreRequired;
+      fillValidCustomerForm();
+      await cubit.save(runnerCode: 'X25');
+
+      repo.applyError = const ManualCustodyStaleStateException();
+      await cubit.confirmRestore();
+
+      expect(cubit.state.status, ManualCustodyStatus.failure);
+      expect(cubit.state.restoreOfferZip5, isNull);
+      expect(cubit.state.zip5Input, 'ab12c');
+      expect(cubit.state.customerName, 'Customer Name');
+    },
+  );
+
+  test('active ZIP5 is blocked as duplicate before the full form', () async {
+    repo.manualInZipStatus = ManualInZipStatus.alreadyExists;
+    cubit.setZip5Input('ab12c');
+
+    await cubit.save(runnerCode: 'X25');
+
+    expect(cubit.state.status, ManualCustodyStatus.validationError);
+    expect(
+      cubit.state.errorFor(ManualCardField.zip5),
+      ManualCustodyValidationReason.duplicateZip5,
+    );
+    expect(cubit.state.zip5Input, 'ab12c');
+    expect(repo.applyCallCount, 0);
+  });
+
+  test('lookup failure reports failure and keeps typed values', () async {
+    repo.lookupError = StateError('db error');
+    fillValidCustomerForm();
+
+    await cubit.save(runnerCode: 'X25');
+
+    expect(cubit.state.status, ManualCustodyStatus.failure);
+    expect(cubit.state.zip5Input, 'ab12c');
+    expect(cubit.state.customerName, 'Customer Name');
+    expect(repo.applyCallCount, 0);
+  });
+
+  test(
+    'locks the form and blocks resubmission while ZIP5 lookup is in flight',
+    () async {
+      final lookup = Completer<ManualInZipStatus>();
+      repo.lookupCompleter = lookup;
+      fillValidCustomerForm();
+      final before = cubit.state;
+
+      final saving = cubit.save(runnerCode: 'X25');
+      expect(cubit.state.status, ManualCustodyStatus.committing);
+      expect(cubit.state.isSaving, isTrue);
+
+      cubit
+        ..setZip5Input('ZZ999')
+        ..setCustomerName('Changed')
+        ..setBankName('CIB')
+        ..setCardType('Credit')
+        ..setDestination(DeliveryDestination.bankBranch)
+        ..setAddress('Changed address')
+        ..addPhone()
+        ..updatePhone(0, '01111111111')
+        ..removePhone(0)
+        ..setFirstDay(DateTime(2026, 12, 19))
+        ..setCustodyStart(DateTime(2026, 12, 21))
+        ..setFinalDate(DateTime(2026, 12, 31))
+        ..clearFinalDate()
+        ..setHasAppointment(true)
+        ..setAppointmentDate(DateTime(2026, 12, 29))
+        ..setAppointmentSource(AppointmentSource.supervisor)
+        ..setAction(ManualCustodyAction.removeFromCustody);
+      await cubit.save(runnerCode: 'X25');
+
+      expect(cubit.state.zip5Input, before.zip5Input);
+      expect(cubit.state.customerName, before.customerName);
+      expect(cubit.state.bankName, before.bankName);
+      expect(cubit.state.cardType, before.cardType);
+      expect(cubit.state.destination, before.destination);
+      expect(cubit.state.address, before.address);
+      expect(cubit.state.phones, before.phones);
+      expect(cubit.state.firstDay, before.firstDay);
+      expect(cubit.state.custodyStart, before.custodyStart);
+      expect(cubit.state.finalDate, before.finalDate);
+      expect(cubit.state.hasAppointment, before.hasAppointment);
+      expect(cubit.state.action, before.action);
+      expect(repo.lookupCallCount, 1);
+      expect(repo.applyCallCount, 0);
+
+      lookup.complete(ManualInZipStatus.available);
+      await saving;
+
+      expect(cubit.state.status, ManualCustodyStatus.success);
+      expect(repo.lookupCallCount, 1);
+      expect(repo.applyCallCount, 1);
+      expect(repo.lastApplyCard!.rawZip5, 'AB12C');
+    },
+  );
 }
