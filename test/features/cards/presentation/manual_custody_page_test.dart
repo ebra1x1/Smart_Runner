@@ -270,6 +270,47 @@ void main() {
     );
   });
 
+  testWidgets(
+    'allows typing international phone forms and blocks a fourth phone',
+    (tester) async {
+      final repo = FakeManualCustodyRepository();
+      await openPage(tester, repo, preferences: configuredPreferences());
+
+      final phoneField = find.widgetWithText(
+        TextField,
+        en.manualCustodyPhoneLabel(1),
+      );
+      await scrollTo(tester, phoneField);
+      await tester.enterText(phoneField, '+20 100-123-4567');
+      expect(
+        tester.widget<TextField>(phoneField).controller!.text,
+        '+20 100-123-4567',
+      );
+      await tester.enterText(phoneField, '00201001234567');
+      expect(
+        tester.widget<TextField>(phoneField).controller!.text,
+        '00201001234567',
+      );
+
+      final addPhone = find.text(en.phoneAdd);
+      await scrollTo(tester, addPhone);
+      await tester.tap(addPhone);
+      await tester.pumpAndSettle();
+      await tester.tap(addPhone);
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(TextField, en.manualCustodyPhoneLabel(3)),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, en.phoneAdd))
+            .onPressed,
+        isNull,
+      );
+    },
+  );
+
   testWidgets('clears manual IN fields after a successful save', (
     tester,
   ) async {
@@ -422,7 +463,6 @@ void main() {
 
     expect(find.byType(ManualCustodyPage), findsOneWidget);
     expect(appBarTitle(ar.titleManualCustody), findsOneWidget);
-    expect(find.text(ar.manualCustodyLocalOnly), findsOneWidget);
     expect(
       Directionality.of(tester.element(find.byType(ManualCustodyPage))),
       TextDirection.rtl,

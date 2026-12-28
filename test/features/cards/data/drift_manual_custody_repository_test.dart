@@ -192,6 +192,29 @@ void main() {
       },
     );
 
+    test('saves normalized local numbers in CardPhones', () async {
+      await repository.apply(
+        action: ManualCustodyAction.addToCustody,
+        zip5Input: 'AB12C',
+        custodyStart: sorDate,
+        card: cardInput(
+          phones: const ['+20 100-123-4567', '(02) 1234-5678', '31234567'],
+        ),
+      );
+
+      final card = await db.cardsDao.findByZip5('AB12C');
+      final savedPhones =
+          await (db.select(db.cardPhones)
+                ..where((p) => p.cardId.equals(card!.id))
+                ..orderBy([(p) => OrderingTerm.asc(p.id)]))
+              .get();
+      expect(savedPhones.map((p) => p.phone).toList(), [
+        '01001234567',
+        '0212345678',
+        '031234567',
+      ]);
+    });
+
     test('rolls back card insert if inserting a phone fails', () async {
       await db.customStatement(
         'CREATE TRIGGER fail_card_phones '

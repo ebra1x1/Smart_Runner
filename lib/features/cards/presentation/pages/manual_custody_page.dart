@@ -244,8 +244,6 @@ class _ManualCustodyViewState extends State<_ManualCustodyView> {
               child: ListView(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 children: [
-                  _LocalOnlyNotice(message: l10n.manualCustodyLocalOnly),
-                  const SizedBox(height: AppSpacing.md),
                   SegmentedButton<ManualCustodyAction>(
                     showSelectedIcon: false,
                     segments: [
@@ -673,11 +671,9 @@ class _AddCardFormFields extends StatelessWidget {
                   controller: phoneControllers[i],
                   onChanged: (value) => cubit.updatePhone(i, value),
                   keyboardType: TextInputType.phone,
+                  maxLength: 13,
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s\-()]')),
-                    LengthLimitingTextInputFormatter(
-                      manualCustodyPhoneMaxRawLength,
-                    ),
                   ],
                   textDirection: TextDirection.ltr,
                   textInputAction: TextInputAction.next,
@@ -736,23 +732,7 @@ class _AddCardFormFields extends StatelessWidget {
           onClear: state.finalDate == null ? null : cubit.clearFinalDate,
         ),
         const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            Expanded(child: Text(l10n.labelRunner)),
-            Flexible(
-              child: Text(
-                runnerCode ?? l10n.importNotConfigured,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: runnerCode == null
-                      ? Theme.of(context).colorScheme.error
-                      : null,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
+
         if (errorText(ManualCardField.runnerCode) != null)
           _ErrorText(message: errorText(ManualCardField.runnerCode)!),
       ],
@@ -807,33 +787,6 @@ class _DatePickerField extends StatelessWidget {
           valueText,
           textDirection: TextDirection.ltr,
           style: Theme.of(context).textTheme.bodyLarge,
-        ),
-      ),
-    );
-  }
-}
-
-class _LocalOnlyNotice extends StatelessWidget {
-  const _LocalOnlyNotice({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.info_outline,
-              size: 18,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(child: Text(message)),
-          ],
         ),
       ),
     );

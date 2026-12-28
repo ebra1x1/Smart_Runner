@@ -294,7 +294,7 @@
   "manualCustodyMissingAddress": "أدخل عنوان العميل.",
   "manualCustodyMissingPhone": "أدخل رقم هاتف واحد على الأقل.",
   "manualCustodyInvalidPhone": "أدخل رقم هاتف محمول (010/011/012/015) أو أرضي مصري .",
-  "manualCustodyTooManyPhones": "يمكنك إضافة حتى 3 أرقام هاتف.",
+  "manualCustodyTooManyPhones": "يمكنك إضافة 3 أرقام هاتف كحد أقصى.",
   "manualCustodyCustomerNameTooLong": "الاسم طويل جداً.",
   "manualCustodyAddressTooLong": "العنوان طويل جداً.",
   "manualCustodyLookupNameTooLong": "يجب ألا يتجاوز الاسم 50 حرفًا.",

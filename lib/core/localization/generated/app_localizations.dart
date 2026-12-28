@@ -1682,7 +1682,7 @@ abstract class AppLocalizations {
   /// No description provided for @manualCustodyTooManyPhones.
   ///
   /// In en, this message translates to:
-  /// **'You can add up to 5 phone numbers.'**
+  /// **'You can add up to 3 phone numbers.'**
   String get manualCustodyTooManyPhones;
 
   /// No description provided for @manualCustodyCustomerNameTooLong.

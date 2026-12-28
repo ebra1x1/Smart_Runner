@@ -851,7 +851,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter a valid Egyptian mobile (010/011/012/015) or landline number.';
 
   @override
-  String get manualCustodyTooManyPhones => 'You can add up to 5 phone numbers.';
+  String get manualCustodyTooManyPhones => 'You can add up to 3 phone numbers.';
 
   @override
   String get manualCustodyCustomerNameTooLong =>

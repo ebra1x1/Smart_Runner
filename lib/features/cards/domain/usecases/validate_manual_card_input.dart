@@ -5,13 +5,16 @@ const int manualCustodyCustomerNameMaxLength = 100;
 const int manualCustodyAddressMaxLength = 300;
 const int manualCustodyLookupNameMaxLength = 50;
 const int manualCustodyMaxPhones = 3;
-const int manualCustodyPhoneMaxRawLength = 11;
 
 final RegExp _manualZip5Pattern = RegExp(r'^[A-Z0-9]{5}$');
 final RegExp _phoneAllowedCharacters = RegExp(r'^[0-9+\s\-()]+$');
 final RegExp _phoneSeparators = RegExp(r'[\s\-()]');
 final RegExp _egyptianLocalPhonePattern = RegExp(
-  r'^(?:01[0125]\d{8}|(?:02\d{8}|03\d{7}|(?:13|15|40|45|46|47|48|50|55|57|62|64|65|66|68|69|82|84|86|88|92|93|95|96|97)\d{7}))$',
+  r'^(?:01[0125]\d{8}|02\d{8}|03\d{7}|0(?:13|15|40|45|46|47|48|50|55|57|62|64|65|66|68|69|82|84|86|88|92|93|95|96|97)\d{7})$',
+);
+final RegExp _egyptianLocalWithoutZeroPattern = RegExp(r'^(?:2\d{8}|3\d{7})$');
+final RegExp _egyptianNationalPhonePattern = RegExp(
+  r'^(?:1[0125]\d{8}|2\d{8}|3\d{7}|(?:13|15|40|45|46|47|48|50|55|57|62|64|65|66|68|69|82|84|86|88|92|93|95|96|97)\d{7})$',
 );
 
 DateTime _dateOnly(DateTime value) =>
@@ -20,21 +23,38 @@ DateTime _dateOnly(DateTime value) =>
 /// Normalizes an Egyptian mobile or landline number to its local `0...` form.
 ///
 /// Accepts local numbers, `+20` and `0020` international forms, optional
-/// spaces, hyphens and parentheses. Returns `null` for blank or invalid input.
+/// spaces, hyphens and parentheses. `02` and `03` landlines may omit the
+/// leading `0`; all other area codes require it. Length is checked after
+/// removing separators and the country prefix. Returns `null` for blank or
+/// invalid input.
 String? normalizeEgyptianPhone(String rawPhone) {
   final trimmed = rawPhone.trim();
-  if (trimmed.isEmpty ||
-      trimmed.length > manualCustodyPhoneMaxRawLength ||
-      !_phoneAllowedCharacters.hasMatch(trimmed)) {
+  if (trimmed.isEmpty || !_phoneAllowedCharacters.hasMatch(trimmed)) {
     return null;
   }
-  var digits = trimmed.replaceAll(_phoneSeparators, '');
-  if (digits.startsWith('+20')) {
-    digits = '0${digits.substring(3)}';
-  } else if (digits.startsWith('0020')) {
-    digits = '0${digits.substring(4)}';
+  final compact = trimmed.replaceAll(_phoneSeparators, '');
+  final String national;
+  final bool hasCountryPrefix;
+  if (compact.startsWith('+20')) {
+    national = compact.substring(3);
+    hasCountryPrefix = true;
+  } else if (compact.startsWith('0020')) {
+    national = compact.substring(4);
+    hasCountryPrefix = true;
+  } else {
+    national = compact;
+    hasCountryPrefix = false;
   }
-  return _egyptianLocalPhonePattern.hasMatch(digits) ? digits : null;
+  if (hasCountryPrefix) {
+    return _egyptianNationalPhonePattern.hasMatch(national)
+        ? '0$national'
+        : null;
+  }
+  if (_egyptianLocalPhonePattern.hasMatch(national)) return national;
+  if (_egyptianLocalWithoutZeroPattern.hasMatch(national)) {
+    return '0$national';
+  }
+  return null;
 }
 
 /// Validates the R6 manual IN card form fields (FR-095, FR-096, FR-099, EC-44).

@@ -164,3 +164,11 @@ Each requirement has a unique ID. Status labels: see [BUSINESS_OVERVIEW.md](BUSI
 | FR-097 | Manual add supports an optional "Has appointment" switch which when on requires a date, uses the card address by default, records source (customer or supervisor, defaulting to customer), and is mandatory by default. | CONFIRMED (R6) | — |
 | FR-098 | Support transfer-out of one or more cards from custody without marking them delivered or returned, prompting for the receiving distributor code, keeping the card and its history as a local record. | CONFIRMED (R6) | — |
 | FR-099 | Manual IN is a single-card form; pasting ZIP5 codes is restricted to OUT (asking for receiving distributor code) and RESTORE. | CONFIRMED (R6) | — |
+
+## 17. Added 2026-12-28
+| ID | Requirement | Status | Blocked by |
+|---|---|---|---|
+| FR-100 | Phone numbers must be Egyptian numbers only, with at most 3 phone numbers per card. | CONFIRMED (2026-12-28) | — |
+| FR-101 | The bank name list includes BARAKA and SAIB. | CONFIRMED (2026-12-28) | — |
+| FR-102 | Bulk OUT / RESTORE ZIP5 input is limited to 500 codes / 4,000 characters. | PROPOSED | — |
+| FR-103 | Manual entry text limits: customer name 100 characters, address 300 characters, new lookup names 50 characters. | PROPOSED | — |

@@ -848,7 +848,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'أدخل رقم هاتف محمول (010/011/012/015) أو أرضي مصري .';
 
   @override
-  String get manualCustodyTooManyPhones => 'يمكنك إضافة حتى 3 أرقام هاتف.';
+  String get manualCustodyTooManyPhones => 'يمكنك إضافة 3 أرقام هاتف كحد أقصى.';
 
   @override
   String get manualCustodyCustomerNameTooLong => 'الاسم طويل جداً.';

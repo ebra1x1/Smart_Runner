@@ -224,6 +224,25 @@ void main() {
     expect(repo.lastApplyCard!.phones, ['01001234567']);
   });
 
+  test('normalizes local landlines and accepts a third phone', () async {
+    fillValidCustomerForm();
+    cubit
+      ..updatePhone(0, '31234567')
+      ..addPhone()
+      ..updatePhone(1, '(02) 1234-5678')
+      ..addPhone()
+      ..updatePhone(2, '0401234567');
+
+    await cubit.save(runnerCode: 'X25');
+
+    expect(cubit.state.status, ManualCustodyStatus.success);
+    expect(repo.lastApplyCard!.phones, [
+      '031234567',
+      '0212345678',
+      '0401234567',
+    ]);
+  });
+
   test(
     'clears all IN fields after success while keeping lookups and result',
     () async {
@@ -252,10 +271,10 @@ void main() {
     },
   );
 
-  test('caps phone rows at 5', () {
+  test('caps phone rows at 3', () {
     for (var i = 0; i < 10; i++) {
       cubit.addPhone();
     }
-    expect(cubit.state.phones.length, 5);
+    expect(cubit.state.phones.length, 3);
   });
 }

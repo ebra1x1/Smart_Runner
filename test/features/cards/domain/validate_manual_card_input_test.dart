@@ -35,13 +35,31 @@ void main() {
   );
 
   test('accepts valid Egyptian mobile and landline phone formats', () {
-    expect(validate(phones: const ['01012345678']), isEmpty);
-    expect(validate(phones: const ['+20 100-123-4567']), isEmpty);
-    expect(validate(phones: const ['00201001234567']), isEmpty);
-    expect(validate(phones: const ['0212345678']), isEmpty);
-    expect(validate(phones: const ['0461234567']), isEmpty);
+    for (final phone in const [
+      '01012345678',
+      '01112345678',
+      '01212345678',
+      '01512345678',
+      '0212345678',
+      '212345678',
+      '031234567',
+      '31234567',
+      '0401234567',
+      '0461234567',
+      '+20 100-123-4567',
+      '00201001234567',
+      '+20 2 1234 5678',
+      '0020 3 123 4567',
+      '+20 40 123 4567',
+      '(02) 1234-5678',
+      '010-1234-5678',
+    ]) {
+      expect(validate(phones: [phone]), isEmpty, reason: phone);
+    }
     expect(
-      validate(phones: const ['01012345678', '   ', '01100000002']),
+      validate(
+        phones: const ['01012345678', '   ', '01100000002', '0401234567'],
+      ),
       isEmpty,
     );
   });
@@ -58,6 +76,11 @@ void main() {
       '010/ext 44',
       '+20 100-123',
       '0123456789',
+      '1012345678',
+      '401234567',
+      '04012345678',
+      '021234567',
+      '03123456',
     ]) {
       expect(
         validate(phones: [phone])[ManualCardField.phones],
@@ -87,9 +110,10 @@ void main() {
       ManualCustodyValidationReason.addressTooLong,
     );
     expect(
-      validate(phones: List.filled(6, '01012345678'))[ManualCardField.phones],
+      validate(phones: List.filled(4, '01012345678'))[ManualCardField.phones],
       ManualCustodyValidationReason.tooManyPhones,
     );
+    expect(validate(phones: List.filled(3, '01012345678')), isEmpty);
     expect(
       validateLookupOptionName('a' * 51, existingNames: const []),
       ManualCustodyValidationReason.lookupNameTooLong,
@@ -100,6 +124,19 @@ void main() {
     expect(normalizeEgyptianPhone(' +20 100-123-4567 '), '01001234567');
     expect(normalizeEgyptianPhone('00201212345678'), '01212345678');
     expect(normalizeEgyptianPhone('02 1234 5678'), '0212345678');
+    expect(normalizeEgyptianPhone('(02) 1234-5678'), '0212345678');
+    expect(normalizeEgyptianPhone('212345678'), '0212345678');
+    expect(normalizeEgyptianPhone('031234567'), '031234567');
+    expect(normalizeEgyptianPhone('31234567'), '031234567');
+    expect(normalizeEgyptianPhone('0401234567'), '0401234567');
+    expect(normalizeEgyptianPhone('+20 (100) 123-4567'), '01001234567');
+    expect(normalizeEgyptianPhone('0020 100 123 4567'), '01001234567');
+    expect(normalizeEgyptianPhone('+20 2 1234 5678'), '0212345678');
+    expect(normalizeEgyptianPhone('0020 3 123 4567'), '031234567');
+    expect(normalizeEgyptianPhone('+20 40 123 4567'), '0401234567');
+    expect(normalizeEgyptianPhone('0020 40 123 4567'), '0401234567');
+    expect(normalizeEgyptianPhone('401234567'), isNull);
+    expect(normalizeEgyptianPhone('1012345678'), isNull);
     expect(normalizeEgyptianPhone('123456789'), isNull);
     expect(normalizeEgyptianPhone('   '), isNull);
   });

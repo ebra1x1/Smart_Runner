@@ -297,7 +297,7 @@
   "manualCustodyMissingAddress": "Enter the customer address.",
   "manualCustodyMissingPhone": "Enter at least one phone number.",
   "manualCustodyInvalidPhone": "Enter a valid Egyptian mobile (010/011/012/015) or landline number.",
-  "manualCustodyTooManyPhones": "You can add up to 5 phone numbers.",
+  "manualCustodyTooManyPhones": "You can add up to 3 phone numbers.",
   "manualCustodyCustomerNameTooLong": "Customer name must be 100 characters or fewer.",
   "manualCustodyAddressTooLong": "Address must be 300 characters or fewer.",
   "manualCustodyLookupNameTooLong": "Name must be 50 characters or fewer.",

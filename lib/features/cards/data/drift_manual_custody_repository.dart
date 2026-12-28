@@ -196,7 +196,10 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
                   );
             final bankName = manual.bankName.trim();
             final cardType = manual.cardType.trim();
-            final phones = manual.nonEmptyPhones;
+            final phones = [
+              for (final phone in manual.nonEmptyPhones)
+                normalizeEgyptianPhone(phone)!,
+            ];
             for (final item in eligible) {
               final cardId = await _db.cardsDao.addManualCard(
                 zip5Raw: item.rawZip5,
