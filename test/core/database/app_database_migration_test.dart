@@ -10,7 +10,7 @@ import 'v6_migration_fixture.dart' as v6_fixture;
 
 void main() {
   test(
-    'schema v6 to v8 preserves records and adds restoration history',
+    'schema v6 to v9 preserves records and adds restoration history',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'smart_runner_migration_',
@@ -100,11 +100,11 @@ void main() {
     },
   );
 
-  test('fresh database initializes at schema v8', () async {
+  test('fresh database initializes at schema v9', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
 
-    expect(database.schemaVersion, 8);
+    expect(database.schemaVersion, 9);
     await database.customStatement(
       'INSERT INTO card_restoration_histories(card_id) '
       'SELECT id FROM cards LIMIT 0',
@@ -132,11 +132,14 @@ void main() {
           .insert(CardTypeOptionsCompanion.insert(name: 'DEBIT')),
       throwsA(anything),
     );
-    expect(await database.select(database.bankNameOptions).get(), hasLength(8));
+    expect(
+      await database.select(database.bankNameOptions).get(),
+      hasLength(AppDatabase.bankNameSeeds.length),
+    );
     expect(await database.select(database.cardTypeOptions).get(), hasLength(3));
   });
 
-  test('schema v7 to v8 preserves cards and seeds lookups', () async {
+  test('schema v7 to v9 preserves cards and seeds lookups', () async {
     final directory = await Directory.systemTemp.createTemp(
       'smart_runner_migration_',
     );
@@ -251,7 +254,39 @@ void main() {
   });
 
   test(
-    'schema v5 to v8 preserves records and leaves old snapshots null',
+    'schema v8 to v9 adds new seeded banks and preserves existing options',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'smart_runner_migration_',
+      );
+      final file = File('${directory.path}/migration.sqlite');
+      addTearDown(() => directory.delete(recursive: true));
+
+      final v8 = AppDatabase(NativeDatabase(file));
+      await v8.customStatement(
+        "DELETE FROM bank_name_options WHERE name IN ('BARAKA', 'SAIB')",
+      );
+      await v8.customStatement(
+        "INSERT INTO bank_name_options(name) VALUES ('Custom Bank')",
+      );
+      await v8.customStatement('PRAGMA user_version = 8');
+      await v8.close();
+
+      final migrated = AppDatabase(NativeDatabase(file));
+      addTearDown(migrated.close);
+
+      final banks = await migrated.select(migrated.bankNameOptions).get();
+      final names = banks.map((option) => option.name).toList();
+      expect(names, containsAll(AppDatabase.bankNameSeeds));
+      expect(names, contains('Custom Bank'));
+
+      final types = await migrated.select(migrated.cardTypeOptions).get();
+      expect(types.map((option) => option.name), AppDatabase.cardTypeSeeds);
+    },
+  );
+
+  test(
+    'schema v5 to v9 preserves records and leaves old snapshots null',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'smart_runner_migration_',
@@ -339,7 +374,7 @@ void main() {
 
   for (var version = 1; version <= 4; version++) {
     final legacyVersion = version;
-    test('schema v$legacyVersion to v8 preserves an existing card', () async {
+    test('schema v$legacyVersion to v9 preserves an existing card', () async {
       final directory = await Directory.systemTemp.createTemp(
         'smart_runner_legacy_',
       );
@@ -427,7 +462,7 @@ void main() {
   }
 }
 
-/// Drops everything introduced after [version] from a freshly created v8
+/// Drops everything introduced after [version] from a freshly created current
 /// database and sets `user_version` so the next open upgrades through the real
 /// `onUpgrade` path.
 Future<void> _shapeAsVersion(AppDatabase database, int version) async {

@@ -45,59 +45,103 @@ void main() {
         ),
       );
 
-  final start = DateTime(2026, 12, 20);
+  final firstDay = DateTime(2026, 12, 18);
+  final sorDate = DateTime(2026, 12, 20);
+  final finalDate = DateTime(2026, 12, 30);
 
   ManualCardInput cardInput({
     String rawZip5 = 'ab12c',
     String customerName = 'Customer Name',
-    String cardType = 'CIB',
+    String bankName = 'QNB',
+    String cardType = 'Debit',
     String runnerCode = 'X25',
-    String? address,
+    String? address = '12 Nile Street',
+    List<String> phones = const ['01000000001', '01100000002'],
     DeliveryDestination destination = DeliveryDestination.customer,
+    DateTime? first,
+    DateTime? custodyStart,
+    DateTime? finalDt,
   }) => ManualCardInput(
     rawZip5: rawZip5,
     normalizedZip5: rawZip5.toUpperCase(),
     customerName: customerName,
+    bankName: bankName,
     cardType: cardType,
     destination: destination,
     runnerCode: runnerCode,
-    custodyStart: start,
+    firstDay: first ?? firstDay,
+    custodyStart: custodyStart ?? sorDate,
+    finalDate: finalDt,
     address: address,
+    phones: phones,
   );
+
+  group('lookup options', () {
+    test(
+      'loads seeded options and adds new bank/type rejecting blanks and duplicates',
+      () async {
+        final banks = await repository.loadBankNames();
+        final types = await repository.loadCardTypes();
+        expect(banks, containsAll(['QNB', 'CIB', 'NBE']));
+        expect(types, containsAll(['Credit', 'Debit', 'Prepaid']));
+
+        final addedBank = await repository.addBankName('  HSBC  ');
+        expect(addedBank, 'HSBC');
+        expect(await repository.loadBankNames(), contains('HSBC'));
+
+        final addedType = await repository.addCardType('  Platinum ');
+        expect(addedType, 'Platinum');
+        expect(await repository.loadCardTypes(), contains('Platinum'));
+
+        Future<void> expectReason(
+          ManualCustodyValidationReason reason,
+          Future<void> Function() action,
+        ) => expectLater(
+          action(),
+          throwsA(
+            isA<ManualCustodyValidationException>().having(
+              (e) => e.reason,
+              'reason',
+              reason,
+            ),
+          ),
+        );
+
+        await expectReason(
+          ManualCustodyValidationReason.emptyLookupName,
+          () => repository.addBankName('   '),
+        );
+        await expectReason(
+          ManualCustodyValidationReason.duplicateLookupName,
+          () => repository.addBankName(' hsbc '),
+        );
+        await expectReason(
+          ManualCustodyValidationReason.emptyLookupName,
+          () => repository.addCardType(''),
+        );
+        await expectReason(
+          ManualCustodyValidationReason.duplicateLookupName,
+          () => repository.addCardType('DEBIT'),
+        );
+      },
+    );
+  });
 
   group('IN (add to custody)', () {
     test(
-      'adds a valid new manual card with all distributor-entered data and skips duplicates',
+      'atomically saves card fields and CardPhones while leaving receiving null',
       () async {
         await insertCard('BB222');
-
-        final preview = await repository.preview(
-          action: ManualCustodyAction.addToCustody,
-          zip5Input: 'ab12c',
-          custodyStart: start,
-          card: cardInput(address: '12 Nile Street'),
-        );
-        expect(preview.eligibleCount, 1);
-        expect(preview.items.map((i) => i.status).toList(), [
-          ManualCustodyItemStatus.created,
-        ]);
-
-        final previewDuplicate = await repository.preview(
-          action: ManualCustodyAction.addToCustody,
-          zip5Input: 'BB222',
-          custodyStart: start,
-          card: cardInput(rawZip5: 'BB222'),
-        );
-        expect(
-          previewDuplicate.items.single.status,
-          ManualCustodyItemStatus.alreadyExists,
-        );
 
         final result = await repository.apply(
           action: ManualCustodyAction.addToCustody,
           zip5Input: 'ab12c',
-          custodyStart: start,
-          card: cardInput(address: '12 Nile Street'),
+          custodyStart: sorDate,
+          card: cardInput(
+            address: '12 Nile Street',
+            phones: const ['01000000001', '  ', '01100000002'],
+            finalDt: finalDate,
+          ),
         );
         expect(result.appliedCount, 1);
 
@@ -108,115 +152,191 @@ void main() {
         expect(ab.custodyStatus, CustodyStatus.inCustody);
         expect(ab.customerNameRaw, 'Customer Name');
         expect(ab.runnerRaw, 'X25');
-        expect(ab.issueTextRaw, 'CIB');
+        expect(ab.bankName, 'QNB');
+        expect(ab.cardType, 'Debit');
+        expect(ab.issueTextRaw, 'QNB Debit');
         expect(ab.companyAddressRaw, '12 Nile Street');
         expect(ab.destination, DeliveryDestination.customer);
         expect(ab.sorResultRaw, isNull);
         expect(ab.receiving, isNull);
-        expect(ab.finalDate, isNull);
+        expect(ab.receivingRaw, isNull);
+        expect(
+          (ab.firstDay!.year, ab.firstDay!.month, ab.firstDay!.day),
+          (firstDay.year, firstDay.month, firstDay.day),
+        );
+        expect(ab.firstDayRaw, '18/12/2026');
         expect(
           (ab.sorDate!.year, ab.sorDate!.month, ab.sorDate!.day),
-          (start.year, start.month, start.day),
+          (sorDate.year, sorDate.month, sorDate.day),
         );
         expect(ab.sorDateRaw, isNotNull);
-        expect((await db.select(db.cards).get()).length, 2);
+        expect(
+          (ab.finalDate!.year, ab.finalDate!.month, ab.finalDate!.day),
+          (finalDate.year, finalDate.month, finalDate.day),
+        );
+        expect(ab.finalRaw, '30/12/2026');
+
+        final savedPhones =
+            await (db.select(db.cardPhones)
+                  ..where((p) => p.cardId.equals(ab.id))
+                  ..orderBy([(p) => OrderingTerm.asc(p.id)]))
+                .get();
+        expect(savedPhones.map((p) => p.phone).toList(), [
+          '01000000001',
+          '01100000002',
+        ]);
+        expect(
+          savedPhones.every((p) => p.source == PhoneSource.manual),
+          isTrue,
+        );
       },
     );
 
-    test(
-      'IN stores the delivery destination and an empty optional address as null',
-      () async {
-        await repository.apply(
+    test('rolls back card insert if inserting a phone fails', () async {
+      await db.customStatement(
+        'CREATE TRIGGER fail_card_phones '
+        'BEFORE INSERT ON card_phones '
+        "BEGIN SELECT RAISE(FAIL, 'injected phone failure'); END;",
+      );
+
+      await expectLater(
+        repository.apply(
           action: ManualCustodyAction.addToCustody,
-          zip5Input: 'XY99Z',
-          custodyStart: start,
-          card: cardInput(
-            rawZip5: 'XY99Z',
-            address: '   ',
-            destination: DeliveryDestination.bankBranch,
-          ),
-        );
-        final card = await db.cardsDao.findByZip5('XY99Z');
-        expect(card!.destination, DeliveryDestination.bankBranch);
-        expect(card.companyAddressRaw, isNull);
-      },
-    );
+          zip5Input: 'AB12C',
+          custodyStart: sorDate,
+          card: cardInput(phones: const ['01000000001']),
+        ),
+        throwsA(isA<Exception>()),
+      );
 
-    test(
-      'rejects missing fields and future start date without writing',
-      () async {
-        Future<void> expectValidation(
-          ManualCustodyValidationReason reason,
-          Future<void> Function() action,
-        ) =>
-            expectLater(
-              action(),
-              throwsA(
-                isA<ManualCustodyValidationException>().having(
-                  (e) => e.reason,
-                  'reason',
-                  reason,
-                ),
-              ),
-            );
+      expect(await db.select(db.cards).get(), isEmpty);
+      expect(await db.select(db.cardPhones).get(), isEmpty);
+    });
 
-        await expectValidation(
-          ManualCustodyValidationReason.emptyInput,
-          () => repository.preview(
-            action: ManualCustodyAction.addToCustody,
-            zip5Input: '  ',
-            custodyStart: start,
-            card: cardInput(rawZip5: '  '),
+    test('bank branch allows empty address and zero phones', () async {
+      await repository.apply(
+        action: ManualCustodyAction.addToCustody,
+        zip5Input: 'XY99Z',
+        custodyStart: sorDate,
+        card: cardInput(
+          rawZip5: 'XY99Z',
+          address: '   ',
+          phones: const [],
+          destination: DeliveryDestination.bankBranch,
+        ),
+      );
+      final card = await db.cardsDao.findByZip5('XY99Z');
+      expect(card!.destination, DeliveryDestination.bankBranch);
+      expect(card.companyAddressRaw, isNull);
+      expect(card.finalDate, isNull);
+      expect(await db.select(db.cardPhones).get(), isEmpty);
+    });
+
+    test('rejects missing fields and invalid dates without writing', () async {
+      Future<void> expectValidation(
+        ManualCustodyValidationReason reason,
+        Future<void> Function() action,
+      ) => expectLater(
+        action(),
+        throwsA(
+          isA<ManualCustodyValidationException>().having(
+            (e) => e.reason,
+            'reason',
+            reason,
           ),
-        );
-        await expectValidation(
-          ManualCustodyValidationReason.missingStartDate,
-          () => repository.apply(
-            action: ManualCustodyAction.addToCustody,
-            zip5Input: 'AB12C',
-            custodyStart: null,
-            card: cardInput(),
-          ),
-        );
-        await expectValidation(
-          ManualCustodyValidationReason.futureStartDate,
-          () => repository.apply(
-            action: ManualCustodyAction.addToCustody,
-            zip5Input: 'AB12C',
-            custodyStart: DateTime(2026, 12, 26),
-            card: cardInput(),
-          ),
-        );
-        await expectValidation(
-          ManualCustodyValidationReason.missingCustomerName,
-          () => repository.preview(
-            action: ManualCustodyAction.addToCustody,
-            zip5Input: 'AB12C',
-            custodyStart: start,
-            card: cardInput(customerName: '  '),
-          ),
-        );
-        await expectValidation(
-          ManualCustodyValidationReason.missingCardType,
-          () => repository.preview(
-            action: ManualCustodyAction.addToCustody,
-            zip5Input: 'AB12C',
-            custodyStart: start,
-            card: cardInput(cardType: '  '),
-          ),
-        );
-        await expectValidation(
-          ManualCustodyValidationReason.missingRunnerCode,
-          () => repository.preview(
-            action: ManualCustodyAction.addToCustody,
-            zip5Input: 'AB12C',
-            custodyStart: start,
-            card: cardInput(runnerCode: '  '),
-          ),
-        );
-        expect(await db.select(db.cards).get(), isEmpty);
-      },
-    );
+        ),
+      );
+
+      await expectValidation(
+        ManualCustodyValidationReason.emptyInput,
+        () => repository.preview(
+          action: ManualCustodyAction.addToCustody,
+          zip5Input: '  ',
+          custodyStart: sorDate,
+          card: cardInput(rawZip5: '  '),
+        ),
+      );
+      await expectValidation(
+        ManualCustodyValidationReason.missingAddress,
+        () => repository.apply(
+          action: ManualCustodyAction.addToCustody,
+          zip5Input: 'AB12C',
+          custodyStart: sorDate,
+          card: cardInput(address: '   '),
+        ),
+      );
+      await expectValidation(
+        ManualCustodyValidationReason.missingPhone,
+        () => repository.apply(
+          action: ManualCustodyAction.addToCustody,
+          zip5Input: 'AB12C',
+          custodyStart: sorDate,
+          card: cardInput(phones: const []),
+        ),
+      );
+      await expectValidation(
+        ManualCustodyValidationReason.invalidPhone,
+        () => repository.apply(
+          action: ManualCustodyAction.addToCustody,
+          zip5Input: 'AB12C',
+          custodyStart: sorDate,
+          card: cardInput(phones: const ['123456789']),
+        ),
+      );
+      await expectValidation(
+        ManualCustodyValidationReason.tooManyZipCodes,
+        () => repository.preview(
+          action: ManualCustodyAction.removeFromCustody,
+          zip5Input: List.filled(501, 'AB12C').join('\n'),
+        ),
+      );
+      await expectValidation(
+        ManualCustodyValidationReason.futureFirstDay,
+        () => repository.apply(
+          action: ManualCustodyAction.addToCustody,
+          zip5Input: 'AB12C',
+          custodyStart: sorDate,
+          card: cardInput(first: DateTime(2026, 12, 26)),
+        ),
+      );
+      await expectValidation(
+        ManualCustodyValidationReason.futureStartDate,
+        () => repository.apply(
+          action: ManualCustodyAction.addToCustody,
+          zip5Input: 'AB12C',
+          custodyStart: DateTime(2026, 12, 26),
+          card: cardInput(),
+        ),
+      );
+      await expectValidation(
+        ManualCustodyValidationReason.sorDateBeforeFirstDay,
+        () => repository.apply(
+          action: ManualCustodyAction.addToCustody,
+          zip5Input: 'AB12C',
+          custodyStart: DateTime(2026, 12, 17),
+          card: cardInput(first: DateTime(2026, 12, 18)),
+        ),
+      );
+      await expectValidation(
+        ManualCustodyValidationReason.missingBankName,
+        () => repository.apply(
+          action: ManualCustodyAction.addToCustody,
+          zip5Input: 'AB12C',
+          custodyStart: sorDate,
+          card: cardInput(bankName: '  '),
+        ),
+      );
+      await expectValidation(
+        ManualCustodyValidationReason.missingCardType,
+        () => repository.apply(
+          action: ManualCustodyAction.addToCustody,
+          zip5Input: 'AB12C',
+          custodyStart: sorDate,
+          card: cardInput(cardType: '  '),
+        ),
+      );
+      expect(await db.select(db.cards).get(), isEmpty);
+    });
   });
 
   group('OUT (local remove only)', () {

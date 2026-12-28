@@ -23,19 +23,6 @@ extension CardLabels on AppLocalizations {
     CardOrigin.manual => originManual,
   };
 
-  /// Card-issuing bank codes are shown uppercase; the Arabic label appends the
-  /// localized bank-family hint without altering the stored code.
-  String cardTypeLabel(CardType cardType) => switch (cardType) {
-    CardType.AXA => cardTypeAXA,
-    CardType.CIB => cardTypeCIB,
-    CardType.QNB => cardTypeQNB,
-    CardType.HDB => cardTypeHDB,
-    CardType.BM => cardTypeBM,
-    CardType.NBE => cardTypeNBE,
-    CardType.BDCA => cardTypeBDCA,
-    CardType.ADIB => cardTypeADIB,
-  };
-
   String addressKindLabel(LocalAddressKind kind) => switch (kind) {
     LocalAddressKind.corrected => addressKindCorrected,
     LocalAddressKind.route => addressKindRoute,
@@ -83,22 +70,47 @@ extension ManualCustodyLabels on AppLocalizations {
         ManualCustodyItemStatus.notRemoved => manualCustodyStatusNotRemoved,
       };
 
-  String manualCustodyValidationMessage(ManualCustodyValidationReason reason) =>
-      switch (reason) {
-        ManualCustodyValidationReason.emptyInput => manualCustodyEmptyInput,
-        ManualCustodyValidationReason.missingStartDate =>
-          manualCustodyMissingStartDate,
-        ManualCustodyValidationReason.futureStartDate =>
-          manualCustodyInvalidStartDate,
-        ManualCustodyValidationReason.missingCustomerName =>
-          manualCustodyMissingCustomerName,
-        ManualCustodyValidationReason.missingCardType =>
-          manualCustodyMissingCardType,
-        ManualCustodyValidationReason.missingDestination =>
-          manualCustodyMissingDestination,
-        ManualCustodyValidationReason.missingRunnerCode =>
-          manualCustodyMissingRunnerCode,
-      };
+  String manualCustodyValidationMessage(
+    ManualCustodyValidationReason reason,
+  ) => switch (reason) {
+    ManualCustodyValidationReason.emptyInput => manualCustodyEmptyInput,
+    ManualCustodyValidationReason.invalidZip5 => manualCustodyInvalidZip5,
+    ManualCustodyValidationReason.duplicateZip5 => manualCustodyDuplicateZip5,
+    ManualCustodyValidationReason.missingStartDate =>
+      manualCustodyMissingStartDate,
+    ManualCustodyValidationReason.futureStartDate =>
+      manualCustodyInvalidStartDate,
+    ManualCustodyValidationReason.missingFirstDay =>
+      manualCustodyMissingFirstDay,
+    ManualCustodyValidationReason.futureFirstDay => manualCustodyFutureFirstDay,
+    ManualCustodyValidationReason.sorDateBeforeFirstDay =>
+      manualCustodySorDateBeforeFirstDay,
+    ManualCustodyValidationReason.missingCustomerName =>
+      manualCustodyMissingCustomerName,
+    ManualCustodyValidationReason.missingBankName =>
+      manualCustodyMissingBankName,
+    ManualCustodyValidationReason.missingCardType =>
+      manualCustodyMissingCardType,
+    ManualCustodyValidationReason.missingDestination =>
+      manualCustodyMissingDestination,
+    ManualCustodyValidationReason.missingAddress => manualCustodyMissingAddress,
+    ManualCustodyValidationReason.missingPhone => manualCustodyMissingPhone,
+    ManualCustodyValidationReason.invalidPhone => manualCustodyInvalidPhone,
+    ManualCustodyValidationReason.tooManyPhones => manualCustodyTooManyPhones,
+    ManualCustodyValidationReason.customerNameTooLong =>
+      manualCustodyCustomerNameTooLong,
+    ManualCustodyValidationReason.addressTooLong => manualCustodyAddressTooLong,
+    ManualCustodyValidationReason.missingRunnerCode =>
+      manualCustodyMissingRunnerCode,
+    ManualCustodyValidationReason.emptyLookupName =>
+      manualCustodyEmptyLookupName,
+    ManualCustodyValidationReason.duplicateLookupName =>
+      manualCustodyDuplicateLookupName,
+    ManualCustodyValidationReason.lookupNameTooLong =>
+      manualCustodyLookupNameTooLong,
+    ManualCustodyValidationReason.tooManyZipCodes =>
+      manualCustodyTooManyZipCodes,
+  };
 }
 
 String formatDate(DateTime date) {

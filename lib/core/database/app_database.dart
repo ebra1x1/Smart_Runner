@@ -36,7 +36,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? openDatabaseConnection());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   static const bankNameSeeds = [
     'AXA',
@@ -47,6 +47,8 @@ class AppDatabase extends _$AppDatabase {
     'NBE',
     'BDCA',
     'ADIB',
+    'BARAKA',
+    'SAIB',
   ];
   static const cardTypeSeeds = ['Debit', 'Credit', 'Prepaid'];
 
@@ -132,6 +134,11 @@ class AppDatabase extends _$AppDatabase {
           'AND UPPER(TRIM(issue_text_raw)) IN '
           "('AXA','CIB','QNB','HDB','BM','NBE','BDCA','ADIB')",
         );
+      }
+      // v9 only expands the seeded bank pick list; INSERT OR IGNORE keeps
+      // existing seeds and user-added options unchanged.
+      if (from == 8) {
+        await _seedLookupOptions();
       }
     },
     beforeOpen: (details) async {

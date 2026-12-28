@@ -12,11 +12,15 @@ class ManualCardInput {
     required this.rawZip5,
     required this.normalizedZip5,
     required this.customerName,
+    required this.bankName,
     required this.cardType,
     required this.destination,
     required this.runnerCode,
+    required this.firstDay,
     required this.custodyStart,
+    this.finalDate,
     this.address,
+    this.phones = const [],
   });
 
   final String rawZip5;
@@ -25,7 +29,10 @@ class ManualCardInput {
   /// Required. Stored verbatim as customer data; never translated.
   final String customerName;
 
-  /// Required card-issuing bank code (stored uppercase in the card-type field).
+  /// Required bank name chosen from the user-extendable lookup list.
+  final String bankName;
+
+  /// Required card type chosen from the user-extendable lookup list.
   final String cardType;
 
   /// Required local delivery destination (customer or bank branch).
@@ -34,13 +41,46 @@ class ManualCardInput {
   /// Auto-detected configured distributor code; manual IN is blocked without it.
   final String runnerCode;
 
-  /// Required; today or earlier.
+  /// Required; today or earlier (EC-44).
+  final DateTime firstDay;
+
+  /// `SorDate` (custody start); defaults to today, not in future, >= [firstDay].
   final DateTime custodyStart;
 
-  /// Optional original address; stored in the Original Address field (D7).
+  /// Optional `Final` date.
+  final DateTime? finalDate;
+
+  /// Original Address (`companyAddressRaw`). Required for customer delivery,
+  /// optional for bank branch.
   final String? address;
 
+  /// Customer phone numbers stored in `CardPhones`. At least one non-empty
+  /// phone is required for customer delivery; optional for bank branch.
+  final List<String> phones;
+
   bool get hasAddress => address?.trim().isNotEmpty ?? false;
+
+  List<String> get nonEmptyPhones => [
+    for (final phone in phones)
+      if (phone.trim().isNotEmpty) phone.trim(),
+  ];
+
+  /// Combined display/search text stored in `issueTextRaw`.
+  String get displayIssueText => '${bankName.trim()} ${cardType.trim()}';
+}
+
+/// Identifies a field in the manual IN form for inline validation messages.
+enum ManualCardField {
+  zip5,
+  customerName,
+  bankName,
+  cardType,
+  destination,
+  address,
+  phones,
+  firstDay,
+  sorDate,
+  runnerCode,
 }
 
 /// Outcome of one entered `ZIP5` code in a manual custody review or result.
@@ -113,12 +153,28 @@ class ManualCustodyResult {
 
 enum ManualCustodyValidationReason {
   emptyInput,
+  invalidZip5,
+  duplicateZip5,
   missingStartDate,
   futureStartDate,
+  missingFirstDay,
+  futureFirstDay,
+  sorDateBeforeFirstDay,
   missingCustomerName,
+  missingBankName,
   missingCardType,
   missingDestination,
+  missingAddress,
+  missingPhone,
+  invalidPhone,
+  tooManyPhones,
+  customerNameTooLong,
+  addressTooLong,
   missingRunnerCode,
+  emptyLookupName,
+  duplicateLookupName,
+  lookupNameTooLong,
+  tooManyZipCodes,
 }
 
 class ManualCustodyValidationException implements Exception {

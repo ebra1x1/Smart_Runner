@@ -136,23 +136,28 @@ Schema version 7 adds `CardRestorationHistories`; the v6-to-v7 migration
 creates the table and card-history index without fabricating history records.
 
 Schema version 8 adds manual-card pick-list support for the R6 manual card
-form. `BankNameOptions` and `CardTypeOptions` (the latter named to avoid
-clashing with the `CardType` enum, which remains until the form task) are
-user-extendable lookup tables seeded with banks `AXA, CIB, QNB, HDB, BM,
-NBE, BDCA, ADIB` and card types `Debit, Credit, Prepaid`. A unique
-expression index on `LOWER(TRIM(name))` rejects duplicate names differing
-only in case or surrounding spaces, and seeding uses `INSERT OR IGNORE` so
-fresh installs and upgrades converge on the same single seed set. `Cards`
-gains nullable `bankName` and `cardType` text columns; `issueRaw` and
-`issueTextRaw` are unchanged. `CardTransferOutHistories` records a card, the
-receiving distributor code, and the transfer timestamp, indexed by card.
-The v7-to-v8 migration creates the new tables/indexes, seeds the lookups,
-adds the two card columns, and for manual cards whose `issueTextRaw` is one
-of the bank codes copies that code into `bankName` (leaving `cardType`
-empty); imported `ISSUETXT` is never split (OQ-064). Existing data,
-`FirstDay`, `Final`, `SorDate`, `CardPhones`, and `Appointments` are
-preserved unchanged. Display of the pair is bank name then card type, e.g.
+form. `BankNameOptions` and `CardTypeOptions` are user-extendable lookup
+tables seeded with banks `AXA, CIB, QNB, HDB, BM, NBE, BDCA, ADIB` and card
+types `Debit, Credit, Prepaid`. A unique expression index on
+`LOWER(TRIM(name))` rejects duplicate names differing only in case or
+surrounding spaces, and seeding uses `INSERT OR IGNORE` so fresh installs
+and upgrades converge on the same single seed set. `Cards` gains nullable
+`bankName` and `cardType` text columns; `issueRaw` and `issueTextRaw` are
+unchanged. `CardTransferOutHistories` records a card, the receiving
+distributor code, and the transfer timestamp, indexed by card. The
+v7-to-v8 migration creates the new tables/indexes, seeds the lookups, adds
+the two card columns, and for manual cards whose `issueTextRaw` is one of
+the bank codes copies that code into `bankName` (leaving `cardType` empty);
+imported `ISSUETXT` is never split (OQ-064). Existing data, `FirstDay`,
+`Final`, `SorDate`, `CardPhones`, and `Appointments` are preserved
+unchanged. Display of the pair is bank name then card type, e.g.
 "QNB Debit" (form/UI task, not schema).
+
+Schema version 9 expands the seeded bank pick list with `BARAKA` and `SAIB`
+(to `AXA, CIB, QNB, HDB, BM, NBE, BDCA, ADIB, BARAKA, SAIB`). The v8-to-v9
+migration re-runs idempotent `INSERT OR IGNORE` seeding, so existing seeded
+and user-added options and all card data are preserved. Card types are
+unchanged.
 
 ## Selected worksheet and snapshot date
 

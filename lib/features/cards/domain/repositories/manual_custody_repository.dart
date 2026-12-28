@@ -6,6 +6,18 @@ import 'package:smart_runner/features/cards/domain/entities/manual_custody.dart'
 /// Implementations must keep company-owned fields untouched, preserve all local
 /// data, record local restoration history, and persist a batch atomically.
 abstract interface class ManualCustodyRepository {
+  /// Returns saved bank name options ordered for display.
+  Future<List<String>> loadBankNames();
+
+  /// Returns saved card type options ordered for display.
+  Future<List<String>> loadCardTypes();
+
+  /// Adds a bank name option. Rejects blank and case/whitespace duplicates.
+  Future<String> addBankName(String name);
+
+  /// Adds a card type option. Rejects blank and case/whitespace duplicates.
+  Future<String> addCardType(String name);
+
   /// [card] is required for [ManualCustodyAction.addToCustody] and carries the
   /// distributor-entered manual card data; it is ignored for other actions.
   Future<ManualCustodyPreview> preview({

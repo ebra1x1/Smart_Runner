@@ -28,6 +28,22 @@ class ParsedManualCustodyZip {
 
 final RegExp _zip5Pattern = RegExp(r'^[A-Z0-9]{5}$');
 
+const int manualCustodyBulkZipMaxChars = 4000;
+const int manualCustodyBulkZipMaxCodes = 500;
+
+/// Validates a pasted bulk `ZIP5` list before parsing or querying it.
+ManualCustodyValidationReason? validateManualCustodyZipListInput(String input) {
+  final parsed = parseManualCustodyZips(input);
+  if (parsed.isEmpty) {
+    return ManualCustodyValidationReason.emptyInput;
+  }
+  if (input.length > manualCustodyBulkZipMaxChars ||
+      parsed.length > manualCustodyBulkZipMaxCodes) {
+    return ManualCustodyValidationReason.tooManyZipCodes;
+  }
+  return null;
+}
+
 /// Parses a single `ZIP5` or a pasted list separated by newlines, spaces,
 /// commas or semicolons. Normalization matches Excel import identity:
 /// surrounding whitespace is trimmed and letters are uppercased.

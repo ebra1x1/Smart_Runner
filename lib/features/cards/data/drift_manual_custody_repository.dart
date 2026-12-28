@@ -1,10 +1,12 @@
 import 'package:drift/drift.dart';
 import 'package:smart_runner/core/database/app_database.dart';
+import 'package:smart_runner/core/database/daos/cards_dao.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
 import 'package:smart_runner/features/cards/domain/entities/manual_custody.dart';
 import 'package:smart_runner/features/cards/domain/repositories/manual_custody_repository.dart';
 import 'package:smart_runner/features/cards/domain/usecases/parse_manual_custody_input.dart';
+import 'package:smart_runner/features/cards/domain/usecases/validate_manual_card_input.dart';
 
 /// Drift implementation of local manual custody actions.
 ///
@@ -25,48 +27,105 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
   final AppLogger? _logger;
   final DateTime Function() _now;
 
+  @override
+  Future<List<String>> loadBankNames() async {
+    final rows = await (_db.select(
+      _db.bankNameOptions,
+    )..orderBy([(t) => OrderingTerm.asc(t.name.lower())])).get();
+    return [for (final row in rows) row.name];
+  }
+
+  @override
+  Future<List<String>> loadCardTypes() async {
+    final rows = await (_db.select(
+      _db.cardTypeOptions,
+    )..orderBy([(t) => OrderingTerm.asc(t.name.lower())])).get();
+    return [for (final row in rows) row.name];
+  }
+
+  @override
+  Future<String> addBankName(String name) async {
+    final trimmed = name.trim();
+    final existing = await loadBankNames();
+    final issue = validateLookupOptionName(trimmed, existingNames: existing);
+    if (issue != null) throw ManualCustodyValidationException(issue);
+    try {
+      await _db
+          .into(_db.bankNameOptions)
+          .insert(BankNameOptionsCompanion.insert(name: trimmed));
+      return trimmed;
+    } catch (error, stackTrace) {
+      if (_isUniqueViolation(error)) {
+        throw const ManualCustodyValidationException(
+          ManualCustodyValidationReason.duplicateLookupName,
+        );
+      }
+      _logger?.error(
+        'Adding bank name option failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  @override
+  Future<String> addCardType(String name) async {
+    final trimmed = name.trim();
+    final existing = await loadCardTypes();
+    final issue = validateLookupOptionName(trimmed, existingNames: existing);
+    if (issue != null) throw ManualCustodyValidationException(issue);
+    try {
+      await _db
+          .into(_db.cardTypeOptions)
+          .insert(CardTypeOptionsCompanion.insert(name: trimmed));
+      return trimmed;
+    } catch (error, stackTrace) {
+      if (_isUniqueViolation(error)) {
+        throw const ManualCustodyValidationException(
+          ManualCustodyValidationReason.duplicateLookupName,
+        );
+      }
+      _logger?.error(
+        'Adding card type option failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  bool _isUniqueViolation(Object error) {
+    final text = error.toString().toLowerCase();
+    return text.contains('unique') || text.contains('constraint failed');
+  }
+
   void _validate({
     required ManualCustodyAction action,
     required DateTime? custodyStart,
     ManualCardInput? card,
   }) {
     if (action != ManualCustodyAction.addToCustody) return;
-    if (custodyStart == null) {
-      throw const ManualCustodyValidationException(
-        ManualCustodyValidationReason.missingStartDate,
-      );
-    }
-    final now = _now();
-    final today = DateTime(now.year, now.month, now.day);
-    final selected = DateTime(
-      custodyStart.year,
-      custodyStart.month,
-      custodyStart.day,
-    );
-    if (selected.isAfter(today)) {
-      throw const ManualCustodyValidationException(
-        ManualCustodyValidationReason.futureStartDate,
-      );
-    }
     if (card == null) {
       throw const ManualCustodyValidationException(
         ManualCustodyValidationReason.missingCustomerName,
       );
     }
-    if (card.customerName.trim().isEmpty) {
-      throw const ManualCustodyValidationException(
-        ManualCustodyValidationReason.missingCustomerName,
-      );
-    }
-    if (card.cardType.trim().isEmpty) {
-      throw const ManualCustodyValidationException(
-        ManualCustodyValidationReason.missingCardType,
-      );
-    }
-    if (card.runnerCode.trim().isEmpty) {
-      throw const ManualCustodyValidationException(
-        ManualCustodyValidationReason.missingRunnerCode,
-      );
+    final errors = validateManualCardFields(
+      zip5: card.rawZip5,
+      customerName: card.customerName,
+      bankName: card.bankName,
+      cardType: card.cardType,
+      destination: card.destination,
+      address: card.address ?? '',
+      phones: card.phones,
+      firstDay: card.firstDay,
+      sorDate: custodyStart ?? card.custodyStart,
+      runnerCode: card.runnerCode,
+      now: _now(),
+    );
+    if (errors.isNotEmpty) {
+      throw ManualCustodyValidationException(errors.values.first);
     }
   }
 
@@ -121,19 +180,54 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
         switch (action) {
           case ManualCustodyAction.addToCustody:
             final manual = card!;
-            final start = custodyStart!;
-            final dateOnly = DateTime(start.year, start.month, start.day);
+            final start = custodyStart ?? manual.custodyStart;
+            final sorDateOnly = DateTime(start.year, start.month, start.day);
+            final firstDayOnly = DateTime(
+              manual.firstDay.year,
+              manual.firstDay.month,
+              manual.firstDay.day,
+            );
+            final finalDateOnly = manual.finalDate == null
+                ? null
+                : DateTime(
+                    manual.finalDate!.year,
+                    manual.finalDate!.month,
+                    manual.finalDate!.day,
+                  );
+            final bankName = manual.bankName.trim();
+            final cardType = manual.cardType.trim();
+            final phones = manual.nonEmptyPhones;
             for (final item in eligible) {
-              await _db.cardsDao.addManualCard(
+              final cardId = await _db.cardsDao.addManualCard(
                 zip5Raw: item.rawZip5,
                 normalizedZip5: item.normalizedZip5!,
-                custodyStart: dateOnly,
+                custodyStart: sorDateOnly,
                 name: manual.customerName.trim(),
                 runnerCode: manual.runnerCode.trim(),
-                cardTypeCode: manual.cardType.trim(),
+                cardTypeCode: '$bankName $cardType',
+                bankName: bankName,
+                cardType: cardType,
+                firstDay: firstDayOnly,
+                firstDayRaw: CardsDao.manualDateOnlyRaw(firstDayOnly),
+                finalDate: finalDateOnly,
+                finalRaw: finalDateOnly == null
+                    ? null
+                    : CardsDao.manualDateOnlyRaw(finalDateOnly),
                 address: manual.hasAddress ? manual.address!.trim() : null,
                 destination: manual.destination,
               );
+              for (final phone in phones) {
+                await _db
+                    .into(_db.cardPhones)
+                    .insert(
+                      CardPhonesCompanion.insert(
+                        cardId: cardId,
+                        phone: phone,
+                        source: PhoneSource.manual,
+                        createdAt: Value(now),
+                      ),
+                    );
+              }
             }
 
           case ManualCustodyAction.removeFromCustody:
@@ -224,6 +318,12 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
     if (parsed.isEmpty) {
       throw const ManualCustodyValidationException(
         ManualCustodyValidationReason.emptyInput,
+      );
+    }
+    if (zip5Input.length > manualCustodyBulkZipMaxChars ||
+        parsed.length > manualCustodyBulkZipMaxCodes) {
+      throw const ManualCustodyValidationException(
+        ManualCustodyValidationReason.tooManyZipCodes,
       );
     }
     final uniqueZips = [

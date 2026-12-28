@@ -490,13 +490,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get labelReceiving => 'تاريخ الوصول للفرع';
 
   @override
-  String get labelFirstDay => 'أول يوم تحت التسليم';
+  String get labelFirstDay => 'اول يوم تحت التسليم';
 
   @override
   String get labelFinal => 'آخر ميعاد';
 
   @override
-  String get labelFinalGov => 'تاريخ FinalGov';
+  String get labelFinalGov => 'تاريخ فاينال';
 
   @override
   String get labelCustodyStatus => 'حالة العهدة';
@@ -722,10 +722,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'هذا إجراء محلي داخل التطبيق فقط. لا ينقل البطاقة ولا يسلّمها ولا يُرجعها ولا يُغلقها في النظام الرسمي للشركة.';
 
   @override
-  String get manualCustodyActionIn => 'إضافة إلى الحيازة (داخل)';
+  String get manualCustodyActionIn => 'اضافة كارت';
 
   @override
-  String get manualCustodyActionOut => 'إزالة محلية (خارج)';
+  String get manualCustodyActionOut => 'تحويل كارت';
 
   @override
   String get manualCustodyActionRestore => 'استعادة بطاقة مُزالة';
@@ -754,16 +754,82 @@ class AppLocalizationsAr extends AppLocalizations {
   String get manualCustodyEmptyInput => 'أدخل رمز ZIP5 واحدًا على الأقل.';
 
   @override
+  String get manualCustodyInvalidZip5 =>
+      'يجب أن يتكون رمز ZIP5 من 5 أحرف أو أرقام فقط.';
+
+  @override
+  String get manualCustodyDuplicateZip5 => 'رمز ZIP5 هذا موجود بالفعل محليًا.';
+
+  @override
   String get manualCustodyCustomerNameLabel => 'اسم العميل';
+
+  @override
+  String get manualCustodyBankNameLabel => 'اسم البنك';
 
   @override
   String get manualCustodyCardTypeLabel => 'نوع البطاقة';
 
   @override
-  String get manualCustodyAddressOptional => 'العنوان (اختياري)';
+  String get manualCustodyAddNewOption => 'إضافة جديد…';
+
+  @override
+  String get manualCustodyAddBankTitle => 'إضافة اسم بنك';
+
+  @override
+  String get manualCustodyAddCardTypeTitle => 'إضافة نوع بطاقة';
+
+  @override
+  String get manualCustodyLookupNameLabel => 'الاسم';
+
+  @override
+  String get manualCustodyEmptyLookupName => 'أدخل اسمًا.';
+
+  @override
+  String get manualCustodyDuplicateLookupName => 'هذا الاسم موجود بالفعل.';
+
+  @override
+  String get manualCustodyLookupsLoadFailed =>
+      'تعذّر تحميل البنوك وأنواع البطاقات المحفوظة.';
+
+  @override
+  String get manualCustodyAddressLabel => 'العنوان الأصلي';
+
+  @override
+  String get manualCustodyAddressOptional => 'العنوان الأصلي (اختياري)';
+
+  @override
+  String manualCustodyPhoneLabel(int index) {
+    return 'رقم الهاتف $index';
+  }
+
+  @override
+  String manualCustodyPhoneOptionalLabel(int index) {
+    return 'رقم الهاتف $index (اختياري)';
+  }
+
+  @override
+  String get manualCustodyRemovePhone => 'حذف رقم الهاتف';
+
+  @override
+  String get manualCustodyFirstDayLabel => 'تاريخ الكارت';
+
+  @override
+  String get manualCustodySorDateLabel => 'تاريخ الحوازة';
+
+  @override
+  String get manualCustodyFinalDateLabel => 'فاينال (اختياري)';
+
+  @override
+  String get manualCustodyClearDate => 'مسح التاريخ';
+
+  @override
+  String get manualCustodySave => 'حفظ';
 
   @override
   String get manualCustodyMissingCustomerName => 'أدخل اسم العميل.';
+
+  @override
+  String get manualCustodyMissingBankName => 'اختر اسم البنك.';
 
   @override
   String get manualCustodyMissingCardType => 'اختر نوع البطاقة.';
@@ -772,35 +838,47 @@ class AppLocalizationsAr extends AppLocalizations {
   String get manualCustodyMissingDestination => 'اختر جهة التسليم.';
 
   @override
+  String get manualCustodyMissingAddress => 'أدخل عنوان العميل.';
+
+  @override
+  String get manualCustodyMissingPhone => 'أدخل رقم هاتف واحد على الأقل.';
+
+  @override
+  String get manualCustodyInvalidPhone =>
+      'أدخل رقم هاتف محمول (010/011/012/015) أو أرضي مصري .';
+
+  @override
+  String get manualCustodyTooManyPhones => 'يمكنك إضافة حتى 3 أرقام هاتف.';
+
+  @override
+  String get manualCustodyCustomerNameTooLong => 'الاسم طويل جداً.';
+
+  @override
+  String get manualCustodyAddressTooLong => 'العنوان طويل جداً.';
+
+  @override
+  String get manualCustodyLookupNameTooLong => 'يجب ألا يتجاوز الاسم 50 حرفًا.';
+
+  @override
+  String get manualCustodyTooManyZipCodes => 'أدخل 500 رمز ZIP5 كحد أقصى.';
+
+  @override
+  String get manualCustodyMissingFirstDay => 'اختر تاريخ الكارت.';
+
+  @override
+  String get manualCustodyFutureFirstDay =>
+      'لا يمكن أن يكون تاريخ الكارت في المستقبل.';
+
+  @override
+  String get manualCustodySorDateBeforeFirstDay =>
+      'يجب أن يكون تاريخ الحوازة في يوم تاريخ الكارت أو بعده.';
+
+  @override
   String get manualCustodyMissingRunnerCode =>
       'اضبط كود الموزع من الإعدادات قبل إضافة بطاقة يدويًا.';
 
   @override
   String get manualCustodyUnderDeliveryLocal => 'تحت التسليم (محلي)';
-
-  @override
-  String get cardTypeAXA => 'AXA';
-
-  @override
-  String get cardTypeCIB => 'CIB';
-
-  @override
-  String get cardTypeQNB => 'QNB';
-
-  @override
-  String get cardTypeHDB => 'HDB';
-
-  @override
-  String get cardTypeBM => 'BM';
-
-  @override
-  String get cardTypeNBE => 'NBE';
-
-  @override
-  String get cardTypeBDCA => 'BDCA';
-
-  @override
-  String get cardTypeADIB => 'ADIB';
 
   @override
   String get manualCustodyReview => 'مراجعة';

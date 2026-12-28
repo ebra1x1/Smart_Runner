@@ -756,16 +756,82 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualCustodyEmptyInput => 'Enter at least one ZIP5 code.';
 
   @override
+  String get manualCustodyInvalidZip5 =>
+      'ZIP5 must be exactly 5 letters or digits.';
+
+  @override
+  String get manualCustodyDuplicateZip5 => 'This ZIP5 already exists locally.';
+
+  @override
   String get manualCustodyCustomerNameLabel => 'Customer name';
+
+  @override
+  String get manualCustodyBankNameLabel => 'Bank name';
 
   @override
   String get manualCustodyCardTypeLabel => 'Card type';
 
   @override
-  String get manualCustodyAddressOptional => 'Address (optional)';
+  String get manualCustodyAddNewOption => 'Add new…';
+
+  @override
+  String get manualCustodyAddBankTitle => 'Add bank name';
+
+  @override
+  String get manualCustodyAddCardTypeTitle => 'Add card type';
+
+  @override
+  String get manualCustodyLookupNameLabel => 'Name';
+
+  @override
+  String get manualCustodyEmptyLookupName => 'Enter a name.';
+
+  @override
+  String get manualCustodyDuplicateLookupName => 'This name already exists.';
+
+  @override
+  String get manualCustodyLookupsLoadFailed =>
+      'Could not load saved banks and card types.';
+
+  @override
+  String get manualCustodyAddressLabel => 'Original address';
+
+  @override
+  String get manualCustodyAddressOptional => 'Original address (optional)';
+
+  @override
+  String manualCustodyPhoneLabel(int index) {
+    return 'Phone $index';
+  }
+
+  @override
+  String manualCustodyPhoneOptionalLabel(int index) {
+    return 'Phone $index (optional)';
+  }
+
+  @override
+  String get manualCustodyRemovePhone => 'Remove phone';
+
+  @override
+  String get manualCustodyFirstDayLabel => 'FirstDay';
+
+  @override
+  String get manualCustodySorDateLabel => 'SorDate';
+
+  @override
+  String get manualCustodyFinalDateLabel => 'Final (optional)';
+
+  @override
+  String get manualCustodyClearDate => 'Clear date';
+
+  @override
+  String get manualCustodySave => 'Save';
 
   @override
   String get manualCustodyMissingCustomerName => 'Enter the customer name.';
+
+  @override
+  String get manualCustodyMissingBankName => 'Select the bank name.';
 
   @override
   String get manualCustodyMissingCardType => 'Select the card type.';
@@ -775,35 +841,50 @@ class AppLocalizationsEn extends AppLocalizations {
       'Select the delivery destination.';
 
   @override
+  String get manualCustodyMissingAddress => 'Enter the customer address.';
+
+  @override
+  String get manualCustodyMissingPhone => 'Enter at least one phone number.';
+
+  @override
+  String get manualCustodyInvalidPhone =>
+      'Enter a valid Egyptian mobile (010/011/012/015) or landline number.';
+
+  @override
+  String get manualCustodyTooManyPhones => 'You can add up to 5 phone numbers.';
+
+  @override
+  String get manualCustodyCustomerNameTooLong =>
+      'Customer name must be 100 characters or fewer.';
+
+  @override
+  String get manualCustodyAddressTooLong =>
+      'Address must be 300 characters or fewer.';
+
+  @override
+  String get manualCustodyLookupNameTooLong =>
+      'Name must be 50 characters or fewer.';
+
+  @override
+  String get manualCustodyTooManyZipCodes =>
+      'Enter no more than 500 ZIP5 codes.';
+
+  @override
+  String get manualCustodyMissingFirstDay => 'Select FirstDay.';
+
+  @override
+  String get manualCustodyFutureFirstDay => 'FirstDay cannot be in the future.';
+
+  @override
+  String get manualCustodySorDateBeforeFirstDay =>
+      'SorDate must be on or after FirstDay.';
+
+  @override
   String get manualCustodyMissingRunnerCode =>
       'Configure the distributor code in Settings before adding a card manually.';
 
   @override
   String get manualCustodyUnderDeliveryLocal => 'Under delivery (local)';
-
-  @override
-  String get cardTypeAXA => 'AXA';
-
-  @override
-  String get cardTypeCIB => 'CIB';
-
-  @override
-  String get cardTypeQNB => 'QNB';
-
-  @override
-  String get cardTypeHDB => 'HDB';
-
-  @override
-  String get cardTypeBM => 'BM';
-
-  @override
-  String get cardTypeNBE => 'NBE';
-
-  @override
-  String get cardTypeBDCA => 'BDCA';
-
-  @override
-  String get cardTypeADIB => 'ADIB';
 
   @override
   String get manualCustodyReview => 'Review';

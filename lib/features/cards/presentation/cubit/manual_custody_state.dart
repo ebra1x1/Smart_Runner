@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/features/cards/domain/entities/manual_custody.dart';
 
@@ -17,9 +18,18 @@ class ManualCustodyState {
     this.action = ManualCustodyAction.addToCustody,
     this.zip5Input = '',
     this.customerName = '',
+    this.bankName,
     this.cardType,
     this.destination = DeliveryDestination.customer,
     this.address = '',
+    this.phones = const [''],
+    this.firstDay,
+    this.finalDate,
+    this.bankNames = const [],
+    this.cardTypes = const [],
+    this.lookupsLoading = false,
+    this.lookupsLoadFailed = false,
+    this.fieldErrors = const {},
     this.status = ManualCustodyStatus.editing,
     this.preview,
     this.result,
@@ -29,16 +39,29 @@ class ManualCustodyState {
   final ManualCustodyAction action;
   final String zip5Input;
   final String customerName;
-  final CardType? cardType;
+  final String? bankName;
+  final String? cardType;
   final DeliveryDestination destination;
   final String address;
+  final List<String> phones;
+  final DateTime? firstDay;
   final DateTime custodyStart;
+  final DateTime? finalDate;
+  final List<String> bankNames;
+  final List<String> cardTypes;
+  final bool lookupsLoading;
+  final bool lookupsLoadFailed;
+  final Map<ManualCardField, ManualCustodyValidationReason> fieldErrors;
   final ManualCustodyStatus status;
   final ManualCustodyPreview? preview;
   final ManualCustodyResult? result;
   final ManualCustodyValidationReason? validationReason;
 
   bool get isAddToCustody => action == ManualCustodyAction.addToCustody;
+
+  bool get isSaving => status == ManualCustodyStatus.committing;
+
+  bool get canSave => isAddToCustody && !isSaving;
 
   bool get canReview =>
       status != ManualCustodyStatus.previewing &&
@@ -50,15 +73,30 @@ class ManualCustodyState {
       preview != null &&
       preview!.eligibleCount > 0;
 
+  ManualCustodyValidationReason? errorFor(ManualCardField field) =>
+      fieldErrors[field];
+
   ManualCustodyState copyWith({
     ManualCustodyAction? action,
     String? zip5Input,
     String? customerName,
-    CardType? cardType,
+    String? bankName,
+    bool clearBankName = false,
+    String? cardType,
     bool clearCardType = false,
     DeliveryDestination? destination,
     String? address,
+    List<String>? phones,
+    DateTime? firstDay,
+    bool clearFirstDay = false,
     DateTime? custodyStart,
+    DateTime? finalDate,
+    bool clearFinalDate = false,
+    List<String>? bankNames,
+    List<String>? cardTypes,
+    bool? lookupsLoading,
+    bool? lookupsLoadFailed,
+    Map<ManualCardField, ManualCustodyValidationReason>? fieldErrors,
     ManualCustodyStatus? status,
     ManualCustodyPreview? preview,
     bool clearPreview = false,
@@ -71,10 +109,19 @@ class ManualCustodyState {
       action: action ?? this.action,
       zip5Input: zip5Input ?? this.zip5Input,
       customerName: customerName ?? this.customerName,
+      bankName: clearBankName ? null : (bankName ?? this.bankName),
       cardType: clearCardType ? null : (cardType ?? this.cardType),
       destination: destination ?? this.destination,
       address: address ?? this.address,
+      phones: phones ?? this.phones,
+      firstDay: clearFirstDay ? null : (firstDay ?? this.firstDay),
       custodyStart: custodyStart ?? this.custodyStart,
+      finalDate: clearFinalDate ? null : (finalDate ?? this.finalDate),
+      bankNames: bankNames ?? this.bankNames,
+      cardTypes: cardTypes ?? this.cardTypes,
+      lookupsLoading: lookupsLoading ?? this.lookupsLoading,
+      lookupsLoadFailed: lookupsLoadFailed ?? this.lookupsLoadFailed,
+      fieldErrors: fieldErrors ?? this.fieldErrors,
       status: status ?? this.status,
       preview: clearPreview ? null : (preview ?? this.preview),
       result: clearResult ? null : (result ?? this.result),
@@ -86,15 +133,24 @@ class ManualCustodyState {
 
   @override
   bool operator ==(Object other) =>
-      identical(other, this) ||
+      identical(this, other) ||
       other is ManualCustodyState &&
           other.action == action &&
           other.zip5Input == zip5Input &&
           other.customerName == customerName &&
+          other.bankName == bankName &&
           other.cardType == cardType &&
           other.destination == destination &&
           other.address == address &&
+          listEquals(other.phones, phones) &&
+          other.firstDay == firstDay &&
           other.custodyStart == custodyStart &&
+          other.finalDate == finalDate &&
+          listEquals(other.bankNames, bankNames) &&
+          listEquals(other.cardTypes, cardTypes) &&
+          other.lookupsLoading == lookupsLoading &&
+          other.lookupsLoadFailed == lookupsLoadFailed &&
+          mapEquals(other.fieldErrors, fieldErrors) &&
           other.status == status &&
           other.preview == preview &&
           other.result == result &&
@@ -105,10 +161,21 @@ class ManualCustodyState {
     action,
     zip5Input,
     customerName,
+    bankName,
     cardType,
     destination,
     address,
+    Object.hashAll(phones),
+    firstDay,
     custodyStart,
+    finalDate,
+    Object.hashAll(bankNames),
+    Object.hashAll(cardTypes),
+    lookupsLoading,
+    lookupsLoadFailed,
+    Object.hashAllUnordered(
+      fieldErrors.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
     status,
     preview,
     result,

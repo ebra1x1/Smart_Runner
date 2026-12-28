@@ -11,88 +11,176 @@ void main() {
   late FakeManualCustodyRepository repo;
   late ManualCustodyCubit cubit;
 
-  setUp(() {
+  setUp(() async {
     repo = FakeManualCustodyRepository();
     cubit = ManualCustodyCubit(repository: repo, now: () => now);
+    await cubit.loadLookups();
   });
 
   tearDown(() => cubit.close());
 
-  void fillAddForm({
-    String zip5 = 'ab12c',
-    String name = 'Customer Name',
-    String runnerCode = 'X25',
-  }) {
+  void fillValidCustomerForm() {
     cubit
-      ..setZip5Input(zip5)
-      ..setCustomerName(name)
-      ..setCardType(CardType.CIB)
+      ..setZip5Input('ab12c')
+      ..setCustomerName('Customer Name')
+      ..setBankName('QNB')
+      ..setCardType('Debit')
       ..setDestination(DeliveryDestination.customer)
-      ..setAddress('Some street');
+      ..setAddress('Some street')
+      ..updatePhone(0, '01000000001')
+      ..setFirstDay(DateTime(2026, 12, 20));
   }
 
-  test('starts editable with today as the default custody start date', () {
-    expect(cubit.state.action, ManualCustodyAction.addToCustody);
-    expect(cubit.state.custodyStart, DateTime(2026, 12, 25));
-    expect(cubit.state.status, ManualCustodyStatus.editing);
-    expect(cubit.state.canReview, isFalse);
-    expect(cubit.state.canApply, isFalse);
-  });
-
   test(
-    'review then apply passes the manual card input for IN and publishes results',
-    () async {
-      fillAddForm();
-      expect(cubit.state.canReview, isTrue);
-      await cubit.review(runnerCode: 'X25');
-      expect(cubit.state.status, ManualCustodyStatus.previewed);
-      expect(repo.lastPreviewCard, isNotNull);
-      expect(repo.lastPreviewCard!.customerName, 'Customer Name');
-      expect(repo.lastPreviewCard!.cardType, 'CIB');
-      expect(repo.lastPreviewCard!.runnerCode, 'X25');
-      expect(repo.lastPreviewCard!.destination,
-          DeliveryDestination.customer);
-      expect(repo.lastPreviewCard!.custodyStart, DateTime(2026, 12, 25));
-      expect(cubit.state.canApply, isTrue);
-
-      await cubit.apply(runnerCode: 'X25');
-      expect(cubit.state.status, ManualCustodyStatus.success);
-      expect(cubit.state.result!.appliedCount, 1);
-      expect(repo.lastApplyCard, isNotNull);
+    'starts with today as SorDate, empty FirstDay/Final, and loaded lookups',
+    () {
+      expect(cubit.state.action, ManualCustodyAction.addToCustody);
+      expect(cubit.state.custodyStart, DateTime(2026, 12, 25));
+      expect(cubit.state.firstDay, isNull);
+      expect(cubit.state.finalDate, isNull);
+      expect(cubit.state.destination, DeliveryDestination.customer);
+      expect(cubit.state.bankNames, contains('QNB'));
+      expect(cubit.state.cardTypes, contains('Debit'));
     },
   );
 
-  test('IN review is blocked while required fields are missing', () async {
-    cubit.setZip5Input('AB12C');
-    await cubit.review(runnerCode: 'X25');
-    expect(cubit.state.status, ManualCustodyStatus.validationError);
-    expect(
-      cubit.state.validationReason,
-      ManualCustodyValidationReason.missingCustomerName,
-    );
+  test(
+    'adds and selects new bank name and card type while rejecting blanks/duplicates',
+    () async {
+      expect(
+        await cubit.addBankName('  '),
+        ManualCustodyValidationReason.emptyLookupName,
+      );
+      expect(
+        await cubit.addBankName('qnb'),
+        ManualCustodyValidationReason.duplicateLookupName,
+      );
+      expect(await cubit.addBankName('HSBC'), isNull);
+      expect(cubit.state.bankName, 'HSBC');
+      expect(cubit.state.bankNames, contains('HSBC'));
 
-    cubit.setCustomerName('Customer');
-    await cubit.review(runnerCode: 'X25');
-    expect(cubit.state.status, ManualCustodyStatus.validationError);
-    expect(
-      cubit.state.validationReason,
-      ManualCustodyValidationReason.missingCardType,
-    );
+      expect(await cubit.addCardType('Platinum'), isNull);
+      expect(cubit.state.cardType, 'Platinum');
+      expect(cubit.state.cardTypes, contains('Platinum'));
+    },
+  );
 
-    cubit.setCardType(CardType.NBE);
-    await cubit.review(runnerCode: '');
-    expect(cubit.state.status, ManualCustodyStatus.validationError);
-    expect(
-      cubit.state.validationReason,
-      ManualCustodyValidationReason.missingRunnerCode,
-    );
+  test(
+    'saves IN card with all R6 fields including multiple phones and optional Final',
+    () async {
+      fillValidCustomerForm();
+      cubit
+        ..addPhone()
+        ..updatePhone(1, '01100000002')
+        ..setFinalDate(DateTime(2026, 12, 30));
 
-    await cubit.review(runnerCode: 'X25');
-    expect(cubit.state.status, ManualCustodyStatus.previewed);
-    expect(repo.lastPreviewCard, isNotNull);
+      await cubit.save(runnerCode: 'X25');
+
+      expect(cubit.state.status, ManualCustodyStatus.success);
+      final saved = repo.lastApplyCard!;
+      expect(saved.rawZip5, 'AB12C');
+      expect(saved.bankName, 'QNB');
+      expect(saved.cardType, 'Debit');
+      expect(saved.displayIssueText, 'QNB Debit');
+      expect(saved.address, 'Some street');
+      expect(saved.phones, ['01000000001', '01100000002']);
+      expect(saved.firstDay, DateTime(2026, 12, 20));
+      expect(saved.custodyStart, DateTime(2026, 12, 25));
+      expect(saved.finalDate, DateTime(2026, 12, 30));
+    },
+  );
+
+  test('bank branch allows empty address and phone', () async {
+    cubit
+      ..setZip5Input('AB12C')
+      ..setCustomerName('Branch Customer')
+      ..setBankName('CIB')
+      ..setCardType('Credit')
+      ..setDestination(DeliveryDestination.bankBranch)
+      ..setFirstDay(DateTime(2026, 12, 20));
+
+    await cubit.save(runnerCode: 'X25');
+    expect(cubit.state.status, ManualCustodyStatus.success);
+    expect(repo.lastApplyCard!.address, isNull);
+    expect(repo.lastApplyCard!.phones, isEmpty);
   });
 
-  test('OUT and RESTORE keep the bulk ZIP5 flow without a manual card', () async {
+  test(
+    'keeps typed input and exposes field error on failure or duplicate ZIP5',
+    () async {
+      fillValidCustomerForm();
+      repo.applyError = StateError('disk full');
+
+      await cubit.save(runnerCode: 'X25');
+      expect(cubit.state.status, ManualCustodyStatus.failure);
+      expect(cubit.state.zip5Input, 'ab12c');
+      expect(cubit.state.customerName, 'Customer Name');
+      expect(cubit.state.address, 'Some street');
+      expect(cubit.state.phones, ['01000000001']);
+
+      repo
+        ..applyError = null
+        ..applyResult = const ManualCustodyResult(
+          action: ManualCustodyAction.addToCustody,
+          items: [
+            ManualCustodyItem(
+              rawZip5: 'AB12C',
+              normalizedZip5: 'AB12C',
+              status: ManualCustodyItemStatus.alreadyExists,
+            ),
+          ],
+        );
+      await cubit.save(runnerCode: 'X25');
+      expect(cubit.state.status, ManualCustodyStatus.validationError);
+      expect(
+        cubit.state.errorFor(ManualCardField.zip5),
+        ManualCustodyValidationReason.duplicateZip5,
+      );
+      expect(cubit.state.customerName, 'Customer Name');
+    },
+  );
+
+  test(
+    'reports field-level errors when required customer fields are missing',
+    () async {
+      await cubit.save(runnerCode: '');
+      expect(cubit.state.status, ManualCustodyStatus.validationError);
+      expect(
+        cubit.state.errorFor(ManualCardField.zip5),
+        ManualCustodyValidationReason.emptyInput,
+      );
+      expect(
+        cubit.state.errorFor(ManualCardField.customerName),
+        ManualCustodyValidationReason.missingCustomerName,
+      );
+      expect(
+        cubit.state.errorFor(ManualCardField.bankName),
+        ManualCustodyValidationReason.missingBankName,
+      );
+      expect(
+        cubit.state.errorFor(ManualCardField.cardType),
+        ManualCustodyValidationReason.missingCardType,
+      );
+      expect(
+        cubit.state.errorFor(ManualCardField.address),
+        ManualCustodyValidationReason.missingAddress,
+      );
+      expect(
+        cubit.state.errorFor(ManualCardField.phones),
+        ManualCustodyValidationReason.missingPhone,
+      );
+      expect(
+        cubit.state.errorFor(ManualCardField.firstDay),
+        ManualCustodyValidationReason.missingFirstDay,
+      );
+      expect(
+        cubit.state.errorFor(ManualCardField.runnerCode),
+        ManualCustodyValidationReason.missingRunnerCode,
+      );
+    },
+  );
+
+  test('OUT and RESTORE keep the bulk ZIP5 review flow unchanged', () async {
     cubit.setAction(ManualCustodyAction.removeFromCustody);
     cubit.setZip5Input('AB12C');
     await cubit.review(runnerCode: 'X25');
@@ -101,73 +189,73 @@ void main() {
     expect(repo.lastPreviewInput, 'AB12C');
   });
 
-  test(
-    'changing action or input clears the preview and confirmation',
-    () async {
-      cubit.setZip5Input('AB12C');
-      cubit.setAction(ManualCustodyAction.removeFromCustody);
-      await cubit.review(runnerCode: 'X25');
-      expect(cubit.state.preview, isNotNull);
-
-      cubit.setAction(ManualCustodyAction.restoreRemoved);
-      expect(cubit.state.preview, isNull);
-      expect(cubit.state.status, ManualCustodyStatus.editing);
-
-      await cubit.review(runnerCode: 'X25');
-      expect(
-        cubit.state.preview!.action,
-        ManualCustodyAction.restoreRemoved,
-      );
-      cubit.setZip5Input('CD34E');
-      expect(cubit.state.preview, isNull);
-    },
-  );
+  test('clearFinalDate resets Final to null', () {
+    cubit.setFinalDate(DateTime(2026, 12, 30));
+    expect(cubit.state.finalDate, DateTime(2026, 12, 30));
+    cubit.clearFinalDate();
+    expect(cubit.state.finalDate, isNull);
+  });
 
   test(
-    'validation and repository failures expose localized reason or failure state',
+    'blocks saving an invalid Egyptian phone and keeps typed input',
     () async {
-      cubit.setZip5Input('AB12C');
-      cubit.setAction(ManualCustodyAction.removeFromCustody);
-      repo.previewError = const ManualCustodyValidationException(
-        ManualCustodyValidationReason.futureStartDate,
-      );
-      await cubit.review(runnerCode: 'X25');
+      fillValidCustomerForm();
+      cubit.updatePhone(0, '123456789');
+
+      await cubit.save(runnerCode: 'X25');
+
       expect(cubit.state.status, ManualCustodyStatus.validationError);
       expect(
-        cubit.state.validationReason,
-        ManualCustodyValidationReason.futureStartDate,
+        cubit.state.errorFor(ManualCardField.phones),
+        ManualCustodyValidationReason.invalidPhone,
       );
-
-      repo.previewError = StateError('sensitive database detail');
-      cubit.setCustodyStart(DateTime(2026, 12, 20));
-      await cubit.review(runnerCode: 'X25');
-      expect(cubit.state.status, ManualCustodyStatus.failure);
-      expect(cubit.state.preview, isNull);
-
-      repo.previewError = null;
-      await cubit.review(runnerCode: 'X25');
-      repo.applyError = const ManualCustodyStaleStateException();
-      await cubit.apply(runnerCode: 'X25');
-      expect(cubit.state.status, ManualCustodyStatus.failure);
-      expect(cubit.state.preview, isNull);
+      expect(cubit.state.customerName, 'Customer Name');
+      expect(repo.lastApplyCard, isNull);
     },
   );
 
-  test('preview with no eligible cards cannot be applied', () async {
-    repo.previewResult = const ManualCustodyPreview(
-      action: ManualCustodyAction.addToCustody,
-      items: [
-        ManualCustodyItem(
-          rawZip5: 'AB12C',
-          normalizedZip5: 'AB12C',
-          status: ManualCustodyItemStatus.alreadyExists,
-        ),
-      ],
-    );
-    fillAddForm();
-    await cubit.review(runnerCode: 'X25');
-    expect(cubit.state.canApply, isFalse);
-    await cubit.apply(runnerCode: 'X25');
-    expect(repo.lastApplyInput, isNull);
+  test('normalizes an international Egyptian phone before saving', () async {
+    fillValidCustomerForm();
+    cubit.updatePhone(0, '+20 100-123-4567');
+
+    await cubit.save(runnerCode: 'X25');
+
+    expect(cubit.state.status, ManualCustodyStatus.success);
+    expect(repo.lastApplyCard!.phones, ['01001234567']);
+  });
+
+  test(
+    'clears all IN fields after success while keeping lookups and result',
+    () async {
+      fillValidCustomerForm();
+      cubit
+        ..addPhone()
+        ..updatePhone(1, '01100000002')
+        ..setFinalDate(DateTime(2026, 12, 30));
+
+      await cubit.save(runnerCode: 'X25');
+
+      expect(cubit.state.status, ManualCustodyStatus.success);
+      expect(cubit.state.result, isNotNull);
+      expect(cubit.state.zip5Input, isEmpty);
+      expect(cubit.state.customerName, isEmpty);
+      expect(cubit.state.bankName, isNull);
+      expect(cubit.state.cardType, isNull);
+      expect(cubit.state.destination, DeliveryDestination.customer);
+      expect(cubit.state.address, isEmpty);
+      expect(cubit.state.phones, ['']);
+      expect(cubit.state.firstDay, isNull);
+      expect(cubit.state.custodyStart, DateTime(2026, 12, 25));
+      expect(cubit.state.finalDate, isNull);
+      expect(cubit.state.bankNames, contains('QNB'));
+      expect(cubit.state.cardTypes, contains('Debit'));
+    },
+  );
+
+  test('caps phone rows at 5', () {
+    for (var i = 0; i < 10; i++) {
+      cubit.addPhone();
+    }
+    expect(cubit.state.phones.length, 5);
   });
 }

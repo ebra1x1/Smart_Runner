@@ -2,10 +2,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/features/cards/domain/entities/manual_custody.dart';
 import 'package:smart_runner/features/cards/domain/repositories/manual_custody_repository.dart';
+import 'package:smart_runner/features/cards/domain/usecases/parse_manual_custody_input.dart';
+import 'package:smart_runner/features/cards/domain/usecases/validate_manual_card_input.dart';
 import 'package:smart_runner/features/cards/presentation/cubit/manual_custody_state.dart';
 
-/// Presentation state for one manual custody batch. Business rules and Drift
-/// transactions live behind [ManualCustodyRepository].
+/// Presentation state for manual custody actions.
+///
+/// IN uses the R6 single-card form and direct transactional save via
+/// [save]. OUT and RESTORE keep the existing bulk ZIP5 review/apply flow via
+/// [review] and [apply]. Business rules and Drift transactions live behind
+/// [ManualCustodyRepository].
 class ManualCustodyCubit extends Cubit<ManualCustodyState> {
   ManualCustodyCubit({
     required ManualCustodyRepository repository,
@@ -24,11 +30,99 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
 
   DateTime get today => _dateOnly(_now());
 
+  Future<void> loadLookups() async {
+    emit(state.copyWith(lookupsLoading: true, lookupsLoadFailed: false));
+    try {
+      final results = await Future.wait([
+        _repository.loadBankNames(),
+        _repository.loadCardTypes(),
+      ]);
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          bankNames: results[0],
+          cardTypes: results[1],
+          lookupsLoading: false,
+          lookupsLoadFailed: false,
+        ),
+      );
+    } catch (_) {
+      if (isClosed) return;
+      emit(state.copyWith(lookupsLoading: false, lookupsLoadFailed: true));
+    }
+  }
+
+  /// Returns a validation reason when rejected, or `null` on success.
+  Future<ManualCustodyValidationReason?> addBankName(String rawName) async {
+    final issue = validateLookupOptionName(
+      rawName,
+      existingNames: state.bankNames,
+    );
+    if (issue != null) return issue;
+    try {
+      final saved = await _repository.addBankName(rawName);
+      final names = await _repository.loadBankNames();
+      if (isClosed) return null;
+      emit(
+        state.copyWith(
+          bankNames: names.contains(saved) ? names : [...names, saved],
+          bankName: saved,
+          fieldErrors: _withoutError(ManualCardField.bankName),
+          status: ManualCustodyStatus.editing,
+          clearPreview: true,
+          clearResult: true,
+          clearValidationReason: true,
+        ),
+      );
+      return null;
+    } on ManualCustodyValidationException catch (error) {
+      return error.reason;
+    }
+  }
+
+  /// Returns a validation reason when rejected, or `null` on success.
+  Future<ManualCustodyValidationReason?> addCardType(String rawName) async {
+    final issue = validateLookupOptionName(
+      rawName,
+      existingNames: state.cardTypes,
+    );
+    if (issue != null) return issue;
+    try {
+      final saved = await _repository.addCardType(rawName);
+      final types = await _repository.loadCardTypes();
+      if (isClosed) return null;
+      emit(
+        state.copyWith(
+          cardTypes: types.contains(saved) ? types : [...types, saved],
+          cardType: saved,
+          fieldErrors: _withoutError(ManualCardField.cardType),
+          status: ManualCustodyStatus.editing,
+          clearPreview: true,
+          clearResult: true,
+          clearValidationReason: true,
+        ),
+      );
+      return null;
+    } on ManualCustodyValidationException catch (error) {
+      return error.reason;
+    }
+  }
+
+  Map<ManualCardField, ManualCustodyValidationReason> _withoutError(
+    ManualCardField field,
+  ) {
+    if (!state.fieldErrors.containsKey(field)) return state.fieldErrors;
+    return Map<ManualCardField, ManualCustodyValidationReason>.of(
+      state.fieldErrors,
+    )..remove(field);
+  }
+
   void setAction(ManualCustodyAction action) {
     if (action == state.action) return;
     emit(
       state.copyWith(
         action: action,
+        fieldErrors: const {},
         status: ManualCustodyStatus.editing,
         clearPreview: true,
         clearResult: true,
@@ -42,6 +136,7 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
     emit(
       state.copyWith(
         zip5Input: input,
+        fieldErrors: _withoutError(ManualCardField.zip5),
         status: ManualCustodyStatus.editing,
         clearPreview: true,
         clearResult: true,
@@ -55,6 +150,7 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
     emit(
       state.copyWith(
         customerName: input,
+        fieldErrors: _withoutError(ManualCardField.customerName),
         status: ManualCustodyStatus.editing,
         clearPreview: true,
         clearResult: true,
@@ -63,12 +159,28 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
     );
   }
 
-  void setCardType(CardType? cardType) {
+  void setBankName(String? bankName) {
+    if (bankName == state.bankName) return;
+    emit(
+      state.copyWith(
+        bankName: bankName,
+        clearBankName: bankName == null,
+        fieldErrors: _withoutError(ManualCardField.bankName),
+        status: ManualCustodyStatus.editing,
+        clearPreview: true,
+        clearResult: true,
+        clearValidationReason: true,
+      ),
+    );
+  }
+
+  void setCardType(String? cardType) {
     if (cardType == state.cardType) return;
     emit(
       state.copyWith(
         cardType: cardType,
         clearCardType: cardType == null,
+        fieldErrors: _withoutError(ManualCardField.cardType),
         status: ManualCustodyStatus.editing,
         clearPreview: true,
         clearResult: true,
@@ -79,9 +191,18 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
 
   void setDestination(DeliveryDestination destination) {
     if (destination == state.destination) return;
+    final errors = Map<ManualCardField, ManualCustodyValidationReason>.of(
+      state.fieldErrors,
+    )..remove(ManualCardField.destination);
+    if (destination == DeliveryDestination.bankBranch) {
+      errors
+        ..remove(ManualCardField.address)
+        ..remove(ManualCardField.phones);
+    }
     emit(
       state.copyWith(
         destination: destination,
+        fieldErrors: errors,
         status: ManualCustodyStatus.editing,
         clearPreview: true,
         clearResult: true,
@@ -95,6 +216,72 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
     emit(
       state.copyWith(
         address: input,
+        fieldErrors: _withoutError(ManualCardField.address),
+        status: ManualCustodyStatus.editing,
+        clearPreview: true,
+        clearResult: true,
+        clearValidationReason: true,
+      ),
+    );
+  }
+
+  void addPhone() {
+    if (state.phones.length >= manualCustodyMaxPhones) return;
+    emit(
+      state.copyWith(
+        phones: [...state.phones, ''],
+        status: ManualCustodyStatus.editing,
+        clearPreview: true,
+        clearResult: true,
+        clearValidationReason: true,
+      ),
+    );
+  }
+
+  void updatePhone(int index, String value) {
+    if (index < 0 || index >= state.phones.length) return;
+    if (state.phones[index] == value) return;
+    final next = List<String>.of(state.phones)..[index] = value;
+    emit(
+      state.copyWith(
+        phones: next,
+        fieldErrors: _withoutError(ManualCardField.phones),
+        status: ManualCustodyStatus.editing,
+        clearPreview: true,
+        clearResult: true,
+        clearValidationReason: true,
+      ),
+    );
+  }
+
+  void removePhone(int index) {
+    if (index < 0 || index >= state.phones.length) return;
+    final next = List<String>.of(state.phones)..removeAt(index);
+    emit(
+      state.copyWith(
+        phones: next.isEmpty ? const [''] : next,
+        fieldErrors: _withoutError(ManualCardField.phones),
+        status: ManualCustodyStatus.editing,
+        clearPreview: true,
+        clearResult: true,
+        clearValidationReason: true,
+      ),
+    );
+  }
+
+  void setFirstDay(DateTime date) {
+    final dateOnly = _dateOnly(date);
+    if (dateOnly == state.firstDay) return;
+    final errors = Map<ManualCardField, ManualCustodyValidationReason>.of(
+      state.fieldErrors,
+    )..remove(ManualCardField.firstDay);
+    if (!state.custodyStart.isBefore(dateOnly)) {
+      errors.remove(ManualCardField.sorDate);
+    }
+    emit(
+      state.copyWith(
+        firstDay: dateOnly,
+        fieldErrors: errors,
         status: ManualCustodyStatus.editing,
         clearPreview: true,
         clearResult: true,
@@ -109,6 +296,7 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
     emit(
       state.copyWith(
         custodyStart: dateOnly,
+        fieldErrors: _withoutError(ManualCardField.sorDate),
         status: ManualCustodyStatus.editing,
         clearPreview: true,
         clearResult: true,
@@ -117,40 +305,194 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
     );
   }
 
-  ManualCustodyValidationReason? _addFormIssue(String runnerCode) {
-    if (state.customerName.trim().isEmpty) {
-      return ManualCustodyValidationReason.missingCustomerName;
-    }
-    if (state.cardType == null) {
-      return ManualCustodyValidationReason.missingCardType;
-    }
-    if (runnerCode.trim().isEmpty) {
-      return ManualCustodyValidationReason.missingRunnerCode;
-    }
-    return null;
+  void setFinalDate(DateTime date) {
+    final dateOnly = _dateOnly(date);
+    if (dateOnly == state.finalDate) return;
+    emit(
+      state.copyWith(
+        finalDate: dateOnly,
+        status: ManualCustodyStatus.editing,
+        clearPreview: true,
+        clearResult: true,
+        clearValidationReason: true,
+      ),
+    );
   }
 
-  Future<void> review({required String runnerCode}) async {
-    if (!state.canReview) return;
-    if (state.isAddToCustody) {
-      final issue = _addFormIssue(runnerCode);
-      if (issue != null) {
+  void clearFinalDate() {
+    if (state.finalDate == null) return;
+    emit(
+      state.copyWith(
+        clearFinalDate: true,
+        status: ManualCustodyStatus.editing,
+        clearPreview: true,
+        clearResult: true,
+        clearValidationReason: true,
+      ),
+    );
+  }
+
+  /// Validates and saves one manual card (IN) in a single transaction.
+  /// All typed input is kept when validation or persistence fails.
+  Future<void> save({required String runnerCode}) async {
+    if (!state.canSave) return;
+    final errors = validateManualCardFields(
+      zip5: state.zip5Input,
+      customerName: state.customerName,
+      bankName: state.bankName,
+      cardType: state.cardType,
+      destination: state.destination,
+      address: state.address,
+      phones: state.phones,
+      firstDay: state.firstDay,
+      sorDate: state.custodyStart,
+      runnerCode: runnerCode,
+      now: _now(),
+    );
+    if (errors.isNotEmpty) {
+      emit(
+        state.copyWith(
+          status: ManualCustodyStatus.validationError,
+          fieldErrors: errors,
+          validationReason: errors.values.first,
+          clearPreview: true,
+          clearResult: true,
+        ),
+      );
+      return;
+    }
+
+    final card = _cardInput(runnerCode);
+    emit(
+      state.copyWith(
+        status: ManualCustodyStatus.committing,
+        fieldErrors: const {},
+        clearPreview: true,
+        clearResult: true,
+        clearValidationReason: true,
+      ),
+    );
+    try {
+      final result = await _repository.apply(
+        action: ManualCustodyAction.addToCustody,
+        zip5Input: card!.rawZip5,
+        custodyStart: state.custodyStart,
+        card: card,
+      );
+      if (isClosed) return;
+      final alreadyExists = result.items.any(
+        (item) => item.status == ManualCustodyItemStatus.alreadyExists,
+      );
+      if (result.appliedCount == 0 && alreadyExists) {
         emit(
           state.copyWith(
             status: ManualCustodyStatus.validationError,
-            validationReason: issue,
-            clearPreview: true,
+            fieldErrors: const {
+              ManualCardField.zip5: ManualCustodyValidationReason.duplicateZip5,
+            },
+            validationReason: ManualCustodyValidationReason.duplicateZip5,
           ),
         );
         return;
       }
+      if (result.appliedCount == 0) {
+        emit(state.copyWith(status: ManualCustodyStatus.failure));
+        return;
+      }
+      emit(
+        state.copyWith(
+          status: ManualCustodyStatus.success,
+          result: result,
+          fieldErrors: const {},
+          zip5Input: '',
+          customerName: '',
+          bankName: null,
+          clearBankName: true,
+          cardType: null,
+          clearCardType: true,
+          destination: DeliveryDestination.customer,
+          address: '',
+          phones: const [''],
+          firstDay: null,
+          clearFirstDay: true,
+          custodyStart: today,
+          finalDate: null,
+          clearFinalDate: true,
+        ),
+      );
+    } on ManualCustodyValidationException catch (error) {
+      if (isClosed) return;
+      final mappedField = _fieldForReason(error.reason);
+      emit(
+        state.copyWith(
+          status: ManualCustodyStatus.validationError,
+          validationReason: error.reason,
+          fieldErrors: mappedField == null
+              ? const {}
+              : {mappedField: error.reason},
+        ),
+      );
+    } catch (_) {
+      if (isClosed) return;
+      emit(state.copyWith(status: ManualCustodyStatus.failure));
+    }
+  }
+
+  ManualCardField? _fieldForReason(
+    ManualCustodyValidationReason reason,
+  ) => switch (reason) {
+    ManualCustodyValidationReason.emptyInput ||
+    ManualCustodyValidationReason.invalidZip5 ||
+    ManualCustodyValidationReason.duplicateZip5 => ManualCardField.zip5,
+    ManualCustodyValidationReason.missingCustomerName =>
+      ManualCardField.customerName,
+    ManualCustodyValidationReason.missingBankName => ManualCardField.bankName,
+    ManualCustodyValidationReason.missingCardType => ManualCardField.cardType,
+    ManualCustodyValidationReason.missingDestination =>
+      ManualCardField.destination,
+    ManualCustodyValidationReason.missingAddress => ManualCardField.address,
+    ManualCustodyValidationReason.missingPhone ||
+    ManualCustodyValidationReason.invalidPhone ||
+    ManualCustodyValidationReason.tooManyPhones => ManualCardField.phones,
+    ManualCustodyValidationReason.customerNameTooLong =>
+      ManualCardField.customerName,
+    ManualCustodyValidationReason.addressTooLong => ManualCardField.address,
+    ManualCustodyValidationReason.missingFirstDay ||
+    ManualCustodyValidationReason.futureFirstDay => ManualCardField.firstDay,
+    ManualCustodyValidationReason.missingStartDate ||
+    ManualCustodyValidationReason.futureStartDate ||
+    ManualCustodyValidationReason.sorDateBeforeFirstDay =>
+      ManualCardField.sorDate,
+    ManualCustodyValidationReason.missingRunnerCode =>
+      ManualCardField.runnerCode,
+    ManualCustodyValidationReason.emptyLookupName ||
+    ManualCustodyValidationReason.duplicateLookupName ||
+    ManualCustodyValidationReason.lookupNameTooLong ||
+    ManualCustodyValidationReason.tooManyZipCodes => null,
+  };
+
+  Future<void> review({required String runnerCode}) async {
+    if (!state.canReview) return;
+    if (state.isAddToCustody) {
+      await save(runnerCode: runnerCode);
+      return;
+    }
+    final issue = validateManualCustodyZipListInput(state.zip5Input);
+    if (issue != null) {
+      emit(
+        state.copyWith(
+          status: ManualCustodyStatus.validationError,
+          validationReason: issue,
+          clearPreview: true,
+        ),
+      );
+      return;
     }
     await _run(
       () => _repository.preview(
         action: state.action,
         zip5Input: state.zip5Input,
         custodyStart: state.custodyStart,
-        card: _cardInput(runnerCode),
       ),
       previewed: true,
     );
@@ -158,43 +500,56 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
 
   Future<void> apply({required String runnerCode}) async {
     if (!state.canApply) return;
-    if (state.isAddToCustody) {
-      final issue = _addFormIssue(runnerCode);
-      if (issue != null) {
-        emit(
-          state.copyWith(
-            status: ManualCustodyStatus.validationError,
-            validationReason: issue,
-            clearPreview: true,
-          ),
-        );
-        return;
-      }
+    final issue = validateManualCustodyZipListInput(state.zip5Input);
+    if (issue != null) {
+      emit(
+        state.copyWith(
+          status: ManualCustodyStatus.validationError,
+          validationReason: issue,
+          clearPreview: true,
+        ),
+      );
+      return;
     }
     await _run(
       () => _repository.apply(
         action: state.action,
         zip5Input: state.zip5Input,
         custodyStart: state.custodyStart,
-        card: _cardInput(runnerCode),
       ),
       previewed: false,
     );
   }
 
-  ManualCardInput? _cardInput(String runnerCode) =>
-      state.isAddToCustody && state.cardType != null
-          ? ManualCardInput(
-              rawZip5: state.zip5Input.trim(),
-              normalizedZip5: state.zip5Input.trim().toUpperCase(),
-              customerName: state.customerName.trim(),
-              cardType: state.cardType!.name,
-              destination: state.destination,
-              runnerCode: runnerCode.trim(),
-              custodyStart: state.custodyStart,
-              address: state.address.trim().isEmpty ? null : state.address.trim(),
-            )
-          : null;
+  ManualCardInput? _cardInput(String runnerCode) {
+    if (!state.isAddToCustody ||
+        state.bankName == null ||
+        state.cardType == null ||
+        state.firstDay == null) {
+      return null;
+    }
+    final trimmedZip = state.zip5Input.trim().toUpperCase();
+    final trimmedAddress = state.address.trim();
+    final phones = <String>[];
+    for (final phone in state.phones) {
+      final normalized = normalizeEgyptianPhone(phone);
+      if (normalized != null) phones.add(normalized);
+    }
+    return ManualCardInput(
+      rawZip5: trimmedZip,
+      normalizedZip5: trimmedZip,
+      customerName: state.customerName.trim(),
+      bankName: state.bankName!.trim(),
+      cardType: state.cardType!.trim(),
+      destination: state.destination,
+      runnerCode: runnerCode.trim(),
+      firstDay: state.firstDay!,
+      custodyStart: state.custodyStart,
+      finalDate: state.finalDate,
+      address: trimmedAddress.isEmpty ? null : trimmedAddress,
+      phones: phones,
+    );
+  }
 
   Future<void> _run(
     Future<Object?> Function() operation, {

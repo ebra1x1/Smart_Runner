@@ -60,6 +60,12 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
         '${two(hour12)}:${two(date.minute)} $amPm';
   }
 
+  /// Raw date-only text for manual card dates (`FirstDay`, `Final`).
+  static String manualDateOnlyRaw(DateTime date) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(date.day)}/${two(date.month)}/${date.year}';
+  }
+
   Future<int> addManualCard({
     required String zip5Raw,
     required String normalizedZip5,
@@ -68,6 +74,12 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
     String? note,
     String? runnerCode,
     String? cardTypeCode,
+    String? bankName,
+    String? cardType,
+    DateTime? firstDay,
+    String? firstDayRaw,
+    DateTime? finalDate,
+    String? finalRaw,
     String? address,
     DeliveryDestination? destination,
   }) {
@@ -78,6 +90,12 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
         customerNameRaw: Value(name),
         runnerRaw: Value(runnerCode),
         issueTextRaw: Value(cardTypeCode),
+        bankName: Value(bankName),
+        cardType: Value(cardType),
+        firstDay: Value(firstDay),
+        firstDayRaw: Value(firstDayRaw),
+        finalDate: Value(finalDate),
+        finalRaw: Value(finalRaw),
         companyAddressRaw: Value(address),
         origin: CardOrigin.manual,
         itemKind: ItemKind.card,

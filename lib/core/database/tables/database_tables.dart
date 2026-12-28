@@ -262,7 +262,7 @@ class BankNameOptions extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
-/// Named to avoid clashing with the [CardType] enum kept until the form task.
+/// User-extendable card type pick list for manually added cards.
 @DataClassName('CardTypeOption')
 class CardTypeOptions extends Table {
   IntColumn get id => integer().autoIncrement()();

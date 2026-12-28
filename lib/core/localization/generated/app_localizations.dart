@@ -1505,11 +1505,29 @@ abstract class AppLocalizations {
   /// **'Enter at least one ZIP5 code.'**
   String get manualCustodyEmptyInput;
 
+  /// No description provided for @manualCustodyInvalidZip5.
+  ///
+  /// In en, this message translates to:
+  /// **'ZIP5 must be exactly 5 letters or digits.'**
+  String get manualCustodyInvalidZip5;
+
+  /// No description provided for @manualCustodyDuplicateZip5.
+  ///
+  /// In en, this message translates to:
+  /// **'This ZIP5 already exists locally.'**
+  String get manualCustodyDuplicateZip5;
+
   /// No description provided for @manualCustodyCustomerNameLabel.
   ///
   /// In en, this message translates to:
   /// **'Customer name'**
   String get manualCustodyCustomerNameLabel;
+
+  /// No description provided for @manualCustodyBankNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank name'**
+  String get manualCustodyBankNameLabel;
 
   /// No description provided for @manualCustodyCardTypeLabel.
   ///
@@ -1517,17 +1535,119 @@ abstract class AppLocalizations {
   /// **'Card type'**
   String get manualCustodyCardTypeLabel;
 
+  /// No description provided for @manualCustodyAddNewOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Add new…'**
+  String get manualCustodyAddNewOption;
+
+  /// No description provided for @manualCustodyAddBankTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add bank name'**
+  String get manualCustodyAddBankTitle;
+
+  /// No description provided for @manualCustodyAddCardTypeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add card type'**
+  String get manualCustodyAddCardTypeTitle;
+
+  /// No description provided for @manualCustodyLookupNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get manualCustodyLookupNameLabel;
+
+  /// No description provided for @manualCustodyEmptyLookupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get manualCustodyEmptyLookupName;
+
+  /// No description provided for @manualCustodyDuplicateLookupName.
+  ///
+  /// In en, this message translates to:
+  /// **'This name already exists.'**
+  String get manualCustodyDuplicateLookupName;
+
+  /// No description provided for @manualCustodyLookupsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load saved banks and card types.'**
+  String get manualCustodyLookupsLoadFailed;
+
+  /// No description provided for @manualCustodyAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Original address'**
+  String get manualCustodyAddressLabel;
+
   /// No description provided for @manualCustodyAddressOptional.
   ///
   /// In en, this message translates to:
-  /// **'Address (optional)'**
+  /// **'Original address (optional)'**
   String get manualCustodyAddressOptional;
+
+  /// No description provided for @manualCustodyPhoneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone {index}'**
+  String manualCustodyPhoneLabel(int index);
+
+  /// No description provided for @manualCustodyPhoneOptionalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone {index} (optional)'**
+  String manualCustodyPhoneOptionalLabel(int index);
+
+  /// No description provided for @manualCustodyRemovePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove phone'**
+  String get manualCustodyRemovePhone;
+
+  /// No description provided for @manualCustodyFirstDayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'FirstDay'**
+  String get manualCustodyFirstDayLabel;
+
+  /// No description provided for @manualCustodySorDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'SorDate'**
+  String get manualCustodySorDateLabel;
+
+  /// No description provided for @manualCustodyFinalDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Final (optional)'**
+  String get manualCustodyFinalDateLabel;
+
+  /// No description provided for @manualCustodyClearDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear date'**
+  String get manualCustodyClearDate;
+
+  /// No description provided for @manualCustodySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get manualCustodySave;
 
   /// No description provided for @manualCustodyMissingCustomerName.
   ///
   /// In en, this message translates to:
   /// **'Enter the customer name.'**
   String get manualCustodyMissingCustomerName;
+
+  /// No description provided for @manualCustodyMissingBankName.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the bank name.'**
+  String get manualCustodyMissingBankName;
 
   /// No description provided for @manualCustodyMissingCardType.
   ///
@@ -1541,6 +1661,72 @@ abstract class AppLocalizations {
   /// **'Select the delivery destination.'**
   String get manualCustodyMissingDestination;
 
+  /// No description provided for @manualCustodyMissingAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the customer address.'**
+  String get manualCustodyMissingAddress;
+
+  /// No description provided for @manualCustodyMissingPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter at least one phone number.'**
+  String get manualCustodyMissingPhone;
+
+  /// No description provided for @manualCustodyInvalidPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid Egyptian mobile (010/011/012/015) or landline number.'**
+  String get manualCustodyInvalidPhone;
+
+  /// No description provided for @manualCustodyTooManyPhones.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add up to 5 phone numbers.'**
+  String get manualCustodyTooManyPhones;
+
+  /// No description provided for @manualCustodyCustomerNameTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer name must be 100 characters or fewer.'**
+  String get manualCustodyCustomerNameTooLong;
+
+  /// No description provided for @manualCustodyAddressTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Address must be 300 characters or fewer.'**
+  String get manualCustodyAddressTooLong;
+
+  /// No description provided for @manualCustodyLookupNameTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Name must be 50 characters or fewer.'**
+  String get manualCustodyLookupNameTooLong;
+
+  /// No description provided for @manualCustodyTooManyZipCodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter no more than 500 ZIP5 codes.'**
+  String get manualCustodyTooManyZipCodes;
+
+  /// No description provided for @manualCustodyMissingFirstDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Select FirstDay.'**
+  String get manualCustodyMissingFirstDay;
+
+  /// No description provided for @manualCustodyFutureFirstDay.
+  ///
+  /// In en, this message translates to:
+  /// **'FirstDay cannot be in the future.'**
+  String get manualCustodyFutureFirstDay;
+
+  /// No description provided for @manualCustodySorDateBeforeFirstDay.
+  ///
+  /// In en, this message translates to:
+  /// **'SorDate must be on or after FirstDay.'**
+  String get manualCustodySorDateBeforeFirstDay;
+
   /// No description provided for @manualCustodyMissingRunnerCode.
   ///
   /// In en, this message translates to:
@@ -1552,54 +1738,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Under delivery (local)'**
   String get manualCustodyUnderDeliveryLocal;
-
-  /// No description provided for @cardTypeAXA.
-  ///
-  /// In en, this message translates to:
-  /// **'AXA'**
-  String get cardTypeAXA;
-
-  /// No description provided for @cardTypeCIB.
-  ///
-  /// In en, this message translates to:
-  /// **'CIB'**
-  String get cardTypeCIB;
-
-  /// No description provided for @cardTypeQNB.
-  ///
-  /// In en, this message translates to:
-  /// **'QNB'**
-  String get cardTypeQNB;
-
-  /// No description provided for @cardTypeHDB.
-  ///
-  /// In en, this message translates to:
-  /// **'HDB'**
-  String get cardTypeHDB;
-
-  /// No description provided for @cardTypeBM.
-  ///
-  /// In en, this message translates to:
-  /// **'BM'**
-  String get cardTypeBM;
-
-  /// No description provided for @cardTypeNBE.
-  ///
-  /// In en, this message translates to:
-  /// **'NBE'**
-  String get cardTypeNBE;
-
-  /// No description provided for @cardTypeBDCA.
-  ///
-  /// In en, this message translates to:
-  /// **'BDCA'**
-  String get cardTypeBDCA;
-
-  /// No description provided for @cardTypeADIB.
-  ///
-  /// In en, this message translates to:
-  /// **'ADIB'**
-  String get cardTypeADIB;
 
   /// No description provided for @manualCustodyReview.
   ///
