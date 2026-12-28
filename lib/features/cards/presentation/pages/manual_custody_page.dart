@@ -671,8 +671,8 @@ class _AddCardFormFields extends StatelessWidget {
                   controller: phoneControllers[i],
                   onChanged: (value) => cubit.updatePhone(i, value),
                   keyboardType: TextInputType.phone,
-                  maxLength: 13,
                   inputFormatters: [
+                    LengthLimitingTextInputFormatter(25),
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s\-()]')),
                   ],
                   textDirection: TextDirection.ltr,
