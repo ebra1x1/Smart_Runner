@@ -20,6 +20,11 @@ class Cards extends Table {
 
   TextColumn get issueRaw => text().nullable()();
   TextColumn get issueTextRaw => text().nullable()();
+
+  /// Manual-card bank name / card type (R6 pick lists). Nullable; imported
+  /// `ISSUETXT` is never split into these columns (OQ-064).
+  TextColumn get bankName => text().nullable()();
+  TextColumn get cardType => text().nullable()();
   TextColumn get runnerRaw => text().nullable()();
   TextColumn get customerNameRaw => text().nullable()();
   TextColumn get companyAddressRaw => text().nullable()();
@@ -248,6 +253,30 @@ class MessageLogs extends Table {
   TextColumn get phone => text().nullable()();
   TextColumn get renderedText => text()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('BankNameOption')
+class BankNameOptions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// Named to avoid clashing with the [CardType] enum kept until the form task.
+@DataClassName('CardTypeOption')
+class CardTypeOptions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('CardTransferOutHistory')
+class CardTransferOutHistories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get cardId => integer().references(Cards, #id)();
+  TextColumn get receivingDistributorCode => text()();
+  DateTimeColumn get transferredAt =>
+      dateTime().withDefault(currentDateAndTime)();
 }
 
 class NonWorkingDays extends Table {

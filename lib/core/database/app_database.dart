@@ -25,6 +25,9 @@ part 'app_database.g.dart';
     ClosingRecords,
     MessageLogs,
     NonWorkingDays,
+    BankNameOptions,
+    CardTypeOptions,
+    CardTransferOutHistories,
   ],
   daos: [CardsDao, ImportsDao],
 )
@@ -33,7 +36,19 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? openDatabaseConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
+
+  static const bankNameSeeds = [
+    'AXA',
+    'CIB',
+    'QNB',
+    'HDB',
+    'BM',
+    'NBE',
+    'BDCA',
+    'ADIB',
+  ];
+  static const cardTypeSeeds = ['Debit', 'Credit', 'Prepaid'];
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -41,6 +56,9 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
       await _createFollowUpIndexes();
       await _createAppointmentUniqueIndex();
+      await _createLookupIndexes();
+      await _createTransferOutIndex();
+      await _seedLookupOptions();
     },
     onUpgrade: (m, from, to) async {
       if (from < 4) {
@@ -90,6 +108,31 @@ class AppDatabase extends _$AppDatabase {
         await _archiveLegacyAppointmentDuplicates();
       }
       await _createAppointmentUniqueIndex();
+      // Kept last so none of the older card updates or column additions can
+      // interact with the v8 columns or lookups.
+      if (from < 8) {
+        await m.createTable(bankNameOptions);
+        await m.createTable(cardTypeOptions);
+        await m.createTable(cardTransferOutHistories);
+        await m.addColumn(cards, cards.bankName);
+        await m.addColumn(cards, cards.cardType);
+        await _createLookupIndexes();
+        await _createTransferOutIndex();
+        await _seedLookupOptions();
+        // Manual cards stored the bank code in issueTextRaw; copy it into
+        // bankName only. Imported ISSUETXT is never split (OQ-064).
+        await customStatement(
+          'UPDATE cards SET bank_name = '
+          'CASE UPPER(TRIM(issue_text_raw)) '
+          "WHEN 'AXA' THEN 'AXA' WHEN 'CIB' THEN 'CIB' "
+          "WHEN 'QNB' THEN 'QNB' WHEN 'HDB' THEN 'HDB' "
+          "WHEN 'BM' THEN 'BM' WHEN 'NBE' THEN 'NBE' "
+          "WHEN 'BDCA' THEN 'BDCA' WHEN 'ADIB' THEN 'ADIB' END "
+          "WHERE origin = 'manual' AND bank_name IS NULL "
+          'AND UPPER(TRIM(issue_text_raw)) IN '
+          "('AXA','CIB','QNB','HDB','BM','NBE','BDCA','ADIB')",
+        );
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -127,5 +170,38 @@ class AppDatabase extends _$AppDatabase {
       'CREATE UNIQUE INDEX IF NOT EXISTS ux_active_appointments_card '
       'ON appointments(card_id) WHERE is_active = 1',
     );
+  }
+
+  Future<void> _createLookupIndexes() async {
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS ux_bank_name_options_normalized '
+      'ON bank_name_options(LOWER(TRIM(name)))',
+    );
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS ux_card_type_options_normalized '
+      'ON card_type_options(LOWER(TRIM(name)))',
+    );
+  }
+
+  Future<void> _createTransferOutIndex() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_card_transfer_out_histories_card '
+      'ON card_transfer_out_histories(card_id)',
+    );
+  }
+
+  Future<void> _seedLookupOptions() async {
+    for (final name in bankNameSeeds) {
+      await customStatement(
+        'INSERT OR IGNORE INTO bank_name_options(name) VALUES (?)',
+        [name],
+      );
+    }
+    for (final name in cardTypeSeeds) {
+      await customStatement(
+        'INSERT OR IGNORE INTO card_type_options(name) VALUES (?)',
+        [name],
+      );
+    }
   }
 }
