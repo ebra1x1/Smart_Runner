@@ -106,13 +106,10 @@
   "importNewCards": "New cards",
   "importUpdatedCards": "Updated cards",
   "importUnchangedCards": "Unchanged cards",
-  "importMissingCards": "Missing from this snapshot",
   "cardsSearchHint": "Search by ZIP5, name or bank / card",
   "cardsSummaryInCustody": "In custody",
-  "cardsSummaryMissing": "Not in latest file",
   "filterAll": "All",
   "custodyInCustody": "In custody",
-  "custodyNotInLatestFile": "Not in latest file",
   "custodyRemoved": "Removed",
   "custodyReturned": "Returned to company",
   "custodyDelivered": "Delivered",
@@ -138,41 +135,6 @@
   "cardsNoResultsTitle": "No matching cards",
   "cardsNoResultsDescription": "Try a different search or reset the filters.",
   "cardsRetry": "Try again",
-  "cardsMissingHint": "This card is absent from the latest Excel file. That does not mean it was delivered or returned.",
-  "cardsSelectAll": "Select All",
-  "cardsDeselectAll": "Deselect All",
-  "cardsSelectedCount": "{count} selected",
-  "@cardsSelectedCount": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "cardsSelectCard": "Select card {zip5}",
-  "@cardsSelectCard": {
-    "placeholders": {
-      "zip5": {"type": "String"}
-    }
-  },
-  "cardsRemoveSelected": "Remove Selected from Custody",
-  "cardsRemoveSelectedTitle": "Remove selected cards?",
-  "cardsRemoveSelectedConfirmation": "Remove {count} selected cards from active custody? They will not be permanently deleted; their local data will be kept.",
-  "@cardsRemoveSelectedConfirmation": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "cardsRemovedSelected": "{count} cards removed from active custody.",
-  "@cardsRemovedSelected": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "cardsRemoveSelectedFailed": "Could not remove the selected cards. No custody data was changed.",
-  "missingCardDecisionTitle": "What do you want to do with this card?",
-  "missingCardKeep": "Keep in app",
-  "missingCardRemove": "Remove",
-  "missingCardRemoveDescription": "The card will be hidden from the active custody lists. Its local data will be kept.",
-  "missingCardResolved": "Card decision saved",
   "badgeUrgent": "Urgent",
   "cardNoName": "No name",
   "cardNoAddress": "No address",
@@ -283,5 +245,157 @@
   "appointmentCreate": "Create appointment",
   "appointmentReschedule": "Reschedule appointment",
   "appointmentSource": "Appointment source",
-  "appointmentCustomerPriority": "A customer appointment is already set and cannot be replaced by a supervisor appointment."
+  "appointmentCustomerPriority": "A customer appointment is already set and cannot be replaced by a supervisor appointment.",
+  "titleManualCustody": "Manual custody update",
+  "manualCustodyLocalOnly": "This is a local action in Smart Runner only. It does not transfer, deliver, return, or close any card in the official company system.",
+  "manualCustodyActionIn": "Add to custody (IN)",
+  "manualCustodyActionOut": "Remove locally (OUT)",
+  "manualCustodyActionRestore": "Restore removed (RESTORE)",
+  "manualCustodyZipLabel": "ZIP5 codes (one per line, or separated by spaces or commas)",
+  "manualCustodyZipHint": "e.g. AB12C",
+  "manualCustodyStartDate": "Custody start date",
+  "manualCustodyChangeDate": "Change date",
+  "manualCustodyMissingStartDate": "Select the custody start date.",
+  "manualCustodyInvalidStartDate": "Choose today or an earlier date as the custody start date.",
+  "manualCustodyEmptyInput": "Enter at least one ZIP5 code.",
+  "manualCustodyInvalidZip5": "ZIP5 must be exactly 5 letters or digits.",
+  "manualCustodyDuplicateZip5": "This ZIP5 already exists locally.",
+  "manualCustodyCustomerNameLabel": "Customer name",
+  "manualCustodyBankNameLabel": "Bank name",
+  "manualCustodyCardTypeLabel": "Card type",
+  "manualCustodyAddNewOption": "Add new…",
+  "manualCustodyAddBankTitle": "Add bank name",
+  "manualCustodyAddCardTypeTitle": "Add card type",
+  "manualCustodyLookupNameLabel": "Name",
+  "manualCustodyEmptyLookupName": "Enter a name.",
+  "manualCustodyDuplicateLookupName": "This name already exists.",
+  "manualCustodyLookupsLoadFailed": "Could not load saved banks and card types.",
+  "manualCustodyAddressLabel": "Original address",
+  "manualCustodyAddressOptional": "Original address (optional)",
+  "manualCustodyPhoneLabel": "Phone {index}",
+  "@manualCustodyPhoneLabel": {
+    "placeholders": {
+      "index": {"type": "int"}
+    }
+  },
+  "manualCustodyPhoneOptionalLabel": "Phone {index} (optional)",
+  "@manualCustodyPhoneOptionalLabel": {
+    "placeholders": {
+      "index": {"type": "int"}
+    }
+  },
+  "manualCustodyRemovePhone": "Remove phone",
+  "manualCustodyFirstDayLabel": "FirstDay",
+  "manualCustodySorDateLabel": "SorDate",
+  "manualCustodyFinalDateLabel": "Final (optional)",
+  "manualCustodyClearDate": "Clear date",
+  "manualCustodySave": "Save",
+  "manualCustodyMissingCustomerName": "Enter the customer name.",
+  "manualCustodyMissingBankName": "Select the bank name.",
+  "manualCustodyMissingCardType": "Select the card type.",
+  "manualCustodyMissingDestination": "Select the delivery destination.",
+  "manualCustodyMissingAddress": "Enter the customer address.",
+  "manualCustodyMissingPhone": "Enter at least one phone number.",
+  "manualCustodyInvalidPhone": "Enter a valid Egyptian mobile (010/011/012/015) or landline number.",
+  "manualCustodyTooManyPhones": "You can add up to 3 phone numbers.",
+  "manualCustodyCustomerNameTooLong": "Customer name must be 100 characters or fewer.",
+  "manualCustodyAddressTooLong": "Address must be 300 characters or fewer.",
+  "manualCustodyLookupNameTooLong": "Name must be 50 characters or fewer.",
+  "manualCustodyTooManyZipCodes": "Enter no more than 500 ZIP5 codes.",
+  "manualCustodyMissingFirstDay": "Select FirstDay.",
+  "manualCustodyFutureFirstDay": "FirstDay cannot be in the future.",
+  "manualCustodySorDateBeforeFirstDay": "SorDate must be on or after FirstDay.",
+  "manualCustodyMissingRunnerCode": "Configure the distributor code in Settings before adding a card manually.",
+  "manualCustodyMissingRunnerCodeOut": "Configure the distributor code in Settings before removing a card locally.",
+  "manualCustodyReceivingCodeLabel": "Receiving distributor code",
+  "manualCustodyReceivingCodeHint": "Choose from X01 to X66",
+  "manualCustodyMissingReceivingCode": "Select the receiving distributor code.",
+  "manualCustodyInvalidReceivingCode": "Receiving code must be from X01 to X66.",
+  "manualCustodyOwnReceivingCode": "You cannot transfer to your own distributor code.",
+  "manualCustodyOutSearchLabel": "Search cards in custody",
+  "manualCustodyOutSearchHint": "Type a ZIP5 or part of it",
+  "manualCustodyOutSearchEmpty": "No cards in active custody match this search.",
+  "manualCustodyRestoreSearchLabel": "Search removed cards",
+  "manualCustodyRestoreSearchHint": "Type a ZIP5 or part of it",
+  "manualCustodyRestoreSearchEmpty": "No removed cards match this search.",
+  "manualCustodyOutSearchFailed": "Could not search cards. Try again.",
+  "manualCustodyOutSearchRetry": "Retry",
+  "manualCustodyOutSelectedTitle": "Selected cards: {count}",
+  "@manualCustodyOutSelectedTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyRemoveSelectedZip": "Remove selected card",
+  "manualCustodyOutSelectionLimitReached": "You can select up to 500 cards. Remove a selected card before adding another.",
+  "manualCustodyReceivingCodeValue": "Receiving distributor code: {code}",
+  "@manualCustodyReceivingCodeValue": {
+    "placeholders": {
+      "code": {"type": "String"}
+    }
+  },
+  "manualCustodyUnderDeliveryLocal": "Under delivery (local)",
+  "manualCustodyReview": "Review",
+  "manualCustodyReviewTitle": "Review manual custody changes",
+  "manualCustodyEligibleCount": "Cards to update: {count}",
+  "@manualCustodyEligibleCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodySkippedCount": "Skipped: {count}",
+  "@manualCustodySkippedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyInvalidCount": "Invalid ZIP5: {count}",
+  "@manualCustodyInvalidCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyConfirmTitle": "Apply manual custody changes?",
+  "manualCustodyConfirmMessage": "This changes local custody for {count} card(s). It does not complete any official company or bank operation.",
+  "@manualCustodyConfirmMessage": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyConfirmOutMessage": "This removes local custody for {count} card(s) and records receiving distributor {code} locally. It does not complete an official company or bank transfer.",
+  "@manualCustodyConfirmOutMessage": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "code": {"type": "String"}
+    }
+  },
+  "manualCustodyApply": "Apply",
+  "manualCustodyDone": "Done",
+  "manualCustodyResultTitle": "Result",
+  "manualCustodyAppliedCount": "Updated locally: {count}",
+  "@manualCustodyAppliedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyNoEligible": "No cards are eligible for this action.",
+  "manualCustodyFailure": "The manual custody update could not be completed. No custody data was changed.",
+  "manualCustodyStatusCreated": "Will be added as manual",
+  "manualCustodyStatusRemoved": "Will be removed locally",
+  "manualCustodyStatusRestored": "Will be restored locally",
+  "manualCustodyStatusInvalidZip5": "Invalid ZIP5",
+  "manualCustodyStatusDuplicateInInput": "Duplicate in input",
+  "manualCustodyStatusAlreadyExists": "Already exists locally",
+  "manualCustodyStatusNotInCustody": "Not in active custody",
+  "manualCustodyStatusNotRemoved": "Not in Removed status",
+  "manualCustodyHasAppointment": "Has appointment",
+  "manualCustodyHasAppointmentHint": "Optional local appointment for this card.",
+  "manualCustodyAppointmentDateLabel": "Appointment date",
+  "manualCustodyAppointmentAddressHint": "The appointment uses the card address entered above.",
+  "manualCustodyMissingAppointmentDate": "Select the appointment date.",
+  "manualCustodyRestoreOfferTitle": "Restore removed card locally?",
+  "manualCustodyRestoreOfferMessage": "This ZIP5 belongs to a card that was removed locally. Restore it to local custody?",
+  "manualCustodyRestoreOfferLocalOnly": "This is a local action in Smart Runner only. It is not an official company or bank action and does not change the card in the official company system.",
+  "manualCustodyRestoreOfferConfirm": "Restore locally",
+  "manualCustodyRestoreOfferDecline": "Keep editing"
 }

@@ -1,9 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/core/localization/l10n_extension.dart';
 import 'package:smart_runner/core/theme/app_spacing.dart';
-import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
 import 'package:smart_runner/features/cards/presentation/cubit/cards_cubit.dart';
 import 'package:smart_runner/features/cards/presentation/cubit/cards_state.dart';
@@ -44,9 +42,6 @@ class _CardsView extends StatefulWidget {
 class _CardsViewState extends State<_CardsView> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
-  final Set<int> _selectedCardIds = {};
-  CardsState? _selectionState;
-  bool _isRemovingSelected = false;
 
   @override
   void initState() {
@@ -59,104 +54,6 @@ class _CardsViewState extends State<_CardsView> {
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  void _syncSelection(BuildContext context, CardsState state) {
-    final previous = _selectionState;
-    _selectionState = state;
-    final queryChanged =
-        previous != null &&
-        state.query.copyWith(limit: previous.query.limit) != previous.query;
-    final eligibleIds = state.cards
-        .where((card) => card.custodyStatus == CustodyStatus.notInLatestFile)
-        .map((card) => card.id)
-        .toSet();
-    final nextSelection = queryChanged
-        ? <int>{}
-        : _selectedCardIds.intersection(eligibleIds);
-    if (queryChanged || nextSelection.length != _selectedCardIds.length) {
-      setState(() {
-        _selectedCardIds
-          ..clear()
-          ..addAll(nextSelection);
-      });
-    }
-  }
-
-  void _toggleSelection(int cardId, bool selected) {
-    setState(() {
-      if (selected) {
-        _selectedCardIds.add(cardId);
-      } else {
-        _selectedCardIds.remove(cardId);
-      }
-    });
-  }
-
-  void _toggleSelectAll(List<CardSummary> eligibleCards) {
-    final ids = eligibleCards.map((card) => card.id).toSet();
-    final allSelected = ids.isNotEmpty && ids.every(_selectedCardIds.contains);
-    setState(() {
-      if (allSelected) {
-        _selectedCardIds.removeAll(ids);
-      } else {
-        _selectedCardIds.addAll(ids);
-      }
-    });
-  }
-
-  Future<void> _removeSelectedCards() async {
-    if (_isRemovingSelected) return;
-    final cardsCubit = context.read<CardsCubit>();
-    final eligibleIds = cardsCubit.state.cards
-        .where((card) => card.custodyStatus == CustodyStatus.notInLatestFile)
-        .map((card) => card.id)
-        .toSet();
-    final selectedIds = _selectedCardIds
-        .where(eligibleIds.contains)
-        .toList(growable: false);
-    if (selectedIds.isEmpty) return;
-
-    final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.cardsRemoveSelectedTitle),
-        content: Text(l10n.cardsRemoveSelectedConfirmation(selectedIds.length)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.notesCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.cardsRemoveSelected),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    setState(() => _isRemovingSelected = true);
-    try {
-      final removedCount = await context
-          .read<CardsRepository>()
-          .removeMissingCardsFromCustody(selectedIds);
-      if (!mounted) return;
-      setState(() {
-        _isRemovingSelected = false;
-        _selectedCardIds.removeAll(selectedIds);
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.cardsRemovedSelected(removedCount))),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _isRemovingSelected = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.cardsRemoveSelectedFailed)));
-    }
   }
 
   void _onScroll() {
@@ -178,60 +75,46 @@ class _CardsViewState extends State<_CardsView> {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
-        child: BlocListener<CardsCubit, CardsState>(
-          listenWhen: (previous, current) =>
-              previous.query != current.query ||
-              !identical(previous.cards, current.cards),
-          listener: _syncSelection,
-          child: CustomScrollView(
-            controller: _scrollController,
-            slivers: [
-              const SliverToBoxAdapter(child: CardsSummaryBar()),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    0,
-                    AppSpacing.md,
-                    AppSpacing.xs,
-                  ),
-                  child: TextField(
-                    controller: _searchController,
-                    textInputAction: TextInputAction.search,
-                    onChanged: context.read<CardsCubit>().setSearchText,
-                    decoration: InputDecoration(
-                      hintText: l10n.cardsSearchHint,
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: _searchController,
-                        builder: (context, value, _) => value.text.isEmpty
-                            ? const SizedBox.shrink()
-                            : IconButton(
-                                icon: const Icon(Icons.clear),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  context.read<CardsCubit>().setSearchText('');
-                                },
-                              ),
-                      ),
-                      border: const OutlineInputBorder(),
-                      isDense: true,
+        child: CustomScrollView(
+          controller: _scrollController,
+          slivers: [
+            const SliverToBoxAdapter(child: CardsSummaryBar()),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  textInputAction: TextInputAction.search,
+                  onChanged: context.read<CardsCubit>().setSearchText,
+                  decoration: InputDecoration(
+                    hintText: l10n.cardsSearchHint,
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _searchController,
+                      builder: (context, value, _) => value.text.isEmpty
+                          ? const SizedBox.shrink()
+                          : IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () {
+                                _searchController.clear();
+                                context.read<CardsCubit>().setSearchText('');
+                              },
+                            ),
                     ),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
                   ),
                 ),
               ),
-              SliverToBoxAdapter(child: CardsFilterBar(onReset: _reset)),
-              _CardsSlivers(
-                onOpenCard: widget.onOpenCard,
-                onReset: _reset,
-                selectedCardIds: _selectedCardIds,
-                isRemovingSelected: _isRemovingSelected,
-                onToggleSelection: _toggleSelection,
-                onToggleSelectAll: _toggleSelectAll,
-                onRemoveSelected: _removeSelectedCards,
-              ),
-            ],
-          ),
+            ),
+            SliverToBoxAdapter(child: CardsFilterBar(onReset: _reset)),
+            _CardsSlivers(onOpenCard: widget.onOpenCard, onReset: _reset),
+          ],
         ),
       ),
     );
@@ -239,23 +122,10 @@ class _CardsViewState extends State<_CardsView> {
 }
 
 class _CardsSlivers extends StatelessWidget {
-  const _CardsSlivers({
-    required this.onOpenCard,
-    required this.onReset,
-    required this.selectedCardIds,
-    required this.isRemovingSelected,
-    required this.onToggleSelection,
-    required this.onToggleSelectAll,
-    required this.onRemoveSelected,
-  });
+  const _CardsSlivers({required this.onOpenCard, required this.onReset});
 
   final ValueChanged<int> onOpenCard;
   final VoidCallback onReset;
-  final Set<int> selectedCardIds;
-  final bool isRemovingSelected;
-  final void Function(int cardId, bool selected) onToggleSelection;
-  final ValueChanged<List<CardSummary>> onToggleSelectAll;
-  final VoidCallback onRemoveSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -306,100 +176,28 @@ class _CardsSlivers extends StatelessWidget {
                       ),
               );
             }
-            final eligibleCards = state.cards
-                .where(
-                  (card) => card.custodyStatus == CustodyStatus.notInLatestFile,
-                )
-                .toList(growable: false);
-            final eligibleIds = eligibleCards.map((card) => card.id).toSet();
-            final allEligibleSelected =
-                eligibleIds.isNotEmpty &&
-                eligibleIds.every(selectedCardIds.contains);
-            final selectedCount = selectedCardIds
-                .intersection(eligibleIds)
-                .length;
-            return SliverMainAxisGroup(
-              slivers: [
-                if (selectedCount > 0)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.xs,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              l10n.cardsSelectedCount(selectedCount),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleSmall
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: isRemovingSelected
-                                ? null
-                                : () => onToggleSelectAll(eligibleCards),
-                            child: Text(
-                              allEligibleSelected
-                                  ? l10n.cardsDeselectAll
-                                  : l10n.cardsSelectAll,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: l10n.cardsRemoveSelected,
-                            onPressed: isRemovingSelected
-                                ? null
-                                : onRemoveSelected,
-                            icon: isRemovingSelected
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.remove_circle_outline),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                SliverPadding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        if (index >= state.cards.length) {
-                          return const Padding(
-                            padding: EdgeInsets.all(AppSpacing.md),
-                            child: Center(child: CircularProgressIndicator()),
-                          );
-                        }
-                        final card = state.cards[index];
-                        final isSelectable =
-                            card.custodyStatus == CustodyStatus.notInLatestFile;
-                        return CardListItem(
-                          key: ValueKey(card.id),
-                          card: card,
-                          onTap: () => onOpenCard(card.id),
-                          isSelectable: isSelectable,
-                          isSelected: selectedCardIds.contains(card.id),
-                          onSelectionChanged:
-                              isSelectable && !isRemovingSelected
-                              ? (selected) =>
-                                    onToggleSelection(card.id, selected)
-                              : null,
-                        );
-                      },
-                      childCount:
-                          state.cards.length + (state.isLoadingMore ? 1 : 0),
-                    ),
-                  ),
+            return SliverPadding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    if (index >= state.cards.length) {
+                      return const Padding(
+                        padding: EdgeInsets.all(AppSpacing.md),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    final card = state.cards[index];
+                    return CardListItem(
+                      key: ValueKey(card.id),
+                      card: card,
+                      onTap: () => onOpenCard(card.id),
+                    );
+                  },
+                  childCount:
+                      state.cards.length + (state.isLoadingMore ? 1 : 0),
                 ),
-              ],
+              ),
             );
         }
       },

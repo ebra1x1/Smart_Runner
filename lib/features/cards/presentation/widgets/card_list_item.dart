@@ -11,27 +11,16 @@ import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
 /// One scannable row of the Cards list. Status is always conveyed by an icon
 /// and text, never by colour alone.
 class CardListItem extends StatelessWidget {
-  const CardListItem({
-    required this.card,
-    required this.onTap,
-    this.isSelectable = false,
-    this.isSelected = false,
-    this.onSelectionChanged,
-    super.key,
-  });
+  const CardListItem({required this.card, required this.onTap, super.key});
 
   final CardSummary card;
   final VoidCallback onTap;
-  final bool isSelectable;
-  final bool isSelected;
-  final ValueChanged<bool>? onSelectionChanged;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isMissing = card.custodyStatus == CustodyStatus.notInLatestFile;
     final address = card.localAddress ?? card.companyAddress;
     final name = card.customerName?.trim();
 
@@ -41,15 +30,7 @@ class CardListItem extends StatelessWidget {
         vertical: AppSpacing.xs,
       ),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: isSelected
-            ? BorderSide(color: scheme.primary, width: 2)
-            : isMissing
-            ? BorderSide(color: scheme.tertiary, width: 1.5)
-            : BorderSide.none,
-      ),
-      color: isSelected ? scheme.primaryContainer : null,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -60,16 +41,6 @@ class CardListItem extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (isSelectable)
-                    Semantics(
-                      label: l10n.cardsSelectCard(card.zip5),
-                      child: Checkbox(
-                        value: isSelected,
-                        onChanged: onSelectionChanged == null
-                            ? null
-                            : (value) => onSelectionChanged!(value ?? false),
-                      ),
-                    ),
                   Expanded(
                     child: Text(
                       (name == null || name.isEmpty) ? l10n.cardNoName : name,
@@ -140,13 +111,6 @@ class CardListItem extends StatelessWidget {
                   spacing: AppSpacing.sm,
                   runSpacing: AppSpacing.xs,
                   children: [
-                    if (isMissing)
-                      _Badge(
-                        icon: Icons.warning_amber_rounded,
-                        label: l10n.custodyNotInLatestFile,
-                        background: scheme.tertiaryContainer,
-                        foreground: scheme.onTertiaryContainer,
-                      ),
                     if (card.isUrgent)
                       _Badge(
                         icon: Icons.priority_high,

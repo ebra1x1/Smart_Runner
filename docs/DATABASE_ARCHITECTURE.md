@@ -117,14 +117,14 @@ Only `X01` through `X66`, generated from one centralized fixed-length list,
 are valid. Stored legacy values such as `X9` remain unconfigured and are never
 silently rewritten or normalized.
 
-Missing from latest file:
+Missing from latest file (removed per R6 rule 2):
 
-- active cards absent from the latest valid file are flagged with
-  `Cards.isMissingFromLatestSnapshot`; `Cards.custodyStatus` remains unchanged
-- `Cards.lastImportBatchId` identifies the latest snapshot in which a card was seen,
-  and `ImportBatches.runnerCode` scopes reconciliation to the configured runner
-- the Cards screen projects the separate flag as `notInLatestFile` for review;
-  that label is not persisted as a custody transition
+- cards absent from an imported file are ignored: imports do not flag,
+  `Cards.custodyStatus`/`Cards.isMissingFromLatestSnapshot` unchanged
+- `Cards.lastImportBatchId` still identifies the latest snapshot in which a card was seen,
+  and `ImportBatches.runnerCode` still identifies the importing runner
+- legacy rows persisted with `notInLatestFile` are surfaced by the Cards
+  repository as `inCustody` and remain eligible for manual custody actions
 - absent cards are never deleted or completed automatically
 
 Schema version 5 separates snapshot reconciliation from custody. The migration
@@ -134,6 +134,30 @@ backfills last-seen batch references from source snapshots.
 
 Schema version 7 adds `CardRestorationHistories`; the v6-to-v7 migration
 creates the table and card-history index without fabricating history records.
+
+Schema version 8 adds manual-card pick-list support for the R6 manual card
+form. `BankNameOptions` and `CardTypeOptions` are user-extendable lookup
+tables seeded with banks `AXA, CIB, QNB, HDB, BM, NBE, BDCA, ADIB` and card
+types `Debit, Credit, Prepaid`. A unique expression index on
+`LOWER(TRIM(name))` rejects duplicate names differing only in case or
+surrounding spaces, and seeding uses `INSERT OR IGNORE` so fresh installs
+and upgrades converge on the same single seed set. `Cards` gains nullable
+`bankName` and `cardType` text columns; `issueRaw` and `issueTextRaw` are
+unchanged. `CardTransferOutHistories` records a card, the receiving
+distributor code, and the transfer timestamp, indexed by card. The
+v7-to-v8 migration creates the new tables/indexes, seeds the lookups, adds
+the two card columns, and for manual cards whose `issueTextRaw` is one of
+the bank codes copies that code into `bankName` (leaving `cardType` empty);
+imported `ISSUETXT` is never split (OQ-064). Existing data, `FirstDay`,
+`Final`, `SorDate`, `CardPhones`, and `Appointments` are preserved
+unchanged. Display of the pair is bank name then card type, e.g.
+"QNB Debit" (form/UI task, not schema).
+
+Schema version 9 expands the seeded bank pick list with `BARAKA` and `SAIB`
+(to `AXA, CIB, QNB, HDB, BM, NBE, BDCA, ADIB, BARAKA, SAIB`). The v8-to-v9
+migration re-runs idempotent `INSERT OR IGNORE` seeding, so existing seeded
+and user-added options and all card data are preserved. Card types are
+unchanged.
 
 ## Selected worksheet and snapshot date
 

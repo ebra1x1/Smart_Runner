@@ -7,7 +7,9 @@ import 'package:smart_runner/core/database/app_database.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
 import 'package:smart_runner/core/logging/developer_logger.dart';
 import 'package:smart_runner/features/cards/data/drift_cards_repository.dart';
+import 'package:smart_runner/features/cards/data/drift_manual_custody_repository.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
+import 'package:smart_runner/features/cards/domain/repositories/manual_custody_repository.dart';
 import 'package:smart_runner/features/excel_import/data/card_import_service.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 import 'package:smart_runner/features/settings/data/drift_app_settings_repository.dart';
@@ -70,12 +72,19 @@ void registerAppDependencies(GetIt getIt) {
 /// Cards feature. Lazy, so the database is not opened until a Cards screen
 /// actually needs it.
 void registerCardsDependencies(GetIt getIt) {
-  getIt.registerLazySingleton<CardsRepository>(
-    () => DriftCardsRepository(
-      database: getIt<AppDatabase>(),
-      logger: getIt<AppLogger>(),
-    ),
-  );
+  getIt
+    ..registerLazySingleton<CardsRepository>(
+      () => DriftCardsRepository(
+        database: getIt<AppDatabase>(),
+        logger: getIt<AppLogger>(),
+      ),
+    )
+    ..registerLazySingleton<ManualCustodyRepository>(
+      () => DriftManualCustodyRepository(
+        database: getIt<AppDatabase>(),
+        logger: getIt<AppLogger>(),
+      ),
+    );
 }
 
 void registerFollowUpsDependencies(GetIt getIt) {

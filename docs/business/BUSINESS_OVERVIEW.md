@@ -1,7 +1,7 @@
 # Business Overview
 
 > Part of Task 1 – Project Discovery & Business Requirements Analysis. **Analysis only: no code, no schemas, no UI.**
-> Updated after owner review round 5 (R5, 2026-12-03).
+> Updated after owner review round 6 (R6, 2026-12-26).
 
 ## 0. Labelling convention
 
@@ -9,7 +9,7 @@ Every important statement is tagged with one of the labels below.
 
 | Label | Meaning |
 |---|---|
-| **CONFIRMED** | Stated by the application owner. Source tag: `(S)` = original specification, `(R1)` to `(R5)` = owner answers in review rounds 1 to 5 (R3, R4, R5 = 2026-12-03). Where a later round differs from an earlier one, the later round prevails and the change is recorded in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md). |
+| **CONFIRMED** | Stated by the application owner. Source tag: `(S)` = original specification, `(R1)` to `(R6)` = owner answers in review rounds 1 to 6 (R6 = 2026-12-26). Where a later round differs from an earlier one, the later round prevails and the change is recorded in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md). |
 | **PROPOSED** | Analyst suggestion derived from confirmed facts. Not a rule until the owner accepts it. |
 | **UNKNOWN** | No information available. Must not be guessed. |
 | **REQUIRES OWNER CONFIRMATION** | A plausible interpretation exists but the owner has not confirmed it, or two sources disagree. |
@@ -31,7 +31,7 @@ The core question the app answers is **"What should I do right now?"** **CONFIRM
 1. Know exactly what must be done today. (S)
 2. Identify urgent and mandatory cards. (S)
 3. Organise cards currently in custody. (S)
-4. Import and reconcile Excel files from the supervisor. (S)
+4. Import and reconcile Excel files from the supervisor (secondary and optional). (CONFIRMED R6)
 5. Track cards transferred from other distributors. (S)
 6. Manage customer appointments and follow-ups. (S)
 7. Record customer contact attempts. (S)
@@ -67,8 +67,8 @@ No other actors have been introduced.
 | # | Principle | Status |
 |---|---|---|
 | P1 | Company system is the official truth; the app is a local organiser. | CONFIRMED (S) |
-| P2 | The Excel is pulled every day and lists all cards in the distributor's custody at export time. It is still a point-in-time snapshot: custody changes after the pull are not in it. | CONFIRMED (S, R3). C-06 |
-| P3 | A card missing from a newer Excel is never silently deleted or treated as completed. The distributor confirms the removal and tells the app whether the card was delivered or returned. | CONFIRMED (S, R3, R4, R5). Meaning of "temporary": OQ-047 |
+| P2 | Manual entry is the primary way to add cards to custody. Excel import stays as a secondary, optional way to add and update cards. | CONFIRMED (R6) |
+| P3 | A card absent from an imported file is ignored: no flag, badge, filter, review, removal prompt, or delivered/returned question. | CONFIRMED (R6). Supersedes earlier rules (OQ-047) |
 | P4 | Original imported values are preserved; local edits are stored beside them. | CONFIRMED (S) |
 | P5 | Local completion ≠ official completion; an explicit distributor confirmation is required. | CONFIRMED (S) |
 | P6 | Local user changes are never silently overwritten by an import. | CONFIRMED (S) |

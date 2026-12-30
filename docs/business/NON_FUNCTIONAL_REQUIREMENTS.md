@@ -30,7 +30,7 @@ Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention).
 | NFR-024 | Backup & recovery | Because data lives only on the device, loss of the phone must not mean loss of the day's work or of the card database and productivity history. Some backup/export and restore capability is needed. | PROPOSED need; mechanism NOT selected (OQ-036) |
 | NFR-025 | Auditability | Local actions and imports leave a history so the distributor can see what changed and when. | PROPOSED |
 | NFR-026 | Usability | The most urgent work is visible on the first screen with minimal navigation; usable quickly in the field, one-handed. | CONFIRMED (S) |
-| NFR-027 | Daily use | The file is imported every day, so import and the verification of missing cards must be quick, repeatable and need few taps. | PROPOSED (daily cadence CONFIRMED R3) |
+| NFR-027 | Excel import | Excel import is secondary and optional; import and card updates must be quick, repeatable and need few taps when used. | PROPOSED (R6) |
 | NFR-028 | Security & privacy | Delivery data (national ID, ID photos, recipient data) is highly sensitive; it is stored beyond delivery because closing needs it. A storage, protection and retention policy is needed before photo capture is built. | CONFIRMED need (R4, R5); mechanism NOT selected (OQ-036, OQ-052) |
 | NFR-029 | Offline reliability | Recording a delivery and capturing the photo must work offline. WhatsApp sending depends on the phone's WhatsApp and connectivity, and a failed send must not block the workflow. | PROPOSED |
 | NFR-030 | Storage | Photos increase storage use; their size must stay manageable on field phones. | PROPOSED |

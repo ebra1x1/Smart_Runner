@@ -325,25 +325,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importUnchangedCards => 'Unchanged cards';
 
   @override
-  String get importMissingCards => 'Missing from this snapshot';
-
-  @override
   String get cardsSearchHint => 'Search by ZIP5, name or bank / card';
 
   @override
   String get cardsSummaryInCustody => 'In custody';
 
   @override
-  String get cardsSummaryMissing => 'Not in latest file';
-
-  @override
   String get filterAll => 'All';
 
   @override
   String get custodyInCustody => 'In custody';
-
-  @override
-  String get custodyNotInLatestFile => 'Not in latest file';
 
   @override
   String get custodyRemoved => 'Removed';
@@ -405,63 +396,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cardsRetry => 'Try again';
-
-  @override
-  String get cardsMissingHint =>
-      'This card is absent from the latest Excel file. That does not mean it was delivered or returned.';
-
-  @override
-  String get cardsSelectAll => 'Select All';
-
-  @override
-  String get cardsDeselectAll => 'Deselect All';
-
-  @override
-  String cardsSelectedCount(int count) {
-    return '$count selected';
-  }
-
-  @override
-  String cardsSelectCard(String zip5) {
-    return 'Select card $zip5';
-  }
-
-  @override
-  String get cardsRemoveSelected => 'Remove Selected from Custody';
-
-  @override
-  String get cardsRemoveSelectedTitle => 'Remove selected cards?';
-
-  @override
-  String cardsRemoveSelectedConfirmation(int count) {
-    return 'Remove $count selected cards from active custody? They will not be permanently deleted; their local data will be kept.';
-  }
-
-  @override
-  String cardsRemovedSelected(int count) {
-    return '$count cards removed from active custody.';
-  }
-
-  @override
-  String get cardsRemoveSelectedFailed =>
-      'Could not remove the selected cards. No custody data was changed.';
-
-  @override
-  String get missingCardDecisionTitle =>
-      'What do you want to do with this card?';
-
-  @override
-  String get missingCardKeep => 'Keep in app';
-
-  @override
-  String get missingCardRemove => 'Remove';
-
-  @override
-  String get missingCardRemoveDescription =>
-      'The card will be hidden from the active custody lists. Its local data will be kept.';
-
-  @override
-  String get missingCardResolved => 'Card decision saved';
 
   @override
   String get badgeUrgent => 'Urgent';
@@ -781,4 +715,355 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appointmentCustomerPriority =>
       'A customer appointment is already set and cannot be replaced by a supervisor appointment.';
+
+  @override
+  String get titleManualCustody => 'Manual custody update';
+
+  @override
+  String get manualCustodyLocalOnly =>
+      'This is a local action in Smart Runner only. It does not transfer, deliver, return, or close any card in the official company system.';
+
+  @override
+  String get manualCustodyActionIn => 'Add to custody (IN)';
+
+  @override
+  String get manualCustodyActionOut => 'Remove locally (OUT)';
+
+  @override
+  String get manualCustodyActionRestore => 'Restore removed (RESTORE)';
+
+  @override
+  String get manualCustodyZipLabel =>
+      'ZIP5 codes (one per line, or separated by spaces or commas)';
+
+  @override
+  String get manualCustodyZipHint => 'e.g. AB12C';
+
+  @override
+  String get manualCustodyStartDate => 'Custody start date';
+
+  @override
+  String get manualCustodyChangeDate => 'Change date';
+
+  @override
+  String get manualCustodyMissingStartDate => 'Select the custody start date.';
+
+  @override
+  String get manualCustodyInvalidStartDate =>
+      'Choose today or an earlier date as the custody start date.';
+
+  @override
+  String get manualCustodyEmptyInput => 'Enter at least one ZIP5 code.';
+
+  @override
+  String get manualCustodyInvalidZip5 =>
+      'ZIP5 must be exactly 5 letters or digits.';
+
+  @override
+  String get manualCustodyDuplicateZip5 => 'This ZIP5 already exists locally.';
+
+  @override
+  String get manualCustodyCustomerNameLabel => 'Customer name';
+
+  @override
+  String get manualCustodyBankNameLabel => 'Bank name';
+
+  @override
+  String get manualCustodyCardTypeLabel => 'Card type';
+
+  @override
+  String get manualCustodyAddNewOption => 'Add new…';
+
+  @override
+  String get manualCustodyAddBankTitle => 'Add bank name';
+
+  @override
+  String get manualCustodyAddCardTypeTitle => 'Add card type';
+
+  @override
+  String get manualCustodyLookupNameLabel => 'Name';
+
+  @override
+  String get manualCustodyEmptyLookupName => 'Enter a name.';
+
+  @override
+  String get manualCustodyDuplicateLookupName => 'This name already exists.';
+
+  @override
+  String get manualCustodyLookupsLoadFailed =>
+      'Could not load saved banks and card types.';
+
+  @override
+  String get manualCustodyAddressLabel => 'Original address';
+
+  @override
+  String get manualCustodyAddressOptional => 'Original address (optional)';
+
+  @override
+  String manualCustodyPhoneLabel(int index) {
+    return 'Phone $index';
+  }
+
+  @override
+  String manualCustodyPhoneOptionalLabel(int index) {
+    return 'Phone $index (optional)';
+  }
+
+  @override
+  String get manualCustodyRemovePhone => 'Remove phone';
+
+  @override
+  String get manualCustodyFirstDayLabel => 'FirstDay';
+
+  @override
+  String get manualCustodySorDateLabel => 'SorDate';
+
+  @override
+  String get manualCustodyFinalDateLabel => 'Final (optional)';
+
+  @override
+  String get manualCustodyClearDate => 'Clear date';
+
+  @override
+  String get manualCustodySave => 'Save';
+
+  @override
+  String get manualCustodyMissingCustomerName => 'Enter the customer name.';
+
+  @override
+  String get manualCustodyMissingBankName => 'Select the bank name.';
+
+  @override
+  String get manualCustodyMissingCardType => 'Select the card type.';
+
+  @override
+  String get manualCustodyMissingDestination =>
+      'Select the delivery destination.';
+
+  @override
+  String get manualCustodyMissingAddress => 'Enter the customer address.';
+
+  @override
+  String get manualCustodyMissingPhone => 'Enter at least one phone number.';
+
+  @override
+  String get manualCustodyInvalidPhone =>
+      'Enter a valid Egyptian mobile (010/011/012/015) or landline number.';
+
+  @override
+  String get manualCustodyTooManyPhones => 'You can add up to 3 phone numbers.';
+
+  @override
+  String get manualCustodyCustomerNameTooLong =>
+      'Customer name must be 100 characters or fewer.';
+
+  @override
+  String get manualCustodyAddressTooLong =>
+      'Address must be 300 characters or fewer.';
+
+  @override
+  String get manualCustodyLookupNameTooLong =>
+      'Name must be 50 characters or fewer.';
+
+  @override
+  String get manualCustodyTooManyZipCodes =>
+      'Enter no more than 500 ZIP5 codes.';
+
+  @override
+  String get manualCustodyMissingFirstDay => 'Select FirstDay.';
+
+  @override
+  String get manualCustodyFutureFirstDay => 'FirstDay cannot be in the future.';
+
+  @override
+  String get manualCustodySorDateBeforeFirstDay =>
+      'SorDate must be on or after FirstDay.';
+
+  @override
+  String get manualCustodyMissingRunnerCode =>
+      'Configure the distributor code in Settings before adding a card manually.';
+
+  @override
+  String get manualCustodyMissingRunnerCodeOut =>
+      'Configure the distributor code in Settings before removing a card locally.';
+
+  @override
+  String get manualCustodyReceivingCodeLabel => 'Receiving distributor code';
+
+  @override
+  String get manualCustodyReceivingCodeHint => 'Choose from X01 to X66';
+
+  @override
+  String get manualCustodyMissingReceivingCode =>
+      'Select the receiving distributor code.';
+
+  @override
+  String get manualCustodyInvalidReceivingCode =>
+      'Receiving code must be from X01 to X66.';
+
+  @override
+  String get manualCustodyOwnReceivingCode =>
+      'You cannot transfer to your own distributor code.';
+
+  @override
+  String get manualCustodyOutSearchLabel => 'Search cards in custody';
+
+  @override
+  String get manualCustodyOutSearchHint => 'Type a ZIP5 or part of it';
+
+  @override
+  String get manualCustodyOutSearchEmpty =>
+      'No cards in active custody match this search.';
+
+  @override
+  String get manualCustodyRestoreSearchLabel => 'Search removed cards';
+
+  @override
+  String get manualCustodyRestoreSearchHint => 'Type a ZIP5 or part of it';
+
+  @override
+  String get manualCustodyRestoreSearchEmpty =>
+      'No removed cards match this search.';
+
+  @override
+  String get manualCustodyOutSearchFailed =>
+      'Could not search cards. Try again.';
+
+  @override
+  String get manualCustodyOutSearchRetry => 'Retry';
+
+  @override
+  String manualCustodyOutSelectedTitle(int count) {
+    return 'Selected cards: $count';
+  }
+
+  @override
+  String get manualCustodyRemoveSelectedZip => 'Remove selected card';
+
+  @override
+  String get manualCustodyOutSelectionLimitReached =>
+      'You can select up to 500 cards. Remove a selected card before adding another.';
+
+  @override
+  String manualCustodyReceivingCodeValue(String code) {
+    return 'Receiving distributor code: $code';
+  }
+
+  @override
+  String get manualCustodyUnderDeliveryLocal => 'Under delivery (local)';
+
+  @override
+  String get manualCustodyReview => 'Review';
+
+  @override
+  String get manualCustodyReviewTitle => 'Review manual custody changes';
+
+  @override
+  String manualCustodyEligibleCount(int count) {
+    return 'Cards to update: $count';
+  }
+
+  @override
+  String manualCustodySkippedCount(int count) {
+    return 'Skipped: $count';
+  }
+
+  @override
+  String manualCustodyInvalidCount(int count) {
+    return 'Invalid ZIP5: $count';
+  }
+
+  @override
+  String get manualCustodyConfirmTitle => 'Apply manual custody changes?';
+
+  @override
+  String manualCustodyConfirmMessage(int count) {
+    return 'This changes local custody for $count card(s). It does not complete any official company or bank operation.';
+  }
+
+  @override
+  String manualCustodyConfirmOutMessage(int count, String code) {
+    return 'This removes local custody for $count card(s) and records receiving distributor $code locally. It does not complete an official company or bank transfer.';
+  }
+
+  @override
+  String get manualCustodyApply => 'Apply';
+
+  @override
+  String get manualCustodyDone => 'Done';
+
+  @override
+  String get manualCustodyResultTitle => 'Result';
+
+  @override
+  String manualCustodyAppliedCount(int count) {
+    return 'Updated locally: $count';
+  }
+
+  @override
+  String get manualCustodyNoEligible =>
+      'No cards are eligible for this action.';
+
+  @override
+  String get manualCustodyFailure =>
+      'The manual custody update could not be completed. No custody data was changed.';
+
+  @override
+  String get manualCustodyStatusCreated => 'Will be added as manual';
+
+  @override
+  String get manualCustodyStatusRemoved => 'Will be removed locally';
+
+  @override
+  String get manualCustodyStatusRestored => 'Will be restored locally';
+
+  @override
+  String get manualCustodyStatusInvalidZip5 => 'Invalid ZIP5';
+
+  @override
+  String get manualCustodyStatusDuplicateInInput => 'Duplicate in input';
+
+  @override
+  String get manualCustodyStatusAlreadyExists => 'Already exists locally';
+
+  @override
+  String get manualCustodyStatusNotInCustody => 'Not in active custody';
+
+  @override
+  String get manualCustodyStatusNotRemoved => 'Not in Removed status';
+
+  @override
+  String get manualCustodyHasAppointment => 'Has appointment';
+
+  @override
+  String get manualCustodyHasAppointmentHint =>
+      'Optional local appointment for this card.';
+
+  @override
+  String get manualCustodyAppointmentDateLabel => 'Appointment date';
+
+  @override
+  String get manualCustodyAppointmentAddressHint =>
+      'The appointment uses the card address entered above.';
+
+  @override
+  String get manualCustodyMissingAppointmentDate =>
+      'Select the appointment date.';
+
+  @override
+  String get manualCustodyRestoreOfferTitle => 'Restore removed card locally?';
+
+  @override
+  String get manualCustodyRestoreOfferMessage =>
+      'This ZIP5 belongs to a card that was removed locally. Restore it to local custody?';
+
+  @override
+  String get manualCustodyRestoreOfferLocalOnly =>
+      'This is a local action in Smart Runner only. It is not an official company or bank action and does not change the card in the official company system.';
+
+  @override
+  String get manualCustodyRestoreOfferConfirm => 'Restore locally';
+
+  @override
+  String get manualCustodyRestoreOfferDecline => 'Keep editing';
 }

@@ -919,7 +919,6 @@ class _SuccessView extends StatelessWidget {
         Text('${l10n.importNewCards}: ${summary.newCards}'),
         Text('${l10n.importUpdatedCards}: ${summary.changedCards}'),
         Text('${l10n.importUnchangedCards}: ${summary.unchangedCards}'),
-        Text('${l10n.importMissingCards}: ${summary.notInLatestFile}'),
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: onImportAnother,

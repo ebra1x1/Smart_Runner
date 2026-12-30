@@ -128,18 +128,50 @@ Do not change established dependency direction or feature boundaries as incident
 
 ## 6. UI, UX, and Localization
 
-- Follow the existing Material 3 theme, design tokens, shared components, and established feature patterns.
-- Build complete user flows, not only visually attractive static screens.
-- Provide clear feedback for loading, success, validation, empty, error, destructive, and long-running actions where applicable.
-- Use clear visual hierarchy, consistent spacing and typography, and predictable interaction patterns.
-- Support Arabic RTL and English LTR. Do not assume left-to-right layout or hardcode directional spacing/icons.
-- Put user-facing text in the localization resources; do not add untranslated literals to widgets.
-- Keep customer-provided content (names, addresses, notes, and other data) as data; do not translate or alter it.
-- Consider accessibility, text scaling, touch target sizes, keyboard behavior, and narrow/wide layouts.
-- Use animation only when it improves feedback or comprehension; avoid unnecessary work and motion.
-- Reuse existing design-system components when appropriate. Do not create a parallel design system.
+### Design Quality
 
-When a relevant project skill is available and the agent environment supports skills, inspect and follow it for specialized work (especially UI/UX). Skills supplement these shared rules; they do not override approved business requirements, architecture boundaries, or explicit task constraints. Do not claim a skill was used unless it was actually available and consulted.
+- Treat UI implementation as both a product design and engineering task. Prioritize polished, modern, intuitive, and production-quality interfaces.
+- Think about visual composition and user experience before writing widgets. Every screen must have a clear visual hierarchy, intentional layout, balanced spacing, and consistent typography.
+- Avoid generic, template-like interfaces and uncustomized default Flutter components. Use visual patterns that suit the screen's purpose rather than blindly relying on Card, Container, or repetitive layouts.
+- Use color, contrast, typography, whitespace, surfaces, borders, and elevation intentionally. Avoid arbitrary styling, excessive decoration, and unnecessary visual complexity.
+
+### Design System
+
+- Follow the existing Material 3 theme, semantic design tokens, shared components, and established visual patterns.
+- Maintain consistency across screens and light/dark themes.
+- Reuse existing components and extend the current design system when necessary. Do not create a parallel design system.
+- Prefer centralized, reusable styling definitions over scattered hardcoded values.
+
+### UX and Interactions
+
+- Build complete user flows, not only visually attractive static screens.
+- Provide appropriate loading, success, validation, empty, error, disabled, and destructive states.
+- Ensure interactions are intuitive, feedback is clear, and navigation is predictable.
+- Use animations purposefully, only when they improve feedback or comprehension.
+
+### Flutter Engineering
+
+- Keep widgets small, cohesive, reusable, and focused on presentation.
+- Separate UI from business logic and follow existing Bloc conventions.
+- Avoid expensive work in build(), unnecessary rebuilds, and excessive widget nesting.
+- Use responsive layouts and preserve performance, accessibility, and maintainability.
+
+### Localization and Accessibility
+
+- Support Arabic RTL and English LTR. Use directional properties and avoid hardcoded left/right positioning.
+- Put all user-facing text in localization resources.
+- Preserve customer-provided content without translating or modifying it.
+- Consider accessibility, text scaling, touch targets, keyboard behavior, and different screen sizes.
+
+### Design Skill and Visual Review
+
+- For every UI-related task, identify and consult the relevant installed UI/UX design skill before implementation. Read its SKILL.md and relevant references.
+- Do not assume installed skills are automatically loaded. If no suitable skill exists, explicitly state this and follow the design standards above.
+- Before coding, inspect existing screens and establish an appropriate visual direction.
+- After implementation, inspect the rendered UI using available emulator or screenshot tools. Identify and fix visual inconsistencies before completion.
+- Never claim a skill was consulted or visual verification was performed unless it actually happened.
+
+Skills supplement these rules and never override approved business requirements, architecture boundaries, or explicit task constraints.
 
 ## 7. Database, Persistence, and Offline-First Behavior
 

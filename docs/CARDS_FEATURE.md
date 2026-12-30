@@ -1,9 +1,10 @@
 # Cards / Custody feature
 
-The Cards feature provides a database-backed custody list and card details page.
-The Cards list/details UI is mostly read-oriented. Currently supported local
-card actions are editing the distributor note and local missing-card custody review
-actions (including bulk removal of eligible missing cards to local `removed` custody).
+The Cards feature provides a database-backed custody list, card details page, and
+a manual custody update screen. Manual entry is now the primary way to add cards to custody,
+with Excel import as a secondary, optional way. The Cards list/details UI is mostly read-oriented.
+Currently supported local card actions in code are editing the distributor note, local
+and manual custody updates on the manual custody screen (manual IN as a single-card form, OUT with searchable card selection plus a receiving distributor code, and RESTORE with the same searchable card selection).
 Follow-up-related workflows are surfaced from related features. These are local app actions and
 must not be described as official company/bank delivery/return/transfer completion.
 
@@ -11,25 +12,33 @@ must not be described as official company/bank delivery/return/transfer completi
 
 | Layer | Contents |
 |---|---|
-| `domain/` | `CardsQuery`, `CardSummary`, `CardDetails`, `CardsCounts`; `CardsRepository`; use cases `WatchCards`, `WatchCardsCounts`, `WatchCardDetails`, `UpdateCardNotes` |
-| `data/` | `DriftCardsRepository` (SQL search, filters, ordering, limit; watches tables so the UI follows imports) |
-| `presentation/` | `CardsCubit`, `CardDetailsCubit`, `CardsPage`, `CardDetailsPage`, list/filter/summary widgets, enum labels |
+| `domain/` | `CardsQuery`, `CardSummary`, `CardDetails`, `CardsCounts`, `manual_custody` entities; `CardsRepository`, `ManualCustodyRepository`; use cases `WatchCards`, `WatchCardsCounts`, `WatchCardDetails`, `UpdateCardNotes`, `parseManualCustodyZips` |
+| `data/` | `DriftCardsRepository` (SQL search, filters, ordering, limit; watches tables so the UI follows imports), `DriftManualCustodyRepository` (atomic local custody batches) |
+| `presentation/` | `CardsCubit`, `CardDetailsCubit`, `ManualCustodyCubit`, `CardsPage`, `CardDetailsPage`, `ManualCustodyPage`, list/filter/summary widgets, enum labels |
 
-Wiring: `registerCardsDependencies` (lazy singleton repository), a lazy
-`RepositoryProvider<CardsRepository>` in `App`, cubits created by `BlocProvider`
-inside the pages, and the details route `/cards/:id` pushed above the shell.
-The page receives `onOpenCard`, so the feature never imports the router.
+Wiring: `registerCardsDependencies` (lazy singleton repositories), lazy
+`RepositoryProvider`s in `App`, cubits created by `BlocProvider` inside the
+pages, the details route `/cards/:id` and the manual custody route
+`/manual-custody` pushed above the shell, plus a Cards app-bar action and a
+More-menu entry. The Cards page receives `onOpenCard`, so the feature never
+imports the router.
 
-## Behaviour
+## Behaviour: Current Implementation vs Not Yet Implemented
 
-- Default list: active cards in custody, ordered by `ZIP5`; snapshot absence is a separate reconciliation marker.
+### Current Implementation (Proven by Code)
+- Default list: active cards in custody, ordered by `ZIP5`; snapshot absence is ignored.
 - Search (debounced 300 ms): `ZIP5`, customer name, `ISSUETXT`, `ISSUE`; case-insensitive, wildcards escaped; runs in SQL.
-- Filters: custody (all / in custody / not in latest file) and delivery destination; missing-from-latest is a review subset and does not change custody; filters combine with search.
+- Filters: custody and delivery destination; cards absent from the latest file are ignored (no filter, badge, or review per R6 rule 2).
 - Paging: 50 rows, more are requested near the end of the list.
-- Cards missing from the latest file keep their place, with an icon + text badge and an explicit "this does not mean delivered or returned" hint.
-- Missing cards can be selected individually or in bulk from the currently loaded list; bulk removal is confirmed and atomically marks eligible missing cards as local `removed` custody without deleting card/local data. This is a local custody-organization action, not an official delivered/returned/closed company action.
-- The in-custody count includes cards awaiting missing-file review; the missing count is a subset, not a separate removed-card count.
+- Cards absent from the latest file are ignored: no flag, badge, filter, review prompt, or custody change.
+- Manual entry (manual IN via `/manual-custody`): single-card form requiring ZIP5, customer name, bank name, card type, delivery destination, FirstDay, and custody start date (customer delivery also requires address and at least one phone; bank-branch delivery keeps address and phone optional). `Receiving` is not entered, and `Final` is optional. An optional "Has appointment" switch (off by default) requires an appointment date (past and future dates are allowed), offers customer (default) or supervisor as the source, and stores one active appointment created via manual entry using the typed card address (or no address label when address is empty). Turning the switch off saves no appointment.
+- Manual IN validation and input limits: customer name up to 100 characters, address up to 300 characters, new lookup names up to 50 characters, and up to 3 phone numbers. Each non-empty phone must be an Egyptian mobile (`010`/`011`/`012`/`015`) or landline in local or `+20`/`0020` form (spaces, hyphens and parentheses are ignored; `02`/`03` may omit the leading `0`, other area codes require it), normalized to local digits; customer delivery requires address and at least one valid phone, while bank-branch delivery keeps both optional. Searchable OUT / RESTORE chip selection is limited to 500 cards. A successful manual IN save or restore clears all IN form fields, including appointment fields, for adding another card.
+- Manual IN ZIP5 lookup and local restore offer: on save, a valid ZIP5 is checked first (normalized with trim + uppercase) before the rest of the form is required. If it belongs to a locally `removed` card, the app offers a local restore instead of adding a new card. The dialog states that restore is a local action only, not an official company/bank action. Confirm reuses the RESTORE transaction (local custody back to `inCustody`, one `CardRestorationHistories` row with `importBatchId = null`, no card/phone/address/appointment overwrite and no new appointment) and rechecks the stored card state inside the transaction so stale offers or double taps cannot create a second history row. Decline writes nothing and keeps all typed values. Other existing ZIP5s remain blocked as duplicates.
 - A Removed card that reappears in a selected Excel snapshot is not restored automatically. The Excel import preview requires an explicit local Confirm or Decline decision. Confirm changes local custody to in-custody and records local restoration history; Decline keeps the card Removed. These actions are organizational only and must not be presented as official bank/company custody transfer or completion.
+- Manual custody update (`/manual-custody`): a fast local-only screen with an IN / OUT / RESTORE selector and a preview before confirmation. IN is the single-card form described above (blocked without the configured runner code). OUT supports a debounced SQL search over cards eligible for OUT (active custody and legacy missing-from-snapshot cards, limited to 20 results ordered by normalized ZIP5), selecting result rows as removable no-duplicate chips; validation and the 500-card limit apply to the selected chips. Attempting to add a chip beyond the 500-card limit keeps the existing selection and shows an explicit limit message. OUT requires a receiving distributor code from the centralized `X01`–`X66` list, rejects the runner's own code, and is blocked when the configured runner code is absent or invalid. The dropdown omits the current distributor's own code while domain and repository validation still reject it. The OUT preview lists eligible/skipped/invalid codes and the receiving distributor code, and the screen states that the action is local only and not an official transfer. RESTORE supports a debounced SQL search over locally `removed` cards (limited to 20 results ordered by normalized ZIP5), selecting result rows as removable no-duplicate chips with the same 500-card limit. IN adds the card only when its `ZIP5` does not already exist, as `origin = manual`, `custodyStartSource = manual`, with a distributor-chosen start date (today or earlier); `Receiving` is not entered and `Final` is optional. When enabled, the manual appointment is inserted in the same Drift transaction as the card and phones, with `createdVia = manual`, `isActive = true`, and `isMandatory = true`; all three roll back together on failure. A `removed` ZIP5 is not re-added and instead triggers the local restore offer described above. OUT marks active or missing-from-snapshot cards as local `removed`, clears only the snapshot-missing marker, and inserts one `CardTransferOutHistories` row per transferred card with the normalized receiving distributor code and a shared timestamp; it does not mark cards delivered/returned or count them in productivity. RESTORE changes only `removed` cards back to `inCustody` and records a `CardRestorationHistories` row with `importBatchId = null`. Each commit recomputes eligibility inside one Drift transaction and checks it against the confirmed preview's eligible set; if any previously eligible card became ineligible (or the eligible set otherwise changed) between preview and apply, or on any stale-state or write failure, the whole batch is rejected and rolled back without changing cards or inserting history rows; company fields, reconciliation history, notes, addresses, phones, appointments, attempts, and closing/voucher data are never overwritten or deleted. All three actions are local custody organization only and never represent an official bank/company transfer, delivery, return, or closing. Manual restores are separate from the Excel D5 reappearance Confirm/Decline decision.
+
+### Not Yet Implemented / Specified Rules
+- OUT and RESTORE use searchable chip selection only; manual IN remains strictly a single-card form with the R6 fields, including the appointment switch.
 - Restoration history persistence is implemented in the database/import flow, but there is currently no dedicated Cards-details history section. This UI remains intentionally deferred.
 - Details: company data (raw imported values as stored), custody, then local data (notes, corrected/route addresses, phones, appointment, attempt counts, closing/voucher) shown only when it exists. Address presentation must keep Original Address, Confirmed Address, and Customer Location separate as D7 concepts; current schema stores current Original Address in `companyAddressRaw` and local corrected/route addresses separately, but does not yet implement full Confirmed Address/Address History/Customer Location workflows.
 
@@ -48,7 +57,7 @@ The follow-up quick filters are `All`, `Has follow-up`, `Overdue`, and
 filters. `Has follow-up` includes pending reminders of every date; `Overdue`
 requires `dueAt < now`; `Due today` requires the local calendar date to match
 today while still having `dueAt >= now`. Completed reminders do not match.
-- Local edits/actions currently supported in Cards are limited and explicit (note edit and missing-card removal/reconciliation-related local custody actions). Company/imported fields are never edited by Cards UI.
+- Local edits/actions currently supported in Cards are limited and explicit (note edit). Company/imported fields are never edited by Cards UI.
 
 ## Current limitations
 

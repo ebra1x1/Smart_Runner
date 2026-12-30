@@ -73,17 +73,7 @@ class DriftCardsRepository implements CardsRepository {
     Set<int> followUpCardIds,
   ) {
     final selectedStatuses = query.custodyStatuses.toList();
-    Expression<bool> custody = c.custodyStatus.isInValues(selectedStatuses);
-    if (query.custodyFilter == CustodyFilter.notInLatestFile) {
-      custody =
-          (c.custodyStatus.isInValues([
-                CustodyStatus.inCustody,
-                CustodyStatus.notInLatestFile,
-              ]) &
-              c.isMissingFromLatestSnapshot.equals(true)) |
-          c.custodyStatus.equalsValue(CustodyStatus.notInLatestFile);
-    }
-    Expression<bool> expr = custody;
+    Expression<bool> expr = c.custodyStatus.isInValues(selectedStatuses);
     final destination = query.destination;
     if (destination != null) {
       expr = expr & c.destination.equalsValue(destination);
@@ -196,7 +186,9 @@ class DriftCardsRepository implements CardsRepository {
       id: row.id,
       zip5: row.normalizedZip5,
       customerName: row.customerNameRaw,
-      issueText: row.issueTextRaw,
+      issueText:
+          row.issueTextRaw ??
+          (row.origin == CardOrigin.manual ? row.issueRaw : null),
       companyAddress: row.companyAddressRaw,
       localAddress: localAddress,
       importedStatus: row.sorResultRaw,
@@ -210,9 +202,8 @@ class DriftCardsRepository implements CardsRepository {
   }
 
   CustodyStatus _displayCustodyStatus(Card row) {
-    if (row.isMissingFromLatestSnapshot &&
-        row.custodyStatus == CustodyStatus.inCustody) {
-      return CustodyStatus.notInLatestFile;
+    if (row.custodyStatus == CustodyStatus.notInLatestFile) {
+      return CustodyStatus.inCustody;
     }
     return row.custodyStatus;
   }
@@ -226,22 +217,10 @@ class DriftCardsRepository implements CardsRepository {
         CustodyStatus.notInLatestFile,
       ]),
     );
-    final missing = cards.id.count(
-      filter:
-          cards.custodyStatus.isInValues([
-            CustodyStatus.inCustody,
-            CustodyStatus.notInLatestFile,
-          ]) &
-          (cards.isMissingFromLatestSnapshot.equals(true) |
-              cards.custodyStatus.equalsValue(CustodyStatus.notInLatestFile)),
-    );
-    final query = _db.selectOnly(cards)..addColumns([inCustody, missing]);
+    final query = _db.selectOnly(cards)..addColumns([inCustody]);
     return _logged(
       query.watchSingle().map(
-        (row) => CardsCounts(
-          inCustody: row.read(inCustody) ?? 0,
-          notInLatestFile: row.read(missing) ?? 0,
-        ),
+        (row) => CardsCounts(inCustody: row.read(inCustody) ?? 0),
       ),
       'Cards counts query failed',
     );
@@ -323,7 +302,9 @@ class DriftCardsRepository implements CardsRepository {
       zip5: row.normalizedZip5,
       customerName: row.customerNameRaw,
       issueCode: row.issueRaw,
-      issueText: row.issueTextRaw,
+      issueText:
+          row.issueTextRaw ??
+          (row.origin == CardOrigin.manual ? row.issueRaw : null),
       issueType: row.issueTypeRaw,
       runner: row.runnerRaw,
       companyAddress: row.companyAddressRaw,
@@ -380,59 +361,6 @@ class DriftCardsRepository implements CardsRepository {
     } catch (error, stackTrace) {
       _logger.error(
         'Saving local note failed',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
-  }
-
-  @override
-  Future<void> resolveMissingCard(int cardId, {required bool keepInApp}) async {
-    try {
-      if (!keepInApp) {
-        await (_db.update(_db.cards)..where((c) => c.id.equals(cardId))).write(
-          CardsCompanion(
-            custodyStatus: const Value(CustodyStatus.removed),
-            isMissingFromLatestSnapshot: const Value(false),
-            updatedAt: Value(DateTime.now()),
-          ),
-        );
-      }
-    } catch (error, stackTrace) {
-      _logger.error(
-        'Resolving missing card failed',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
-  }
-
-  @override
-  Future<int> removeMissingCardsFromCustody(List<int> cardIds) async {
-    final ids = cardIds.toSet().toList();
-    if (ids.isEmpty) return 0;
-    try {
-      return await _db.transaction(() async {
-        return (_db.update(_db.cards)..where(
-              (c) =>
-                  c.id.isIn(ids) &
-                  (c.custodyStatus.equalsValue(CustodyStatus.notInLatestFile) |
-                      (c.custodyStatus.equalsValue(CustodyStatus.inCustody) &
-                          c.isMissingFromLatestSnapshot.equals(true))),
-            ))
-            .write(
-              CardsCompanion(
-                custodyStatus: const Value(CustodyStatus.removed),
-                isMissingFromLatestSnapshot: const Value(false),
-                updatedAt: Value(_now()),
-              ),
-            );
-      });
-    } catch (error, stackTrace) {
-      _logger.error(
-        'Removing reconciliation cards from custody failed',
         error: error,
         stackTrace: stackTrace,
       );

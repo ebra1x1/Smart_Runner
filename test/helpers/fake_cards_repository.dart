@@ -66,13 +66,10 @@ class FakeCardsRepository implements CardsRepository {
   final Map<int, CardDetails> detailsById = {};
   final List<CardsQuery> queries = [];
   final List<({int id, String? notes})> savedNotes = [];
-  final List<({int id, bool keepInApp})> resolvedMissingCards = [];
-  final List<int> removedMissingCards = [];
 
   Object? error;
   bool neverEmits = false;
   bool failSavingNotes = false;
-  bool failRemovingCards = false;
 
   @override
   Stream<List<CardSummary>> watchCards(CardsQuery query) {
@@ -120,9 +117,6 @@ class FakeCardsRepository implements CardsRepository {
                 c.custodyStatus == CustodyStatus.notInLatestFile,
           )
           .length,
-      notInLatestFile: cards
-          .where((c) => c.custodyStatus == CustodyStatus.notInLatestFile)
-          .length,
     ),
   );
 
@@ -134,45 +128,5 @@ class FakeCardsRepository implements CardsRepository {
   Future<void> updateLocalNotes(int cardId, String? notes) async {
     if (failSavingNotes) throw StateError('save failed');
     savedNotes.add((id: cardId, notes: notes));
-  }
-
-  @override
-  Future<void> resolveMissingCard(int cardId, {required bool keepInApp}) async {
-    resolvedMissingCards.add((id: cardId, keepInApp: keepInApp));
-  }
-
-  @override
-  Future<int> removeMissingCardsFromCustody(List<int> cardIds) async {
-    if (failRemovingCards) throw StateError('remove failed');
-    final selected = cardIds.toSet();
-    final eligibleCards = cards
-        .where(
-          (card) =>
-              selected.contains(card.id) &&
-              card.custodyStatus == CustodyStatus.notInLatestFile,
-        )
-        .toList();
-    removedMissingCards.addAll(eligibleCards.map((card) => card.id));
-    for (var index = 0; index < cards.length; index++) {
-      final card = cards[index];
-      if (removedMissingCards.contains(card.id)) {
-        cards[index] = buildSummary(
-          id: card.id,
-          zip5: card.zip5,
-          customerName: card.customerName,
-          issueText: card.issueText,
-          companyAddress: card.companyAddress,
-          localAddress: card.localAddress,
-          importedStatus: card.importedStatus,
-          finalDateRaw: card.finalDateRaw,
-          custodyStatus: CustodyStatus.removed,
-          destination: card.destination,
-          origin: card.origin,
-          isUrgent: card.isUrgent,
-          followUp: card.followUp,
-        );
-      }
-    }
-    return eligibleCards.length;
   }
 }

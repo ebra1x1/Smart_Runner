@@ -326,25 +326,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get importUnchangedCards => 'كروت دون تغيير';
 
   @override
-  String get importMissingCards => 'غير موجودة في هذه اللقطة';
-
-  @override
   String get cardsSearchHint => 'ابحث بالكود أو الاسم أو البنك / نوع الكارت';
 
   @override
   String get cardsSummaryInCustody => 'في العهدة';
 
   @override
-  String get cardsSummaryMissing => 'غير موجود في آخر ملف';
-
-  @override
   String get filterAll => 'الكل';
 
   @override
   String get custodyInCustody => 'في العهدة';
-
-  @override
-  String get custodyNotInLatestFile => 'غير موجود في آخر ملف';
 
   @override
   String get custodyRemoved => 'تمت إزالته';
@@ -406,62 +397,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get cardsRetry => 'حاول مرة أخرى';
-
-  @override
-  String get cardsMissingHint =>
-      'الكارت ده مش موجود في آخر ملف إكسيل. ده لا يعني إنه اتسلّم أو اترجّع.';
-
-  @override
-  String get cardsSelectAll => 'تحديد الكل';
-
-  @override
-  String get cardsDeselectAll => 'إلغاء تحديد الكل';
-
-  @override
-  String cardsSelectedCount(int count) {
-    return 'تم تحديد $count';
-  }
-
-  @override
-  String cardsSelectCard(String zip5) {
-    return 'تحديد الكارت $zip5';
-  }
-
-  @override
-  String get cardsRemoveSelected => 'إزالة المحدد من العهدة';
-
-  @override
-  String get cardsRemoveSelectedTitle => 'إزالة الكروت المحددة؟';
-
-  @override
-  String cardsRemoveSelectedConfirmation(int count) {
-    return 'إزالة $count كروت محددة من العهدة النشطة؟ لن تُحذف نهائيًا وستظل بياناتها المحلية محفوظة.';
-  }
-
-  @override
-  String cardsRemovedSelected(int count) {
-    return 'تمت إزالة $count كروت من العهدة النشطة.';
-  }
-
-  @override
-  String get cardsRemoveSelectedFailed =>
-      'تعذرت إزالة الكروت المحددة. لم تتغير بيانات العهدة.';
-
-  @override
-  String get missingCardDecisionTitle => 'عايز تعمل إيه للكارت ده؟';
-
-  @override
-  String get missingCardKeep => 'الإبقاء في التطبيق';
-
-  @override
-  String get missingCardRemove => 'إزالة';
-
-  @override
-  String get missingCardRemoveDescription =>
-      'الكارت هيتشال من قوائم العهدة النشطة، والبيانات المحلية هتفضل محفوظة.';
-
-  @override
-  String get missingCardResolved => 'تم حفظ قرار الكارت';
 
   @override
   String get badgeUrgent => 'عاجل';
@@ -555,13 +490,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get labelReceiving => 'تاريخ الوصول للفرع';
 
   @override
-  String get labelFirstDay => 'أول يوم تحت التسليم';
+  String get labelFirstDay => 'اول يوم تحت التسليم';
 
   @override
   String get labelFinal => 'آخر ميعاد';
 
   @override
-  String get labelFinalGov => 'تاريخ FinalGov';
+  String get labelFinalGov => 'تاريخ فاينال';
 
   @override
   String get labelCustodyStatus => 'حالة العهدة';
@@ -778,4 +713,350 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get appointmentCustomerPriority =>
       'يوجد موعد للعميل بالفعل ولا يمكن استبداله بموعد مشرف.';
+
+  @override
+  String get titleManualCustody => 'تحديث الحيازة يدويًا';
+
+  @override
+  String get manualCustodyLocalOnly =>
+      'هذا إجراء محلي داخل التطبيق فقط. لا ينقل البطاقة ولا يسلّمها ولا يُرجعها ولا يُغلقها في النظام الرسمي للشركة.';
+
+  @override
+  String get manualCustodyActionIn => 'اضافة كارت';
+
+  @override
+  String get manualCustodyActionOut => 'تحويل كارت';
+
+  @override
+  String get manualCustodyActionRestore => 'استعادة بطاقة مُزالة';
+
+  @override
+  String get manualCustodyZipLabel =>
+      'رموز ZIP5 (واحد في كل سطر، أو مفصولة بمسافات أو فواصل)';
+
+  @override
+  String get manualCustodyZipHint => 'مثال: AB12C';
+
+  @override
+  String get manualCustodyStartDate => 'تاريخ بدء الحيازة';
+
+  @override
+  String get manualCustodyChangeDate => 'تغيير التاريخ';
+
+  @override
+  String get manualCustodyMissingStartDate => 'اختر تاريخ بدء الحيازة.';
+
+  @override
+  String get manualCustodyInvalidStartDate =>
+      'اختر تاريخ اليوم أو تاريخًا سابقًا لتاريخ بدء الحيازة.';
+
+  @override
+  String get manualCustodyEmptyInput => 'أدخل رمز ZIP5 واحدًا على الأقل.';
+
+  @override
+  String get manualCustodyInvalidZip5 =>
+      'يجب أن يتكون رمز ZIP5 من 5 أحرف أو أرقام فقط.';
+
+  @override
+  String get manualCustodyDuplicateZip5 => 'رمز ZIP5 هذا موجود بالفعل محليًا.';
+
+  @override
+  String get manualCustodyCustomerNameLabel => 'اسم العميل';
+
+  @override
+  String get manualCustodyBankNameLabel => 'اسم البنك';
+
+  @override
+  String get manualCustodyCardTypeLabel => 'نوع البطاقة';
+
+  @override
+  String get manualCustodyAddNewOption => 'إضافة جديد…';
+
+  @override
+  String get manualCustodyAddBankTitle => 'إضافة اسم بنك';
+
+  @override
+  String get manualCustodyAddCardTypeTitle => 'إضافة نوع بطاقة';
+
+  @override
+  String get manualCustodyLookupNameLabel => 'الاسم';
+
+  @override
+  String get manualCustodyEmptyLookupName => 'أدخل اسمًا.';
+
+  @override
+  String get manualCustodyDuplicateLookupName => 'هذا الاسم موجود بالفعل.';
+
+  @override
+  String get manualCustodyLookupsLoadFailed =>
+      'تعذّر تحميل البنوك وأنواع البطاقات المحفوظة.';
+
+  @override
+  String get manualCustodyAddressLabel => 'العنوان الأصلي';
+
+  @override
+  String get manualCustodyAddressOptional => 'العنوان الأصلي (اختياري)';
+
+  @override
+  String manualCustodyPhoneLabel(int index) {
+    return 'رقم الهاتف $index';
+  }
+
+  @override
+  String manualCustodyPhoneOptionalLabel(int index) {
+    return 'رقم الهاتف $index (اختياري)';
+  }
+
+  @override
+  String get manualCustodyRemovePhone => 'حذف رقم الهاتف';
+
+  @override
+  String get manualCustodyFirstDayLabel => 'تاريخ الكارت';
+
+  @override
+  String get manualCustodySorDateLabel => 'تاريخ الحوازة';
+
+  @override
+  String get manualCustodyFinalDateLabel => 'فاينال (اختياري)';
+
+  @override
+  String get manualCustodyClearDate => 'مسح التاريخ';
+
+  @override
+  String get manualCustodySave => 'حفظ';
+
+  @override
+  String get manualCustodyMissingCustomerName => 'أدخل اسم العميل.';
+
+  @override
+  String get manualCustodyMissingBankName => 'اختر اسم البنك.';
+
+  @override
+  String get manualCustodyMissingCardType => 'اختر نوع البطاقة.';
+
+  @override
+  String get manualCustodyMissingDestination => 'اختر جهة التسليم.';
+
+  @override
+  String get manualCustodyMissingAddress => 'أدخل عنوان العميل.';
+
+  @override
+  String get manualCustodyMissingPhone => 'أدخل رقم هاتف واحد على الأقل.';
+
+  @override
+  String get manualCustodyInvalidPhone =>
+      'أدخل رقم هاتف محمول (010/011/012/015) أو أرضي مصري .';
+
+  @override
+  String get manualCustodyTooManyPhones => 'يمكنك إضافة 3 أرقام هاتف كحد أقصى.';
+
+  @override
+  String get manualCustodyCustomerNameTooLong => 'الاسم طويل جداً.';
+
+  @override
+  String get manualCustodyAddressTooLong => 'العنوان طويل جداً.';
+
+  @override
+  String get manualCustodyLookupNameTooLong => 'يجب ألا يتجاوز الاسم 50 حرفًا.';
+
+  @override
+  String get manualCustodyTooManyZipCodes => 'أدخل 500 رمز ZIP5 كحد أقصى.';
+
+  @override
+  String get manualCustodyMissingFirstDay => 'اختر تاريخ الكارت.';
+
+  @override
+  String get manualCustodyFutureFirstDay =>
+      'لا يمكن أن يكون تاريخ الكارت في المستقبل.';
+
+  @override
+  String get manualCustodySorDateBeforeFirstDay =>
+      'يجب أن يكون تاريخ الحوازة في يوم تاريخ الكارت أو بعده.';
+
+  @override
+  String get manualCustodyMissingRunnerCode =>
+      'اضبط كود الموزع من الإعدادات قبل إضافة بطاقة يدويًا.';
+
+  @override
+  String get manualCustodyMissingRunnerCodeOut =>
+      'اضبط كود الموزع من الإعدادات قبل إزالة بطاقة محليًا.';
+
+  @override
+  String get manualCustodyReceivingCodeLabel => 'كود الموزع المستلم';
+
+  @override
+  String get manualCustodyReceivingCodeHint => 'اختر من X01 إلى X66';
+
+  @override
+  String get manualCustodyMissingReceivingCode => 'اختر كود الموزع المستلم.';
+
+  @override
+  String get manualCustodyInvalidReceivingCode =>
+      'يجب أن يكون كود الاستلام من X01 إلى X66.';
+
+  @override
+  String get manualCustodyOwnReceivingCode =>
+      'لا يمكنك التحويل إلى كود الموزع الخاص بك.';
+
+  @override
+  String get manualCustodyOutSearchLabel =>
+      'ابحث في البطاقات الموجودة في الحيازة';
+
+  @override
+  String get manualCustodyOutSearchHint => 'اكتب رمز ZIP5 أو جزءًا منه';
+
+  @override
+  String get manualCustodyOutSearchEmpty =>
+      'لا توجد بطاقات في الحيازة النشطة تطابق هذا البحث.';
+
+  @override
+  String get manualCustodyRestoreSearchLabel => 'ابحث في البطاقات المحذوفة';
+
+  @override
+  String get manualCustodyRestoreSearchHint => 'اكتب رمز ZIP5 أو جزءًا منه';
+
+  @override
+  String get manualCustodyRestoreSearchEmpty =>
+      'لا توجد بطاقات محذوفة تطابق هذا البحث.';
+
+  @override
+  String get manualCustodyOutSearchFailed =>
+      'تعذّر البحث في البطاقات. حاول مرة أخرى.';
+
+  @override
+  String get manualCustodyOutSearchRetry => 'إعادة المحاولة';
+
+  @override
+  String manualCustodyOutSelectedTitle(int count) {
+    return 'البطاقات المحددة: $count';
+  }
+
+  @override
+  String get manualCustodyRemoveSelectedZip => 'إزالة البطاقة المحددة';
+
+  @override
+  String get manualCustodyOutSelectionLimitReached =>
+      'يمكن اختيار 500 بطاقة كحد أقصى. أزل بطاقة محددة قبل إضافة أخرى.';
+
+  @override
+  String manualCustodyReceivingCodeValue(String code) {
+    return 'كود الموزع المستلم: $code';
+  }
+
+  @override
+  String get manualCustodyUnderDeliveryLocal => 'تحت التسليم (محلي)';
+
+  @override
+  String get manualCustodyReview => 'مراجعة';
+
+  @override
+  String get manualCustodyReviewTitle => 'مراجعة تغييرات الحيازة اليدوية';
+
+  @override
+  String manualCustodyEligibleCount(int count) {
+    return 'البطاقات التي ستُحدَّث: $count';
+  }
+
+  @override
+  String manualCustodySkippedCount(int count) {
+    return 'المتجاهلة: $count';
+  }
+
+  @override
+  String manualCustodyInvalidCount(int count) {
+    return 'رموز غير صالحة: $count';
+  }
+
+  @override
+  String get manualCustodyConfirmTitle => 'تطبيق تغييرات الحيازة اليدوية؟';
+
+  @override
+  String manualCustodyConfirmMessage(int count) {
+    return 'سيتم تغيير الحيازة المحلية لـ $count بطاقة. لا يُعد هذا إتمامًا لأي عملية رسمية في الشركة أو البنك.';
+  }
+
+  @override
+  String manualCustodyConfirmOutMessage(int count, String code) {
+    return 'سيتم إزالة الحيازة المحلية لـ $count بطاقة وتسجيل كود الموزع المستلم $code محليًا. لا يُعد هذا إتمامًا لتحويل رسمي في الشركة أو البنك.';
+  }
+
+  @override
+  String get manualCustodyApply => 'تطبيق';
+
+  @override
+  String get manualCustodyDone => 'تم';
+
+  @override
+  String get manualCustodyResultTitle => 'النتيجة';
+
+  @override
+  String manualCustodyAppliedCount(int count) {
+    return 'تم التحديث محليًا: $count';
+  }
+
+  @override
+  String get manualCustodyNoEligible => 'لا توجد بطاقات مؤهلة لهذا الإجراء.';
+
+  @override
+  String get manualCustodyFailure =>
+      'تعذّر إتمام تحديث الحيازة اليدوي. لم تتغير بيانات الحيازة.';
+
+  @override
+  String get manualCustodyStatusCreated => 'ستُضاف كبطاقة يدوية';
+
+  @override
+  String get manualCustodyStatusRemoved => 'ستُزال محليًا من الحيازة';
+
+  @override
+  String get manualCustodyStatusRestored => 'ستُعاد إلى الحيازة محليًا';
+
+  @override
+  String get manualCustodyStatusInvalidZip5 => 'رمز ZIP5 غير صالح';
+
+  @override
+  String get manualCustodyStatusDuplicateInInput => 'مكرر في الإدخال';
+
+  @override
+  String get manualCustodyStatusAlreadyExists => 'موجودة بالفعل محليًا';
+
+  @override
+  String get manualCustodyStatusNotInCustody => 'ليست في الحيازة النشطة';
+
+  @override
+  String get manualCustodyStatusNotRemoved => 'ليست بحالة «مُزالة»';
+
+  @override
+  String get manualCustodyHasAppointment => 'لديه موعد';
+
+  @override
+  String get manualCustodyHasAppointmentHint =>
+      'موعد محلي اختياري لهذه البطاقة.';
+
+  @override
+  String get manualCustodyAppointmentDateLabel => 'تاريخ الموعد';
+
+  @override
+  String get manualCustodyAppointmentAddressHint =>
+      'يستخدم الموعد عنوان البطاقة المُدخل أعلاه.';
+
+  @override
+  String get manualCustodyMissingAppointmentDate => 'اختر تاريخ الموعد.';
+
+  @override
+  String get manualCustodyRestoreOfferTitle =>
+      'استعادة البطاقة المُزالة محليًا؟';
+
+  @override
+  String get manualCustodyRestoreOfferMessage =>
+      'رمز ZIP5 هذا يخص بطاقة أُزيلت محليًا. هل تريد استعادتها إلى الحيازة المحلية؟';
+
+  @override
+  String get manualCustodyRestoreOfferLocalOnly =>
+      'هذا إجراء محلي داخل تطبيق Smart Runner فقط. ليس إجراءً رسميًا من الشركة أو البنك ولا يغيّر حالة البطاقة في النظام الرسمي للشركة.';
+
+  @override
+  String get manualCustodyRestoreOfferConfirm => 'استعادة محليًا';
+
+  @override
+  String get manualCustodyRestoreOfferDecline => 'متابعة التعديل';
 }

@@ -4,5 +4,9 @@ final List<String> distributorCodes = List<String>.unmodifiable(
 
 String normalizeRunnerCode(String raw) => raw.trim();
 
+/// Normalizes an OUT receiving distributor code to the canonical `X01` form.
+String normalizeReceivingDistributorCode(String raw) =>
+    normalizeRunnerCode(raw).toUpperCase();
+
 bool isValidDistributorCode(String? code) =>
     code != null && distributorCodes.contains(code);

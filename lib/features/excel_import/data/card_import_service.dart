@@ -882,8 +882,6 @@ class CardImportService implements CardImportRepository {
       var newCards = 0;
       var changedCards = 0;
       var unchangedCards = 0;
-      final missingProtectionZip5 = <String>{};
-      final missingClearingZip5 = <String>{};
       final snapshotCompanions = <CardSourceSnapshotsCompanion>[];
 
       final rowsToPersist = <SourceCardRow>[
@@ -896,14 +894,6 @@ class CardImportService implements CardImportRepository {
         final isEmptyRunner = scope.containsEmptyRunner(row);
         final isDuplicate = scope.isDuplicate(row);
         final normalizedZip5 = row.normalizedZip5;
-        final isInConfiguredScope =
-            scope.containsInScope(row) && !isMalformedRunner;
-        if (isInConfiguredScope &&
-            normalizedZip5 != null &&
-            _isValidZip5(normalizedZip5)) {
-          missingProtectionZip5.add(normalizedZip5);
-          missingClearingZip5.add(normalizedZip5);
-        }
         if (isDuplicate) duplicateRows++;
 
         if (isMalformedRunner || isEmptyRunner) {
@@ -934,13 +924,8 @@ class CardImportService implements CardImportRepository {
             newCards++;
           } else {
             final hasCompanyChange = _hasCompanyChange(existing, row);
-            final wasMissing =
-                existing.isMissingFromLatestSnapshot ||
-                existing.custodyStatus == CustodyStatus.notInLatestFile;
             await _updateCard(existing, row, batchId);
-            if (hasCompanyChange ||
-                existing.origin == CardOrigin.manual ||
-                wasMissing) {
+            if (hasCompanyChange || existing.origin == CardOrigin.manual) {
               changedCards++;
             } else {
               unchangedCards++;
@@ -999,15 +984,6 @@ class CardImportService implements CardImportRepository {
         });
       }
 
-      await _clearMissingForPresentCards(
-        missingClearingZip5,
-        preview.runnerCode!,
-      );
-      final missingCount = await _markCardsMissingFromLatestFile(
-        missingProtectionZip5,
-        preview.runnerCode!,
-      );
-
       await (_db.update(
         _db.importBatches,
       )..where((batch) => batch.id.equals(batchId))).write(
@@ -1019,7 +995,7 @@ class CardImportService implements CardImportRepository {
           newCards: Value(newCards),
           changedCards: Value(changedCards),
           unchangedCards: Value(unchangedCards),
-          notInLatestFile: Value(missingCount),
+          notInLatestFile: const Value(0),
           completedAt: Value(DateTime.now()),
         ),
       );
@@ -1033,7 +1009,6 @@ class CardImportService implements CardImportRepository {
         newCards: newCards,
         changedCards: changedCards,
         unchangedCards: unchangedCards,
-        notInLatestFile: missingCount,
         excludedRows: preview.excludedRows,
         skippedRows: invalidRows,
         currentRunnerCode: preview.runnerCode,
@@ -1156,7 +1131,6 @@ class CardImportService implements CardImportRepository {
                 ? ItemKind.statement
                 : ItemKind.card,
             custodyStatus: CustodyStatus.inCustody,
-            isMissingFromLatestSnapshot: const Value(false),
             custodyStartSource: const Value(CustodyStartSource.sorDate),
             lastImportBatchId: Value(batchId),
           ),
@@ -1217,101 +1191,15 @@ class CardImportService implements CardImportRepository {
       origin: existing.origin == CardOrigin.manual
           ? const Value(CardOrigin.imported)
           : const Value.absent(),
-      custodyStatus: existing.custodyStatus == CustodyStatus.notInLatestFile
-          ? const Value(CustodyStatus.inCustody)
-          : const Value.absent(),
       custodyStartSource: existing.origin == CardOrigin.manual
           ? const Value(CustodyStartSource.sorDate)
           : const Value.absent(),
-      isMissingFromLatestSnapshot: const Value(false),
       lastImportBatchId: Value(batchId),
       updatedAt: Value(DateTime.now()),
     );
     await (_db.update(
       _db.cards,
     )..where((card) => card.id.equals(existing.id))).write(companion);
-  }
-
-  Future<int> _markCardsMissingFromLatestFile(
-    Set<String> presentZip5,
-    String runnerCode,
-  ) async {
-    final activeCards =
-        await (_db.select(_db.cards)..where(
-              (card) =>
-                  card.origin.isNotValue(CardOrigin.manual.name) &
-                  card.custodyStatus.equalsValue(CustodyStatus.inCustody),
-            ))
-            .get();
-    final idsToMark = <int>[];
-    var count = 0;
-    for (final card in activeCards) {
-      if (card.runnerRaw == null ||
-          normalizeRunnerCode(card.runnerRaw!) != runnerCode) {
-        continue;
-      }
-      final isMissing = !presentZip5.contains(card.normalizedZip5);
-      if (isMissing) {
-        idsToMark.add(card.id);
-        count++;
-      }
-    }
-    for (var start = 0; start < idsToMark.length; start += 500) {
-      final end = start + 500 > idsToMark.length
-          ? idsToMark.length
-          : start + 500;
-      await (_db.update(
-        _db.cards,
-      )..where((card) => card.id.isIn(idsToMark.sublist(start, end)))).write(
-        CardsCompanion(
-          custodyStatus: const Value(CustodyStatus.inCustody),
-          isMissingFromLatestSnapshot: const Value(true),
-          updatedAt: Value(DateTime.now()),
-        ),
-      );
-    }
-    return count;
-  }
-
-  Future<void> _clearMissingForPresentCards(
-    Set<String> presentZip5,
-    String runnerCode,
-  ) async {
-    if (presentZip5.isEmpty) return;
-    final normalizedZips = presentZip5.toList(growable: false);
-    for (var start = 0; start < normalizedZips.length; start += 500) {
-      final end = start + 500 > normalizedZips.length
-          ? normalizedZips.length
-          : start + 500;
-      final cards =
-          await (_db.select(_db.cards)..where(
-                (card) => card.normalizedZip5.isIn(
-                  normalizedZips.sublist(start, end),
-                ),
-              ))
-              .get();
-      for (final card in cards) {
-        if (card.runnerRaw == null ||
-            normalizeRunnerCode(card.runnerRaw!) != runnerCode) {
-          continue;
-        }
-        if (!card.isMissingFromLatestSnapshot &&
-            card.custodyStatus != CustodyStatus.notInLatestFile) {
-          continue;
-        }
-        await (_db.update(
-          _db.cards,
-        )..where((storedCard) => storedCard.id.equals(card.id))).write(
-          CardsCompanion(
-            custodyStatus: card.custodyStatus == CustodyStatus.notInLatestFile
-                ? const Value(CustodyStatus.inCustody)
-                : const Value.absent(),
-            isMissingFromLatestSnapshot: const Value(false),
-            updatedAt: Value(DateTime.now()),
-          ),
-        );
-      }
-    }
   }
 
   bool _isValidZip5(String value) => RegExp(r'^[A-Z0-9]{5}$').hasMatch(value);

@@ -7,6 +7,7 @@ abstract final class RouteNames {
   static const String route = 'route';
   static const String closing = 'closing';
   static const String excelImport = 'excel-import';
+  static const String manualCustody = 'manual-custody';
   static const String settings = 'settings';
 }
 
@@ -22,5 +23,6 @@ abstract final class RoutePaths {
   static const String route = '/route';
   static const String closing = '/closing';
   static const String excelImport = '/excel-import';
+  static const String manualCustody = '/manual-custody';
   static const String settings = '/settings';
 }

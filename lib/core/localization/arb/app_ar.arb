@@ -103,13 +103,10 @@
   "importNewCards": "كروت جديدة",
   "importUpdatedCards": "كروت مُحدَّثة",
   "importUnchangedCards": "كروت دون تغيير",
-  "importMissingCards": "غير موجودة في هذه اللقطة",
   "cardsSearchHint": "ابحث بالكود أو الاسم أو البنك / نوع الكارت",
   "cardsSummaryInCustody": "في العهدة",
-  "cardsSummaryMissing": "غير موجود في آخر ملف",
   "filterAll": "الكل",
   "custodyInCustody": "في العهدة",
-  "custodyNotInLatestFile": "غير موجود في آخر ملف",
   "custodyRemoved": "تمت إزالته",
   "custodyReturned": "مرتجع للشركة",
   "custodyDelivered": "تم التسليم",
@@ -135,41 +132,6 @@
   "cardsNoResultsTitle": "لا توجد كروت مطابقة",
   "cardsNoResultsDescription": "جرّب بحثًا تانيًا أو أعد ضبط الفلاتر.",
   "cardsRetry": "حاول مرة أخرى",
-  "cardsMissingHint": "الكارت ده مش موجود في آخر ملف إكسيل. ده لا يعني إنه اتسلّم أو اترجّع.",
-  "cardsSelectAll": "تحديد الكل",
-  "cardsDeselectAll": "إلغاء تحديد الكل",
-  "cardsSelectedCount": "تم تحديد {count}",
-  "@cardsSelectedCount": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "cardsSelectCard": "تحديد الكارت {zip5}",
-  "@cardsSelectCard": {
-    "placeholders": {
-      "zip5": {"type": "String"}
-    }
-  },
-  "cardsRemoveSelected": "إزالة المحدد من العهدة",
-  "cardsRemoveSelectedTitle": "إزالة الكروت المحددة؟",
-  "cardsRemoveSelectedConfirmation": "إزالة {count} كروت محددة من العهدة النشطة؟ لن تُحذف نهائيًا وستظل بياناتها المحلية محفوظة.",
-  "@cardsRemoveSelectedConfirmation": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "cardsRemovedSelected": "تمت إزالة {count} كروت من العهدة النشطة.",
-  "@cardsRemovedSelected": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "cardsRemoveSelectedFailed": "تعذرت إزالة الكروت المحددة. لم تتغير بيانات العهدة.",
-  "missingCardDecisionTitle": "عايز تعمل إيه للكارت ده؟",
-  "missingCardKeep": "الإبقاء في التطبيق",
-  "missingCardRemove": "إزالة",
-  "missingCardRemoveDescription": "الكارت هيتشال من قوائم العهدة النشطة، والبيانات المحلية هتفضل محفوظة.",
-  "missingCardResolved": "تم حفظ قرار الكارت",
   "badgeUrgent": "عاجل",
   "cardNoName": "بدون اسم",
   "cardNoAddress": "بدون عنوان",
@@ -200,9 +162,9 @@
   "labelCcResult": "نتيجة الكول سنتر",
   "labelCcApp": "تاريخ آخر حالة من تطبيق الشركة",
   "labelReceiving": "تاريخ الوصول للفرع",
-  "labelFirstDay": "أول يوم تحت التسليم",
+  "labelFirstDay": "اول يوم تحت التسليم",
   "labelFinal": "آخر ميعاد",
-  "labelFinalGov": "تاريخ FinalGov",
+  "labelFinalGov": "تاريخ فاينال",
   "labelCustodyStatus": "حالة العهدة",
   "labelOrigin": "المصدر",
   "labelDestination": "وجهة التسليم",
@@ -280,5 +242,157 @@
   "appointmentCreate": "إنشاء موعد",
   "appointmentReschedule": "إعادة جدولة الموعد",
   "appointmentSource": "مصدر الموعد",
-  "appointmentCustomerPriority": "يوجد موعد للعميل بالفعل ولا يمكن استبداله بموعد مشرف."
+  "appointmentCustomerPriority": "يوجد موعد للعميل بالفعل ولا يمكن استبداله بموعد مشرف.",
+  "titleManualCustody": "تحديث الحيازة يدويًا",
+  "manualCustodyLocalOnly": "هذا إجراء محلي داخل التطبيق فقط. لا ينقل البطاقة ولا يسلّمها ولا يُرجعها ولا يُغلقها في النظام الرسمي للشركة.",
+  "manualCustodyActionIn": "اضافة كارت",
+  "manualCustodyActionOut": "تحويل كارت",
+  "manualCustodyActionRestore": "استعادة بطاقة مُزالة",
+  "manualCustodyZipLabel": "رموز ZIP5 (واحد في كل سطر، أو مفصولة بمسافات أو فواصل)",
+  "manualCustodyZipHint": "مثال: AB12C",
+  "manualCustodyStartDate": "تاريخ بدء الحيازة",
+  "manualCustodyChangeDate": "تغيير التاريخ",
+  "manualCustodyMissingStartDate": "اختر تاريخ بدء الحيازة.",
+  "manualCustodyInvalidStartDate": "اختر تاريخ اليوم أو تاريخًا سابقًا لتاريخ بدء الحيازة.",
+  "manualCustodyEmptyInput": "أدخل رمز ZIP5 واحدًا على الأقل.",
+  "manualCustodyInvalidZip5": "يجب أن يتكون رمز ZIP5 من 5 أحرف أو أرقام فقط.",
+  "manualCustodyDuplicateZip5": "رمز ZIP5 هذا موجود بالفعل محليًا.",
+  "manualCustodyCustomerNameLabel": "اسم العميل",
+  "manualCustodyBankNameLabel": "اسم البنك",
+  "manualCustodyCardTypeLabel": "نوع البطاقة",
+  "manualCustodyAddNewOption": "إضافة جديد…",
+  "manualCustodyAddBankTitle": "إضافة اسم بنك",
+  "manualCustodyAddCardTypeTitle": "إضافة نوع بطاقة",
+  "manualCustodyLookupNameLabel": "الاسم",
+  "manualCustodyEmptyLookupName": "أدخل اسمًا.",
+  "manualCustodyDuplicateLookupName": "هذا الاسم موجود بالفعل.",
+  "manualCustodyLookupsLoadFailed": "تعذّر تحميل البنوك وأنواع البطاقات المحفوظة.",
+  "manualCustodyAddressLabel": "العنوان الأصلي",
+  "manualCustodyAddressOptional": "العنوان الأصلي (اختياري)",
+  "manualCustodyPhoneLabel": "رقم الهاتف {index}",
+  "@manualCustodyPhoneLabel": {
+    "placeholders": {
+      "index": {"type": "int"}
+    }
+  },
+  "manualCustodyPhoneOptionalLabel": "رقم الهاتف {index} (اختياري)",
+  "@manualCustodyPhoneOptionalLabel": {
+    "placeholders": {
+      "index": {"type": "int"}
+    }
+  },
+  "manualCustodyRemovePhone": "حذف رقم الهاتف",
+  "manualCustodyFirstDayLabel": "تاريخ الكارت",
+  "manualCustodySorDateLabel": "تاريخ الحوازة",
+  "manualCustodyFinalDateLabel": "فاينال (اختياري)",
+  "manualCustodyClearDate": "مسح التاريخ",
+  "manualCustodySave": "حفظ",
+  "manualCustodyMissingCustomerName": "أدخل اسم العميل.",
+  "manualCustodyMissingBankName": "اختر اسم البنك.",
+  "manualCustodyMissingCardType": "اختر نوع البطاقة.",
+  "manualCustodyMissingDestination": "اختر جهة التسليم.",
+  "manualCustodyMissingAddress": "أدخل عنوان العميل.",
+  "manualCustodyMissingPhone": "أدخل رقم هاتف واحد على الأقل.",
+  "manualCustodyInvalidPhone": "أدخل رقم هاتف محمول (010/011/012/015) أو أرضي مصري .",
+  "manualCustodyTooManyPhones": "يمكنك إضافة 3 أرقام هاتف كحد أقصى.",
+  "manualCustodyCustomerNameTooLong": "الاسم طويل جداً.",
+  "manualCustodyAddressTooLong": "العنوان طويل جداً.",
+  "manualCustodyLookupNameTooLong": "يجب ألا يتجاوز الاسم 50 حرفًا.",
+  "manualCustodyTooManyZipCodes": "أدخل 500 رمز ZIP5 كحد أقصى.",
+  "manualCustodyMissingFirstDay": "اختر تاريخ الكارت.",
+  "manualCustodyFutureFirstDay": "لا يمكن أن يكون تاريخ الكارت في المستقبل.",
+  "manualCustodySorDateBeforeFirstDay": "يجب أن يكون تاريخ الحوازة في يوم تاريخ الكارت أو بعده.",
+  "manualCustodyMissingRunnerCode": "اضبط كود الموزع من الإعدادات قبل إضافة بطاقة يدويًا.",
+  "manualCustodyMissingRunnerCodeOut": "اضبط كود الموزع من الإعدادات قبل إزالة بطاقة محليًا.",
+  "manualCustodyReceivingCodeLabel": "كود الموزع المستلم",
+  "manualCustodyReceivingCodeHint": "اختر من X01 إلى X66",
+  "manualCustodyMissingReceivingCode": "اختر كود الموزع المستلم.",
+  "manualCustodyInvalidReceivingCode": "يجب أن يكون كود الاستلام من X01 إلى X66.",
+  "manualCustodyOwnReceivingCode": "لا يمكنك التحويل إلى كود الموزع الخاص بك.",
+  "manualCustodyOutSearchLabel": "ابحث في البطاقات الموجودة في الحيازة",
+  "manualCustodyOutSearchHint": "اكتب رمز ZIP5 أو جزءًا منه",
+  "manualCustodyOutSearchEmpty": "لا توجد بطاقات في الحيازة النشطة تطابق هذا البحث.",
+  "manualCustodyRestoreSearchLabel": "ابحث في البطاقات المحذوفة",
+  "manualCustodyRestoreSearchHint": "اكتب رمز ZIP5 أو جزءًا منه",
+  "manualCustodyRestoreSearchEmpty": "لا توجد بطاقات محذوفة تطابق هذا البحث.",
+  "manualCustodyOutSearchFailed": "تعذّر البحث في البطاقات. حاول مرة أخرى.",
+  "manualCustodyOutSearchRetry": "إعادة المحاولة",
+  "manualCustodyOutSelectedTitle": "البطاقات المحددة: {count}",
+  "@manualCustodyOutSelectedTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyRemoveSelectedZip": "إزالة البطاقة المحددة",
+  "manualCustodyOutSelectionLimitReached": "يمكن اختيار 500 بطاقة كحد أقصى. أزل بطاقة محددة قبل إضافة أخرى.",
+  "manualCustodyReceivingCodeValue": "كود الموزع المستلم: {code}",
+  "@manualCustodyReceivingCodeValue": {
+    "placeholders": {
+      "code": {"type": "String"}
+    }
+  },
+  "manualCustodyUnderDeliveryLocal": "تحت التسليم (محلي)",
+  "manualCustodyReview": "مراجعة",
+  "manualCustodyReviewTitle": "مراجعة تغييرات الحيازة اليدوية",
+  "manualCustodyEligibleCount": "البطاقات التي ستُحدَّث: {count}",
+  "@manualCustodyEligibleCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodySkippedCount": "المتجاهلة: {count}",
+  "@manualCustodySkippedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyInvalidCount": "رموز غير صالحة: {count}",
+  "@manualCustodyInvalidCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyConfirmTitle": "تطبيق تغييرات الحيازة اليدوية؟",
+  "manualCustodyConfirmMessage": "سيتم تغيير الحيازة المحلية لـ {count} بطاقة. لا يُعد هذا إتمامًا لأي عملية رسمية في الشركة أو البنك.",
+  "@manualCustodyConfirmMessage": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyConfirmOutMessage": "سيتم إزالة الحيازة المحلية لـ {count} بطاقة وتسجيل كود الموزع المستلم {code} محليًا. لا يُعد هذا إتمامًا لتحويل رسمي في الشركة أو البنك.",
+  "@manualCustodyConfirmOutMessage": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "code": {"type": "String"}
+    }
+  },
+  "manualCustodyApply": "تطبيق",
+  "manualCustodyDone": "تم",
+  "manualCustodyResultTitle": "النتيجة",
+  "manualCustodyAppliedCount": "تم التحديث محليًا: {count}",
+  "@manualCustodyAppliedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyNoEligible": "لا توجد بطاقات مؤهلة لهذا الإجراء.",
+  "manualCustodyFailure": "تعذّر إتمام تحديث الحيازة اليدوي. لم تتغير بيانات الحيازة.",
+  "manualCustodyStatusCreated": "ستُضاف كبطاقة يدوية",
+  "manualCustodyStatusRemoved": "ستُزال محليًا من الحيازة",
+  "manualCustodyStatusRestored": "ستُعاد إلى الحيازة محليًا",
+  "manualCustodyStatusInvalidZip5": "رمز ZIP5 غير صالح",
+  "manualCustodyStatusDuplicateInInput": "مكرر في الإدخال",
+  "manualCustodyStatusAlreadyExists": "موجودة بالفعل محليًا",
+  "manualCustodyStatusNotInCustody": "ليست في الحيازة النشطة",
+  "manualCustodyStatusNotRemoved": "ليست بحالة «مُزالة»",
+  "manualCustodyHasAppointment": "لديه موعد",
+  "manualCustodyHasAppointmentHint": "موعد محلي اختياري لهذه البطاقة.",
+  "manualCustodyAppointmentDateLabel": "تاريخ الموعد",
+  "manualCustodyAppointmentAddressHint": "يستخدم الموعد عنوان البطاقة المُدخل أعلاه.",
+  "manualCustodyMissingAppointmentDate": "اختر تاريخ الموعد.",
+  "manualCustodyRestoreOfferTitle": "استعادة البطاقة المُزالة محليًا؟",
+  "manualCustodyRestoreOfferMessage": "رمز ZIP5 هذا يخص بطاقة أُزيلت محليًا. هل تريد استعادتها إلى الحيازة المحلية؟",
+  "manualCustodyRestoreOfferLocalOnly": "هذا إجراء محلي داخل تطبيق Smart Runner فقط. ليس إجراءً رسميًا من الشركة أو البنك ولا يغيّر حالة البطاقة في النظام الرسمي للشركة.",
+  "manualCustodyRestoreOfferConfirm": "استعادة محليًا",
+  "manualCustodyRestoreOfferDecline": "متابعة التعديل"
 }
