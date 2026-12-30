@@ -128,50 +128,22 @@ Do not change established dependency direction or feature boundaries as incident
 
 ## 6. UI, UX, and Localization
 
-### Design Quality
+For any task that creates, restyles or reviews UI:
 
-- Treat UI implementation as both a product design and engineering task. Prioritize polished, modern, intuitive, and production-quality interfaces.
-- Think about visual composition and user experience before writing widgets. Every screen must have a clear visual hierarchy, intentional layout, balanced spacing, and consistent typography.
-- Avoid generic, template-like interfaces and uncustomized default Flutter components. Use visual patterns that suit the screen's purpose rather than blindly relying on Card, Container, or repetitive layouts.
-- Use color, contrast, typography, whitespace, surfaces, borders, and elevation intentionally. Avoid arbitrary styling, excessive decoration, and unnecessary visual complexity.
+1. Before coding, load the `smart-runner-ui` skill (primary design guide) and
+   the references it requires.
+2. After a visible UI change, load `flutter-visual-qa` and inspect the rendered UI.
+3. If a skill cannot be loaded, say so. Never claim a skill was used or a screen
+   was visually verified unless it happened.
 
-### Design System
+Always:
+- Reuse the existing Material 3 theme, tokens and shared widgets. No parallel
+  design system.
+- Put all user-facing text in ARB files (Arabic and English). Support RTL and LTR.
+- Show customer-provided content as is; never translate or modify it.
 
-- Follow the existing Material 3 theme, semantic design tokens, shared components, and established visual patterns.
-- Maintain consistency across screens and light/dark themes.
-- Reuse existing components and extend the current design system when necessary. Do not create a parallel design system.
-- Prefer centralized, reusable styling definitions over scattered hardcoded values.
-
-### UX and Interactions
-
-- Build complete user flows, not only visually attractive static screens.
-- Provide appropriate loading, success, validation, empty, error, disabled, and destructive states.
-- Ensure interactions are intuitive, feedback is clear, and navigation is predictable.
-- Use animations purposefully, only when they improve feedback or comprehension.
-
-### Flutter Engineering
-
-- Keep widgets small, cohesive, reusable, and focused on presentation.
-- Separate UI from business logic and follow existing Bloc conventions.
-- Avoid expensive work in build(), unnecessary rebuilds, and excessive widget nesting.
-- Use responsive layouts and preserve performance, accessibility, and maintainability.
-
-### Localization and Accessibility
-
-- Support Arabic RTL and English LTR. Use directional properties and avoid hardcoded left/right positioning.
-- Put all user-facing text in localization resources.
-- Preserve customer-provided content without translating or modifying it.
-- Consider accessibility, text scaling, touch targets, keyboard behavior, and different screen sizes.
-
-### Design Skill and Visual Review
-
-- For every UI-related task, identify and consult the relevant installed UI/UX design skill before implementation. Read its SKILL.md and relevant references.
-- Do not assume installed skills are automatically loaded. If no suitable skill exists, explicitly state this and follow the design standards above.
-- Before coding, inspect existing screens and establish an appropriate visual direction.
-- After implementation, inspect the rendered UI using available emulator or screenshot tools. Identify and fix visual inconsistencies before completion.
-- Never claim a skill was consulted or visual verification was performed unless it actually happened.
-
-Skills supplement these rules and never override approved business requirements, architecture boundaries, or explicit task constraints.
+Skills never override business requirements, architecture boundaries or
+explicit task constraints.
 
 ## 7. Database, Persistence, and Offline-First Behavior
 
