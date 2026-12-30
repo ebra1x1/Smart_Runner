@@ -86,9 +86,14 @@ No user-facing literals in widgets; domain content (names, addresses) is data an
 ## 6. Theme
 
 Material 3, light and dark from one seed (`AppColors.seed`), `ThemeMode` from the preferences
-cubit. Typography overrides set weights only: Flutter already picks Arabic-appropriate line
-heights, and forcing `height`/`letterSpacing` can harm Arabic. No bundled font yet (deferred
-to UI/UX; avoids package and asset weight). Colors and text styles are never hard-coded in widgets.
+cubit. ColorScheme is derived from the seed with explicit token overrides (`canvas`, `surface`,
+`ink`/`onSurface`, `muted`/`onSurfaceVariant`, `outline`/`outlineVariant`, `primary`, `onPrimary`,
+`primaryContainer`, `onPrimaryContainer`). Typography overrides in `AppTextStyles` set size and weight
+only (`titleLarge`, `titleMedium`, `bodyLarge`, `bodyMedium`, `labelLarge`, `labelMedium`); no
+height or letterSpacing overrides are forced to protect Arabic rendering. Status tone colors are
+provided via the `StatusTones` theme extension for light and dark modes (info, success, warning,
+danger, neutral). No bundled font yet (deferred to UI/UX; avoids package and asset weight). Colors
+and text styles are never hard-coded in widgets.
 
 ## 7. Errors and logging
 
