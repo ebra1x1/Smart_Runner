@@ -112,4 +112,149 @@ void main() {
     expect(lightResult.info.text, StatusTones.light.info.text);
     expect(darkResult.info.text, StatusTones.dark.info.text);
   });
+
+  // Reads the effective label color from the RichText rendered under the
+  // chip (already resolved from the chipTheme labelStyle) and the rendered
+  // fill from the chip's Ink decoration. No fallbacks: both must be non-null
+  // so a theme that fails to set them fails this test.
+  //
+  // MaterialApp.themeAnimationDuration is zero because material_ui's
+  // MaterialApp applies the theme through AnimatedTheme; with the default
+  // 200 ms a second pump within one test would still render the previous
+  // theme's lerped colors.
+  Future<({Color labelColor, Color fillColor})> pumpChipAndReadColors(
+    WidgetTester tester,
+    ThemeData theme, {
+    required bool choiceChip,
+    required bool selected,
+    required bool enabled,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        themeAnimationDuration: Duration.zero,
+        home: Scaffold(
+          body: Center(
+            child: choiceChip
+                ? ChoiceChip(
+                    label: const Text('Filter'),
+                    selected: selected,
+                    onSelected: enabled ? (_) {} : null,
+                  )
+                : FilterChip(
+                    label: const Text('Filter'),
+                    selected: selected,
+                    onSelected: enabled ? (_) {} : null,
+                  ),
+          ),
+        ),
+      ),
+    );
+    // A chip element reused across pumps animates its enable/selection
+    // colors; settle so the rendered fill reflects the final state.
+    await tester.pumpAndSettle();
+
+    final chipFinder = find.byType(choiceChip ? ChoiceChip : FilterChip);
+    final resolvedLabelColor = tester
+        .widget<RichText>(
+          find.descendant(of: chipFinder, matching: find.byType(RichText)),
+        )
+        .text
+        .style
+        ?.color;
+    expect(
+      resolvedLabelColor,
+      isNotNull,
+      reason: 'chip label color must be resolved',
+    );
+
+    final decoration = tester
+        .widget<Ink>(
+          find.descendant(of: chipFinder, matching: find.byType(Ink)),
+        )
+        .decoration;
+    final resolvedFillColor = (decoration as ShapeDecoration).color;
+    expect(
+      resolvedFillColor,
+      isNotNull,
+      reason: 'chip fill color must be resolved',
+    );
+
+    return (labelColor: resolvedLabelColor!, fillColor: resolvedFillColor!);
+  }
+
+  testWidgets(
+    'ChoiceChip and FilterChip label contrast >= 4.5 on rendered fill in light and dark',
+    (tester) async {
+      for (final brightness in [Brightness.light, Brightness.dark]) {
+        final theme = brightness == Brightness.light
+            ? AppTheme.light()
+            : AppTheme.dark();
+        for (final choiceChip in [true, false]) {
+          for (final selected in [false, true]) {
+            final colors = await pumpChipAndReadColors(
+              tester,
+              theme,
+              choiceChip: choiceChip,
+              selected: selected,
+              enabled: true,
+            );
+            final ratio = contrastRatio(colors.labelColor, colors.fillColor);
+            expect(
+              ratio,
+              greaterThanOrEqualTo(4.5),
+              reason:
+                  '${choiceChip ? 'ChoiceChip' : 'FilterChip'} label contrast '
+                  '$ratio (${colors.labelColor} on ${colors.fillColor}) '
+                  'for selected=$selected in $brightness should be >= 4.5',
+            );
+          }
+        }
+      }
+    },
+  );
+
+  testWidgets('disabled chips look different from enabled chips', (
+    tester,
+  ) async {
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      final theme = brightness == Brightness.light
+          ? AppTheme.light()
+          : AppTheme.dark();
+      for (final choiceChip in [true, false]) {
+        final enabledColors = await pumpChipAndReadColors(
+          tester,
+          theme,
+          choiceChip: choiceChip,
+          selected: false,
+          enabled: true,
+        );
+        final disabledColors = await pumpChipAndReadColors(
+          tester,
+          theme,
+          choiceChip: choiceChip,
+          selected: false,
+          enabled: false,
+        );
+
+        expect(
+          disabledColors.labelColor,
+          isNot(equals(enabledColors.labelColor)),
+          reason:
+              'disabled label color should differ from enabled in $brightness',
+        );
+        expect(
+          disabledColors.labelColor.a,
+          lessThan(1.0),
+          reason: 'disabled label color should be muted in $brightness',
+        );
+        expect(
+          disabledColors.fillColor,
+          isNot(equals(enabledColors.fillColor)),
+          reason:
+              'disabled fill color should differ from enabled in $brightness',
+        );
+      }
+    }
+  });
 }

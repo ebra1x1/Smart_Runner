@@ -125,9 +125,24 @@ abstract final class AppTheme {
         ),
         backgroundColor: colorScheme.surfaceContainerHighest,
         selectedColor: colorScheme.primaryContainer,
+        // Without this, material_ui resolves the disabled fill to null and
+        // paints no background at all (M3 spec: onSurface at 12%).
+        disabledColor: colorScheme.onSurface.withValues(alpha: 0.12),
+        checkmarkColor: colorScheme.onPrimaryContainer,
         labelStyle:
-            AppTextStyles.textTheme.labelMedium ??
-            const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            (AppTextStyles.textTheme.labelMedium ??
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))
+                .copyWith(
+                  color: WidgetStateColor.resolveWith((states) {
+                    if (states.contains(WidgetState.disabled)) {
+                      return colorScheme.onSurface.withValues(alpha: 0.38);
+                    }
+                    if (states.contains(WidgetState.selected)) {
+                      return colorScheme.onPrimaryContainer;
+                    }
+                    return colorScheme.onSurface;
+                  }),
+                ),
       ),
     );
   }
