@@ -878,6 +878,72 @@ class AppLocalizationsAr extends AppLocalizations {
       'اضبط كود الموزع من الإعدادات قبل إضافة بطاقة يدويًا.';
 
   @override
+  String get manualCustodyMissingRunnerCodeOut =>
+      'اضبط كود الموزع من الإعدادات قبل إزالة بطاقة محليًا.';
+
+  @override
+  String get manualCustodyReceivingCodeLabel => 'كود الموزع المستلم';
+
+  @override
+  String get manualCustodyReceivingCodeHint => 'اختر من X01 إلى X66';
+
+  @override
+  String get manualCustodyMissingReceivingCode => 'اختر كود الموزع المستلم.';
+
+  @override
+  String get manualCustodyInvalidReceivingCode =>
+      'يجب أن يكون كود الاستلام من X01 إلى X66.';
+
+  @override
+  String get manualCustodyOwnReceivingCode =>
+      'لا يمكنك التحويل إلى كود الموزع الخاص بك.';
+
+  @override
+  String get manualCustodyOutSearchLabel =>
+      'ابحث في البطاقات الموجودة في الحيازة';
+
+  @override
+  String get manualCustodyOutSearchHint => 'اكتب رمز ZIP5 أو جزءًا منه';
+
+  @override
+  String get manualCustodyOutSearchEmpty =>
+      'لا توجد بطاقات في الحيازة النشطة تطابق هذا البحث.';
+
+  @override
+  String get manualCustodyRestoreSearchLabel => 'ابحث في البطاقات المحذوفة';
+
+  @override
+  String get manualCustodyRestoreSearchHint => 'اكتب رمز ZIP5 أو جزءًا منه';
+
+  @override
+  String get manualCustodyRestoreSearchEmpty =>
+      'لا توجد بطاقات محذوفة تطابق هذا البحث.';
+
+  @override
+  String get manualCustodyOutSearchFailed =>
+      'تعذّر البحث في البطاقات. حاول مرة أخرى.';
+
+  @override
+  String get manualCustodyOutSearchRetry => 'إعادة المحاولة';
+
+  @override
+  String manualCustodyOutSelectedTitle(int count) {
+    return 'البطاقات المحددة: $count';
+  }
+
+  @override
+  String get manualCustodyRemoveSelectedZip => 'إزالة البطاقة المحددة';
+
+  @override
+  String get manualCustodyOutSelectionLimitReached =>
+      'يمكن اختيار 500 بطاقة كحد أقصى. أزل بطاقة محددة قبل إضافة أخرى.';
+
+  @override
+  String manualCustodyReceivingCodeValue(String code) {
+    return 'كود الموزع المستلم: $code';
+  }
+
+  @override
   String get manualCustodyUnderDeliveryLocal => 'تحت التسليم (محلي)';
 
   @override
@@ -907,6 +973,11 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String manualCustodyConfirmMessage(int count) {
     return 'سيتم تغيير الحيازة المحلية لـ $count بطاقة. لا يُعد هذا إتمامًا لأي عملية رسمية في الشركة أو البنك.';
+  }
+
+  @override
+  String manualCustodyConfirmOutMessage(int count, String code) {
+    return 'سيتم إزالة الحيازة المحلية لـ $count بطاقة وتسجيل كود الموزع المستلم $code محليًا. لا يُعد هذا إتمامًا لتحويل رسمي في الشركة أو البنك.';
   }
 
   @override

@@ -29,6 +29,12 @@ class ManualCustodyState {
     this.appointmentDate,
     this.appointmentSource = AppointmentSource.customer,
     this.restoreOfferZip5,
+    this.selectedZip5s = const [],
+    this.searchQuery = '',
+    this.searchResults = const [],
+    this.searchLoading = false,
+    this.searchFailed = false,
+    this.receivingDistributorCode,
     this.bankNames = const [],
     this.cardTypes = const [],
     this.lookupsLoading = false,
@@ -58,6 +64,14 @@ class ManualCustodyState {
   /// Normalized `ZIP5` of a removed card that the distributor is being offered
   /// to restore locally instead of adding a new card.
   final String? restoreOfferZip5;
+
+  /// Normalized ZIP5 chips selected from OUT or RESTORE search.
+  final List<String> selectedZip5s;
+  final String searchQuery;
+  final List<ManualCustodyCardOption> searchResults;
+  final bool searchLoading;
+  final bool searchFailed;
+  final String? receivingDistributorCode;
   final List<String> bankNames;
   final List<String> cardTypes;
   final bool lookupsLoading;
@@ -70,16 +84,20 @@ class ManualCustodyState {
 
   bool get isAddToCustody => action == ManualCustodyAction.addToCustody;
 
+  bool get isOut => action == ManualCustodyAction.removeFromCustody;
+
   bool get isSaving => status == ManualCustodyStatus.committing;
 
   bool get hasRestoreOffer => restoreOfferZip5 != null;
 
   bool get canSave => isAddToCustody && !isSaving;
 
+  bool get hasSearchSelection => selectedZip5s.isNotEmpty;
+
   bool get canReview =>
       status != ManualCustodyStatus.previewing &&
       status != ManualCustodyStatus.committing &&
-      zip5Input.trim().isNotEmpty;
+      (isAddToCustody ? zip5Input.trim().isNotEmpty : hasSearchSelection);
 
   bool get canApply =>
       status == ManualCustodyStatus.previewed &&
@@ -111,6 +129,13 @@ class ManualCustodyState {
     AppointmentSource? appointmentSource,
     String? restoreOfferZip5,
     bool clearRestoreOfferZip5 = false,
+    List<String>? selectedZip5s,
+    String? searchQuery,
+    List<ManualCustodyCardOption>? searchResults,
+    bool? searchLoading,
+    bool? searchFailed,
+    String? receivingDistributorCode,
+    bool clearReceivingDistributorCode = false,
     List<String>? bankNames,
     List<String>? cardTypes,
     bool? lookupsLoading,
@@ -144,6 +169,14 @@ class ManualCustodyState {
       restoreOfferZip5: clearRestoreOfferZip5
           ? null
           : (restoreOfferZip5 ?? this.restoreOfferZip5),
+      selectedZip5s: selectedZip5s ?? this.selectedZip5s,
+      searchQuery: searchQuery ?? this.searchQuery,
+      searchResults: searchResults ?? this.searchResults,
+      searchLoading: searchLoading ?? this.searchLoading,
+      searchFailed: searchFailed ?? this.searchFailed,
+      receivingDistributorCode: clearReceivingDistributorCode
+          ? null
+          : (receivingDistributorCode ?? this.receivingDistributorCode),
       bankNames: bankNames ?? this.bankNames,
       cardTypes: cardTypes ?? this.cardTypes,
       lookupsLoading: lookupsLoading ?? this.lookupsLoading,
@@ -177,6 +210,12 @@ class ManualCustodyState {
           other.appointmentDate == appointmentDate &&
           other.appointmentSource == appointmentSource &&
           other.restoreOfferZip5 == restoreOfferZip5 &&
+          listEquals(other.selectedZip5s, selectedZip5s) &&
+          other.searchQuery == searchQuery &&
+          listEquals(other.searchResults, searchResults) &&
+          other.searchLoading == searchLoading &&
+          other.searchFailed == searchFailed &&
+          other.receivingDistributorCode == receivingDistributorCode &&
           listEquals(other.bankNames, bankNames) &&
           listEquals(other.cardTypes, cardTypes) &&
           other.lookupsLoading == lookupsLoading &&
@@ -204,6 +243,12 @@ class ManualCustodyState {
     appointmentDate,
     appointmentSource,
     restoreOfferZip5,
+    Object.hashAll(selectedZip5s),
+    searchQuery,
+    Object.hashAll(searchResults),
+    searchLoading,
+    searchFailed,
+    receivingDistributorCode,
     Object.hashAll(bankNames),
     Object.hashAll(cardTypes),
     lookupsLoading,

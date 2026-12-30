@@ -16,6 +16,10 @@ class FakeManualCustodyRepository implements ManualCustodyRepository {
     this.manualInZipStatus = ManualInZipStatus.available,
     this.applyCompleter,
     this.lookupCompleter,
+    this.outSearchError,
+    this.outSearchResults = const [],
+    this.restoreSearchError,
+    this.restoreSearchResults = const [],
     List<String>? bankNames,
     List<String>? cardTypes,
   }) : bankNames = List<String>.of(
@@ -48,18 +52,37 @@ class FakeManualCustodyRepository implements ManualCustodyRepository {
   ManualInZipStatus manualInZipStatus;
   Completer<ManualCustodyResult>? applyCompleter;
   Completer<ManualInZipStatus>? lookupCompleter;
+  Object? outSearchError;
+  List<ManualCustodyCardOption> outSearchResults;
+  Object? restoreSearchError;
+  List<ManualCustodyCardOption> restoreSearchResults;
+  Future<List<ManualCustodyCardOption>> Function(String query, int limit)?
+  onOutSearch;
+  Future<List<ManualCustodyCardOption>> Function(String query, int limit)?
+  onRestoreSearch;
   String? lastLookupZip;
   int lookupCallCount = 0;
   int applyCallCount = 0;
+  int outSearchCallCount = 0;
+  String? lastOutSearchQuery;
+  int? lastOutSearchLimit;
+  int restoreSearchCallCount = 0;
+  String? lastRestoreSearchQuery;
+  int? lastRestoreSearchLimit;
 
   ManualCustodyAction? lastPreviewAction;
   String? lastPreviewInput;
   DateTime? lastPreviewStartDate;
   ManualCardInput? lastPreviewCard;
+  String? lastPreviewRunnerCode;
+  String? lastPreviewReceivingCode;
   ManualCustodyAction? lastApplyAction;
   String? lastApplyInput;
   DateTime? lastApplyStartDate;
   ManualCardInput? lastApplyCard;
+  String? lastApplyRunnerCode;
+  String? lastApplyReceivingCode;
+  List<String>? lastApplyExpectedEligibleZip5s;
 
   @override
   Future<List<String>> loadBankNames() async {
@@ -101,20 +124,54 @@ class FakeManualCustodyRepository implements ManualCustodyRepository {
   }
 
   @override
+  Future<List<ManualCustodyCardOption>> searchOutEligibleCards(
+    String query, {
+    int limit = manualCustodyOutSearchLimit,
+  }) async {
+    outSearchCallCount++;
+    lastOutSearchQuery = query;
+    lastOutSearchLimit = limit;
+    if (onOutSearch != null) return onOutSearch!(query, limit);
+    if (outSearchError != null) throw outSearchError!;
+    return outSearchResults;
+  }
+
+  @override
+  Future<List<ManualCustodyCardOption>> searchRemovedCards(
+    String query, {
+    int limit = manualCustodyOutSearchLimit,
+  }) async {
+    restoreSearchCallCount++;
+    lastRestoreSearchQuery = query;
+    lastRestoreSearchLimit = limit;
+    if (onRestoreSearch != null) return onRestoreSearch!(query, limit);
+    if (restoreSearchError != null) throw restoreSearchError!;
+    return restoreSearchResults;
+  }
+
+  @override
   Future<ManualCustodyPreview> preview({
     required ManualCustodyAction action,
     required String zip5Input,
     DateTime? custodyStart,
     ManualCardInput? card,
+    String? runnerCode,
+    String? receivingDistributorCode,
   }) async {
     lastPreviewAction = action;
     lastPreviewInput = zip5Input;
     lastPreviewStartDate = custodyStart;
     lastPreviewCard = card;
+    lastPreviewRunnerCode = runnerCode;
+    lastPreviewReceivingCode = receivingDistributorCode;
     if (previewError != null) throw previewError!;
     return previewResult ??
         ManualCustodyPreview(
           action: action,
+          receivingDistributorCode:
+              action == ManualCustodyAction.removeFromCustody
+              ? receivingDistributorCode
+              : null,
           items: [
             ManualCustodyItem(
               rawZip5: 'AB12C',
@@ -138,12 +195,18 @@ class FakeManualCustodyRepository implements ManualCustodyRepository {
     required String zip5Input,
     DateTime? custodyStart,
     ManualCardInput? card,
+    String? runnerCode,
+    String? receivingDistributorCode,
+    List<String>? expectedEligibleZip5s,
   }) async {
     applyCallCount++;
     lastApplyAction = action;
     lastApplyInput = zip5Input;
     lastApplyStartDate = custodyStart;
     lastApplyCard = card;
+    lastApplyRunnerCode = runnerCode;
+    lastApplyReceivingCode = receivingDistributorCode;
+    lastApplyExpectedEligibleZip5s = expectedEligibleZip5s;
     if (applyCompleter != null) return applyCompleter!.future;
     if (applyError != null) throw applyError!;
     return applyResult ??

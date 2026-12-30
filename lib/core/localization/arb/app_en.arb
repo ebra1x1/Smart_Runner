@@ -306,6 +306,34 @@
   "manualCustodyFutureFirstDay": "FirstDay cannot be in the future.",
   "manualCustodySorDateBeforeFirstDay": "SorDate must be on or after FirstDay.",
   "manualCustodyMissingRunnerCode": "Configure the distributor code in Settings before adding a card manually.",
+  "manualCustodyMissingRunnerCodeOut": "Configure the distributor code in Settings before removing a card locally.",
+  "manualCustodyReceivingCodeLabel": "Receiving distributor code",
+  "manualCustodyReceivingCodeHint": "Choose from X01 to X66",
+  "manualCustodyMissingReceivingCode": "Select the receiving distributor code.",
+  "manualCustodyInvalidReceivingCode": "Receiving code must be from X01 to X66.",
+  "manualCustodyOwnReceivingCode": "You cannot transfer to your own distributor code.",
+  "manualCustodyOutSearchLabel": "Search cards in custody",
+  "manualCustodyOutSearchHint": "Type a ZIP5 or part of it",
+  "manualCustodyOutSearchEmpty": "No cards in active custody match this search.",
+  "manualCustodyRestoreSearchLabel": "Search removed cards",
+  "manualCustodyRestoreSearchHint": "Type a ZIP5 or part of it",
+  "manualCustodyRestoreSearchEmpty": "No removed cards match this search.",
+  "manualCustodyOutSearchFailed": "Could not search cards. Try again.",
+  "manualCustodyOutSearchRetry": "Retry",
+  "manualCustodyOutSelectedTitle": "Selected cards: {count}",
+  "@manualCustodyOutSelectedTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyRemoveSelectedZip": "Remove selected card",
+  "manualCustodyOutSelectionLimitReached": "You can select up to 500 cards. Remove a selected card before adding another.",
+  "manualCustodyReceivingCodeValue": "Receiving distributor code: {code}",
+  "@manualCustodyReceivingCodeValue": {
+    "placeholders": {
+      "code": {"type": "String"}
+    }
+  },
   "manualCustodyUnderDeliveryLocal": "Under delivery (local)",
   "manualCustodyReview": "Review",
   "manualCustodyReviewTitle": "Review manual custody changes",
@@ -332,6 +360,13 @@
   "@manualCustodyConfirmMessage": {
     "placeholders": {
       "count": {"type": "int"}
+    }
+  },
+  "manualCustodyConfirmOutMessage": "This removes local custody for {count} card(s) and records receiving distributor {code} locally. It does not complete an official company or bank transfer.",
+  "@manualCustodyConfirmOutMessage": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "code": {"type": "String"}
     }
   },
   "manualCustodyApply": "Apply",

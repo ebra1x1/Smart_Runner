@@ -28,6 +28,7 @@ void main() {
     String zip, {
     CustodyStatus status = CustodyStatus.inCustody,
     bool isMissingFromLatestSnapshot = false,
+    String? customerName,
     String? localNotes,
     String? runnerRaw,
     DateTime? sorDate,
@@ -42,6 +43,7 @@ void main() {
           origin: CardOrigin.imported,
           itemKind: ItemKind.card,
           custodyStatus: status,
+          customerNameRaw: Value(customerName),
           isMissingFromLatestSnapshot: Value(isMissingFromLatestSnapshot),
           localNotes: Value(localNotes),
           runnerRaw: Value(runnerRaw),
@@ -456,6 +458,8 @@ void main() {
         () => repository.preview(
           action: ManualCustodyAction.removeFromCustody,
           zip5Input: List.filled(501, 'AB12C').join('\n'),
+          runnerCode: 'X25',
+          receivingDistributorCode: 'X26',
         ),
       );
       await expectValidation(
@@ -582,7 +586,7 @@ void main() {
           localNotes: 'Customer note',
           runnerRaw: 'X25',
         );
-        await insertCard(
+        final missingId = await insertCard(
           'BB222',
           status: CustodyStatus.notInLatestFile,
           isMissingFromLatestSnapshot: true,
@@ -628,7 +632,10 @@ void main() {
         final preview = await repository.preview(
           action: ManualCustodyAction.removeFromCustody,
           zip5Input: input,
+          runnerCode: 'X25',
+          receivingDistributorCode: ' x26 ',
         );
+        expect(preview.receivingDistributorCode, 'X26');
         expect(preview.items.map((i) => i.status).toList(), [
           ManualCustodyItemStatus.removed,
           ManualCustodyItemStatus.removed,
@@ -641,6 +648,8 @@ void main() {
         final result = await repository.apply(
           action: ManualCustodyAction.removeFromCustody,
           zip5Input: input,
+          runnerCode: 'X25',
+          receivingDistributorCode: ' x26 ',
         );
         expect(result.appliedCount, 2);
 
@@ -648,6 +657,7 @@ void main() {
         final missing = await db.cardsDao.findByZip5('BB222');
         expect(active!.custodyStatus, CustodyStatus.removed);
         expect(active.isMissingFromLatestSnapshot, isFalse);
+        expect(active.updatedAt, now);
         expect(active.localNotes, 'Customer note');
         expect(active.runnerRaw, 'X25');
         expect(missing!.custodyStatus, CustodyStatus.removed);
@@ -664,6 +674,333 @@ void main() {
           CustodyStatus.returned,
         );
         expect((await db.select(db.closingRecords).get()).length, 1);
+
+        final histories = await (db.select(
+          db.cardTransferOutHistories,
+        )..orderBy([(h) => OrderingTerm.asc(h.id)])).get();
+        expect(histories.length, 2);
+        expect(histories.map((h) => h.cardId).toList(), [activeId, missingId]);
+        expect(
+          histories.every((h) => h.receivingDistributorCode == 'X26'),
+          isTrue,
+        );
+        expect(histories.every((h) => h.transferredAt == now), isTrue);
+      },
+    );
+
+    test(
+      'validates runner and receiving distributor codes before preview or apply',
+      () async {
+        await insertCard('AA111');
+
+        Future<void> expectValidation(
+          ManualCustodyValidationReason reason,
+          Future<void> Function() action,
+        ) => expectLater(
+          action(),
+          throwsA(
+            isA<ManualCustodyValidationException>().having(
+              (e) => e.reason,
+              'reason',
+              reason,
+            ),
+          ),
+        );
+
+        await expectValidation(
+          ManualCustodyValidationReason.missingReceivingCode,
+          () => repository.preview(
+            action: ManualCustodyAction.removeFromCustody,
+            zip5Input: 'AA111',
+            runnerCode: 'X25',
+          ),
+        );
+        await expectValidation(
+          ManualCustodyValidationReason.invalidReceivingCode,
+          () => repository.preview(
+            action: ManualCustodyAction.removeFromCustody,
+            zip5Input: 'AA111',
+            runnerCode: 'X25',
+            receivingDistributorCode: 'X67',
+          ),
+        );
+        await expectValidation(
+          ManualCustodyValidationReason.ownReceivingCode,
+          () => repository.preview(
+            action: ManualCustodyAction.removeFromCustody,
+            zip5Input: 'AA111',
+            runnerCode: 'X25',
+            receivingDistributorCode: ' X25 ',
+          ),
+        );
+        await expectValidation(
+          ManualCustodyValidationReason.missingRunnerCode,
+          () => repository.preview(
+            action: ManualCustodyAction.removeFromCustody,
+            zip5Input: 'AA111',
+            receivingDistributorCode: 'X26',
+          ),
+        );
+        await expectValidation(
+          ManualCustodyValidationReason.missingRunnerCode,
+          () => repository.apply(
+            action: ManualCustodyAction.removeFromCustody,
+            zip5Input: 'AA111',
+            runnerCode: 'X9',
+            receivingDistributorCode: 'X26',
+          ),
+        );
+
+        expect(
+          (await db.cardsDao.findByZip5('AA111'))!.custodyStatus,
+          CustodyStatus.inCustody,
+        );
+        expect(await db.select(db.cardTransferOutHistories).get(), isEmpty);
+      },
+    );
+
+    test(
+      'requires receiving code and rejects own code for apply too',
+      () async {
+        await insertCard('AA111');
+        await expectLater(
+          repository.apply(
+            action: ManualCustodyAction.removeFromCustody,
+            zip5Input: 'AA111',
+            runnerCode: 'X25',
+            receivingDistributorCode: 'X25',
+          ),
+          throwsA(
+            isA<ManualCustodyValidationException>().having(
+              (e) => e.reason,
+              'reason',
+              ManualCustodyValidationReason.ownReceivingCode,
+            ),
+          ),
+        );
+        expect(
+          (await db.cardsDao.findByZip5('AA111'))!.custodyStatus,
+          CustodyStatus.inCustody,
+        );
+        expect(await db.select(db.cardTransferOutHistories).get(), isEmpty);
+      },
+    );
+
+    test(
+      'searchOutEligibleCards returns only active custody cards with limit and escaping',
+      () async {
+        await insertCard('AB12C', customerName: 'Customer One');
+        await insertCard(
+          'AB12D',
+          status: CustodyStatus.notInLatestFile,
+          isMissingFromLatestSnapshot: true,
+          customerName: 'Customer Two',
+        );
+        await insertCard('AB12E', status: CustodyStatus.removed);
+        await insertCard('AB12F', status: CustodyStatus.delivered);
+        await insertCard('AB12G', status: CustodyStatus.returned);
+        await insertCard('ZZAB1');
+
+        final results = await repository.searchOutEligibleCards(' ab12 ');
+        expect(results, [
+          const ManualCustodyCardOption(
+            zip5: 'AB12C',
+            customerName: 'Customer One',
+          ),
+          const ManualCustodyCardOption(
+            zip5: 'AB12D',
+            customerName: 'Customer Two',
+          ),
+        ]);
+
+        final limited = await repository.searchOutEligibleCards(
+          'AB12',
+          limit: 1,
+        );
+        expect(limited, [
+          const ManualCustodyCardOption(
+            zip5: 'AB12C',
+            customerName: 'Customer One',
+          ),
+        ]);
+
+        expect(await repository.searchOutEligibleCards(''), isEmpty);
+        expect(
+          await repository.searchOutEligibleCards('AB12', limit: 0),
+          isEmpty,
+        );
+        expect(await repository.searchOutEligibleCards('%'), isEmpty);
+        expect(await repository.searchOutEligibleCards('_'), isEmpty);
+      },
+    );
+
+    test(
+      'searchRemovedCards returns only removed cards with limit and escaping',
+      () async {
+        await insertCard('AB12C', customerName: 'Customer One');
+        await insertCard(
+          'AB12D',
+          status: CustodyStatus.notInLatestFile,
+          isMissingFromLatestSnapshot: true,
+          customerName: 'Customer Two',
+        );
+        await insertCard(
+          'AB12E',
+          status: CustodyStatus.removed,
+          customerName: 'Removed One',
+        );
+        await insertCard(
+          'AB12F',
+          status: CustodyStatus.removed,
+          customerName: 'Removed Two',
+        );
+        await insertCard('AB12G', status: CustodyStatus.delivered);
+        await insertCard('ZZAB1', status: CustodyStatus.removed);
+
+        final results = await repository.searchRemovedCards(' ab12 ');
+        expect(results, [
+          const ManualCustodyCardOption(
+            zip5: 'AB12E',
+            customerName: 'Removed One',
+          ),
+          const ManualCustodyCardOption(
+            zip5: 'AB12F',
+            customerName: 'Removed Two',
+          ),
+        ]);
+
+        final limited = await repository.searchRemovedCards('AB12', limit: 1);
+        expect(limited, [
+          const ManualCustodyCardOption(
+            zip5: 'AB12E',
+            customerName: 'Removed One',
+          ),
+        ]);
+
+        expect(await repository.searchRemovedCards(''), isEmpty);
+        expect(await repository.searchRemovedCards('AB12', limit: 0), isEmpty);
+        expect(await repository.searchRemovedCards('%'), isEmpty);
+        expect(await repository.searchRemovedCards('_'), isEmpty);
+      },
+    );
+
+    test(
+      'apply recomputes eligibility and writes nothing when a card left active custody after preview',
+      () async {
+        final id = await insertCard('AA111');
+
+        final preview = await repository.preview(
+          action: ManualCustodyAction.removeFromCustody,
+          zip5Input: 'AA111',
+          runnerCode: 'X25',
+          receivingDistributorCode: 'X26',
+        );
+        expect(preview.items.single.status, ManualCustodyItemStatus.removed);
+
+        await (db.update(db.cards)..where((c) => c.id.equals(id))).write(
+          const CardsCompanion(custodyStatus: Value(CustodyStatus.delivered)),
+        );
+
+        final result = await repository.apply(
+          action: ManualCustodyAction.removeFromCustody,
+          zip5Input: 'AA111',
+          runnerCode: 'X25',
+          receivingDistributorCode: 'X26',
+        );
+        expect(result.appliedCount, 0);
+        expect(
+          result.items.single.status,
+          ManualCustodyItemStatus.notInCustody,
+        );
+        expect(
+          (await db.cardsDao.findByZip5('AA111'))!.custodyStatus,
+          CustodyStatus.delivered,
+        );
+        expect(await db.select(db.cardTransferOutHistories).get(), isEmpty);
+      },
+    );
+
+    test(
+      'rolls back the whole mixed batch as stale when one card changes after preview',
+      () async {
+        final firstId = await insertCard('AA111');
+        await insertCard('BB222');
+
+        final preview = await repository.preview(
+          action: ManualCustodyAction.removeFromCustody,
+          zip5Input: 'AA111 BB222',
+          runnerCode: 'X25',
+          receivingDistributorCode: 'X26',
+        );
+        expect(preview.items.map((item) => item.status).toList(), [
+          ManualCustodyItemStatus.removed,
+          ManualCustodyItemStatus.removed,
+        ]);
+        final expectedEligibleZip5s = [
+          for (final item in preview.items)
+            if (item.status.isEligible && item.normalizedZip5 != null)
+              item.normalizedZip5!,
+        ];
+
+        await (db.update(db.cards)..where((c) => c.id.equals(firstId))).write(
+          const CardsCompanion(custodyStatus: Value(CustodyStatus.delivered)),
+        );
+
+        await expectLater(
+          repository.apply(
+            action: ManualCustodyAction.removeFromCustody,
+            zip5Input: 'AA111 BB222',
+            runnerCode: 'X25',
+            receivingDistributorCode: 'X26',
+            expectedEligibleZip5s: expectedEligibleZip5s,
+          ),
+          throwsA(isA<ManualCustodyStaleStateException>()),
+        );
+
+        expect(
+          (await db.cardsDao.findByZip5('AA111'))!.custodyStatus,
+          CustodyStatus.delivered,
+        );
+        expect(
+          (await db.cardsDao.findByZip5('BB222'))!.custodyStatus,
+          CustodyStatus.inCustody,
+        );
+        expect(await db.select(db.cardTransferOutHistories).get(), isEmpty);
+      },
+    );
+
+    test(
+      'rolls back all card updates and history if a transfer-out history insert fails midway',
+      () async {
+        await insertCard('AA111');
+        final secondId = await insertCard('BB222');
+
+        await db.customStatement(
+          'CREATE TRIGGER fail_transfer_out_history '
+          'BEFORE INSERT ON card_transfer_out_histories '
+          'WHEN NEW.card_id = $secondId '
+          "BEGIN SELECT RAISE(FAIL, 'injected transfer-out history failure'); END;",
+        );
+
+        await expectLater(
+          repository.apply(
+            action: ManualCustodyAction.removeFromCustody,
+            zip5Input: 'AA111 BB222',
+            runnerCode: 'X25',
+            receivingDistributorCode: 'X26',
+          ),
+          throwsA(isA<Exception>()),
+        );
+
+        expect(
+          (await db.cardsDao.findByZip5('AA111'))!.custodyStatus,
+          CustodyStatus.inCustody,
+        );
+        expect(
+          (await db.cardsDao.findByZip5('BB222'))!.custodyStatus,
+          CustodyStatus.inCustody,
+        );
+        expect(await db.select(db.cardTransferOutHistories).get(), isEmpty);
       },
     );
   });

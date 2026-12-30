@@ -109,8 +109,29 @@ enum ManualCardField {
   firstDay,
   sorDate,
   runnerCode,
+  receivingCode,
   appointmentDate,
 }
+
+/// Lightweight card option returned by the custody card searches.
+class ManualCustodyCardOption {
+  const ManualCustodyCardOption({required this.zip5, this.customerName});
+
+  final String zip5;
+  final String? customerName;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ManualCustodyCardOption &&
+          other.zip5 == zip5 &&
+          other.customerName == customerName;
+
+  @override
+  int get hashCode => Object.hash(zip5, customerName);
+}
+
+const int manualCustodyOutSearchLimit = 20;
 
 /// Result of a read-only manual IN lookup for one `ZIP5`.
 enum ManualInZipStatus {
@@ -170,10 +191,17 @@ class ManualCustodyItem {
 }
 
 class ManualCustodyPreview {
-  const ManualCustodyPreview({required this.action, required this.items});
+  const ManualCustodyPreview({
+    required this.action,
+    required this.items,
+    this.receivingDistributorCode,
+  });
 
   final ManualCustodyAction action;
   final List<ManualCustodyItem> items;
+
+  /// Set for OUT previews; null for IN and RESTORE.
+  final String? receivingDistributorCode;
 
   int get eligibleCount => items.where((item) => item.status.isEligible).length;
 
@@ -213,6 +241,9 @@ enum ManualCustodyValidationReason {
   customerNameTooLong,
   addressTooLong,
   missingRunnerCode,
+  missingReceivingCode,
+  invalidReceivingCode,
+  ownReceivingCode,
   missingAppointmentDate,
   emptyLookupName,
   duplicateLookupName,

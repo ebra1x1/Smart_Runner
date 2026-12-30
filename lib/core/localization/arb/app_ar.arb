@@ -303,6 +303,34 @@
   "manualCustodyFutureFirstDay": "لا يمكن أن يكون تاريخ الكارت في المستقبل.",
   "manualCustodySorDateBeforeFirstDay": "يجب أن يكون تاريخ الحوازة في يوم تاريخ الكارت أو بعده.",
   "manualCustodyMissingRunnerCode": "اضبط كود الموزع من الإعدادات قبل إضافة بطاقة يدويًا.",
+  "manualCustodyMissingRunnerCodeOut": "اضبط كود الموزع من الإعدادات قبل إزالة بطاقة محليًا.",
+  "manualCustodyReceivingCodeLabel": "كود الموزع المستلم",
+  "manualCustodyReceivingCodeHint": "اختر من X01 إلى X66",
+  "manualCustodyMissingReceivingCode": "اختر كود الموزع المستلم.",
+  "manualCustodyInvalidReceivingCode": "يجب أن يكون كود الاستلام من X01 إلى X66.",
+  "manualCustodyOwnReceivingCode": "لا يمكنك التحويل إلى كود الموزع الخاص بك.",
+  "manualCustodyOutSearchLabel": "ابحث في البطاقات الموجودة في الحيازة",
+  "manualCustodyOutSearchHint": "اكتب رمز ZIP5 أو جزءًا منه",
+  "manualCustodyOutSearchEmpty": "لا توجد بطاقات في الحيازة النشطة تطابق هذا البحث.",
+  "manualCustodyRestoreSearchLabel": "ابحث في البطاقات المحذوفة",
+  "manualCustodyRestoreSearchHint": "اكتب رمز ZIP5 أو جزءًا منه",
+  "manualCustodyRestoreSearchEmpty": "لا توجد بطاقات محذوفة تطابق هذا البحث.",
+  "manualCustodyOutSearchFailed": "تعذّر البحث في البطاقات. حاول مرة أخرى.",
+  "manualCustodyOutSearchRetry": "إعادة المحاولة",
+  "manualCustodyOutSelectedTitle": "البطاقات المحددة: {count}",
+  "@manualCustodyOutSelectedTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "manualCustodyRemoveSelectedZip": "إزالة البطاقة المحددة",
+  "manualCustodyOutSelectionLimitReached": "يمكن اختيار 500 بطاقة كحد أقصى. أزل بطاقة محددة قبل إضافة أخرى.",
+  "manualCustodyReceivingCodeValue": "كود الموزع المستلم: {code}",
+  "@manualCustodyReceivingCodeValue": {
+    "placeholders": {
+      "code": {"type": "String"}
+    }
+  },
   "manualCustodyUnderDeliveryLocal": "تحت التسليم (محلي)",
   "manualCustodyReview": "مراجعة",
   "manualCustodyReviewTitle": "مراجعة تغييرات الحيازة اليدوية",
@@ -329,6 +357,13 @@
   "@manualCustodyConfirmMessage": {
     "placeholders": {
       "count": {"type": "int"}
+    }
+  },
+  "manualCustodyConfirmOutMessage": "سيتم إزالة الحيازة المحلية لـ {count} بطاقة وتسجيل كود الموزع المستلم {code} محليًا. لا يُعد هذا إتمامًا لتحويل رسمي في الشركة أو البنك.",
+  "@manualCustodyConfirmOutMessage": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "code": {"type": "String"}
     }
   },
   "manualCustodyApply": "تطبيق",

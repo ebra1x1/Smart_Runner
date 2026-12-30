@@ -3,6 +3,7 @@ import 'package:smart_runner/core/database/app_database.dart';
 import 'package:smart_runner/core/database/daos/cards_dao.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
+import 'package:smart_runner/core/settings/distributor_codes.dart';
 import 'package:smart_runner/features/cards/domain/entities/manual_custody.dart';
 import 'package:smart_runner/features/cards/domain/repositories/manual_custody_repository.dart';
 import 'package:smart_runner/features/cards/domain/usecases/parse_manual_custody_input.dart';
@@ -11,9 +12,11 @@ import 'package:smart_runner/features/cards/domain/usecases/validate_manual_card
 /// Drift implementation of local manual custody actions.
 ///
 /// Preview reads the current state, and apply recomputes that same preview
-/// inside one Drift transaction before writing anything, so a stale screen can
-/// never overwrite a newer custody state. Log messages are static: no customer
-/// or card data is ever written to the logger.
+/// inside one Drift transaction before writing anything. When the confirmed
+/// preview's eligible set is supplied, any mismatch rejects and rolls back the
+/// whole batch as stale, so a stale screen can never overwrite a newer custody
+/// state or partially apply a changed batch. Log messages are static: no
+/// customer or card data is ever written to the logger.
 class DriftManualCustodyRepository implements ManualCustodyRepository {
   DriftManualCustodyRepository({
     required AppDatabase database,
@@ -70,6 +73,73 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
   }
 
   @override
+  Future<List<ManualCustodyCardOption>> searchOutEligibleCards(
+    String query, {
+    int limit = manualCustodyOutSearchLimit,
+  }) {
+    return _searchCards(
+      custodyStatuses: const [
+        CustodyStatus.inCustody,
+        CustodyStatus.notInLatestFile,
+      ],
+      query: query,
+      limit: limit,
+      logMessage: 'Manual custody OUT search failed',
+    );
+  }
+
+  @override
+  Future<List<ManualCustodyCardOption>> searchRemovedCards(
+    String query, {
+    int limit = manualCustodyOutSearchLimit,
+  }) {
+    return _searchCards(
+      custodyStatuses: const [CustodyStatus.removed],
+      query: query,
+      limit: limit,
+      logMessage: 'Manual custody RESTORE search failed',
+    );
+  }
+
+  Future<List<ManualCustodyCardOption>> _searchCards({
+    required List<CustodyStatus> custodyStatuses,
+    required String query,
+    required int limit,
+    required String logMessage,
+  }) async {
+    final normalized = normalizeManualZip5(query);
+    if (normalized.isEmpty || limit <= 0) return const [];
+    final pattern = '%${_escapeLike(normalized)}%';
+    try {
+      final rows =
+          await (_db.select(_db.cards)
+                ..where(
+                  (card) =>
+                      card.custodyStatus.isInValues(custodyStatuses) &
+                      card.normalizedZip5.like(pattern, escapeChar: '\\'),
+                )
+                ..orderBy([(card) => OrderingTerm.asc(card.normalizedZip5)])
+                ..limit(limit))
+              .get();
+      return [
+        for (final row in rows)
+          ManualCustodyCardOption(
+            zip5: row.normalizedZip5,
+            customerName: row.customerNameRaw,
+          ),
+      ];
+    } catch (error, stackTrace) {
+      _logger?.error(logMessage, error: error, stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  String _escapeLike(String text) => text
+      .replaceAll('\\', '\\\\')
+      .replaceAll('%', '\\%')
+      .replaceAll('_', '\\_');
+
+  @override
   Future<String> addCardType(String name) async {
     final trimmed = name.trim();
     final existing = await loadCardTypes();
@@ -115,7 +185,19 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
     required ManualCustodyAction action,
     required DateTime? custodyStart,
     ManualCardInput? card,
+    String? runnerCode,
+    String? receivingDistributorCode,
   }) {
+    if (action == ManualCustodyAction.removeFromCustody) {
+      final codeIssue = validateReceivingDistributorCode(
+        receivingDistributorCode: receivingDistributorCode,
+        runnerCode: runnerCode ?? '',
+      );
+      if (codeIssue != null) {
+        throw ManualCustodyValidationException(codeIssue);
+      }
+      return;
+    }
     if (action != ManualCustodyAction.addToCustody) return;
     if (card == null) {
       throw const ManualCustodyValidationException(
@@ -148,14 +230,23 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
     required String zip5Input,
     DateTime? custodyStart,
     ManualCardInput? card,
+    String? runnerCode,
+    String? receivingDistributorCode,
   }) async {
-    _validate(action: action, custodyStart: custodyStart, card: card);
+    _validate(
+      action: action,
+      custodyStart: custodyStart,
+      card: card,
+      runnerCode: runnerCode,
+      receivingDistributorCode: receivingDistributorCode,
+    );
     try {
       return await _buildPreview(
         action: action,
         zip5Input: action == ManualCustodyAction.addToCustody
             ? card!.rawZip5
             : zip5Input,
+        receivingDistributorCode: receivingDistributorCode,
       );
     } catch (error, stackTrace) {
       if (error is ManualCustodyValidationException) rethrow;
@@ -174,8 +265,17 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
     required String zip5Input,
     DateTime? custodyStart,
     ManualCardInput? card,
+    String? runnerCode,
+    String? receivingDistributorCode,
+    List<String>? expectedEligibleZip5s,
   }) async {
-    _validate(action: action, custodyStart: custodyStart, card: card);
+    _validate(
+      action: action,
+      custodyStart: custodyStart,
+      card: card,
+      runnerCode: runnerCode,
+      receivingDistributorCode: receivingDistributorCode,
+    );
     try {
       return await _db.transaction(() async {
         final current = await _buildPreview(
@@ -183,7 +283,20 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
           zip5Input: action == ManualCustodyAction.addToCustody
               ? card!.rawZip5
               : zip5Input,
+          receivingDistributorCode: receivingDistributorCode,
         );
+        if (expectedEligibleZip5s != null) {
+          final expected = expectedEligibleZip5s.toSet();
+          final currentEligible = {
+            for (final item in current.items)
+              if (item.status.isEligible && item.normalizedZip5 != null)
+                item.normalizedZip5!,
+          };
+          if (expected.length != currentEligible.length ||
+              !expected.containsAll(currentEligible)) {
+            throw const ManualCustodyStaleStateException();
+          }
+        }
         final now = _now();
         final eligible = [
           for (final item in current.items)
@@ -271,6 +384,15 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
                 .toSet()
                 .toList(growable: false);
             if (zips.isNotEmpty) {
+              final existing = await _loadExistingCards(zips);
+              for (final zip in zips) {
+                final card = existing[zip];
+                if (card == null ||
+                    (card.custodyStatus != CustodyStatus.inCustody &&
+                        card.custodyStatus != CustodyStatus.notInLatestFile)) {
+                  throw const ManualCustodyStaleStateException();
+                }
+              }
               final changed =
                   await (_db.update(_db.cards)..where(
                         (card) =>
@@ -291,6 +413,20 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
                       );
               if (changed != zips.length) {
                 throw const ManualCustodyStaleStateException();
+              }
+              final receivingCode = normalizeReceivingDistributorCode(
+                receivingDistributorCode!,
+              );
+              for (final zip in zips) {
+                await _db
+                    .into(_db.cardTransferOutHistories)
+                    .insert(
+                      CardTransferOutHistoriesCompanion.insert(
+                        cardId: existing[zip]!.id,
+                        receivingDistributorCode: receivingCode,
+                        transferredAt: Value(now),
+                      ),
+                    );
               }
             }
 
@@ -348,6 +484,7 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
   Future<ManualCustodyPreview> _buildPreview({
     required ManualCustodyAction action,
     required String zip5Input,
+    String? receivingDistributorCode,
   }) async {
     final parsed = parseManualCustodyZips(zip5Input);
     if (parsed.isEmpty) {
@@ -376,7 +513,13 @@ class DriftManualCustodyRepository implements ManualCustodyRepository {
           status: _itemStatus(action: action, token: token, existing: existing),
         ),
     ];
-    return ManualCustodyPreview(action: action, items: items);
+    return ManualCustodyPreview(
+      action: action,
+      items: items,
+      receivingDistributorCode: action == ManualCustodyAction.removeFromCustody
+          ? normalizeReceivingDistributorCode(receivingDistributorCode ?? '')
+          : null,
+    );
   }
 
   ManualCustodyItemStatus _itemStatus({

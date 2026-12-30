@@ -3,10 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/core/localization/l10n_extension.dart';
+import 'package:smart_runner/core/settings/distributor_codes.dart';
 import 'package:smart_runner/core/theme/app_spacing.dart';
 import 'package:smart_runner/features/cards/domain/entities/manual_custody.dart';
 import 'package:smart_runner/features/cards/domain/repositories/manual_custody_repository.dart';
-import 'package:smart_runner/features/cards/domain/usecases/parse_manual_custody_input.dart';
 import 'package:smart_runner/features/cards/domain/usecases/validate_manual_card_input.dart';
 import 'package:smart_runner/features/cards/presentation/cubit/manual_custody_cubit.dart';
 import 'package:smart_runner/features/cards/presentation/cubit/manual_custody_state.dart';
@@ -71,7 +71,7 @@ class _ManualCustodyView extends StatefulWidget {
 
 class _ManualCustodyViewState extends State<_ManualCustodyView> {
   final _zipController = TextEditingController();
-  final _bulkZipController = TextEditingController();
+  final _searchController = TextEditingController();
   final _nameController = TextEditingController();
   final _addressController = TextEditingController();
   final List<TextEditingController> _phoneControllers = [
@@ -82,7 +82,7 @@ class _ManualCustodyViewState extends State<_ManualCustodyView> {
   @override
   void dispose() {
     _zipController.dispose();
-    _bulkZipController.dispose();
+    _searchController.dispose();
     _nameController.dispose();
     _addressController.dispose();
     for (final controller in _phoneControllers) {
@@ -263,11 +263,18 @@ class _ManualCustodyViewState extends State<_ManualCustodyView> {
     final l10n = context.l10n;
     final count = cubit.state.preview?.eligibleCount ?? 0;
     if (count == 0) return;
+    final receivingCode = cubit.state.isOut
+        ? cubit.state.preview?.receivingDistributorCode
+        : null;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(l10n.manualCustodyConfirmTitle),
-        content: Text(l10n.manualCustodyConfirmMessage(count)),
+        content: Text(
+          receivingCode == null
+              ? l10n.manualCustodyConfirmMessage(count)
+              : l10n.manualCustodyConfirmOutMessage(count, receivingCode),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -310,6 +317,14 @@ class _ManualCustodyViewState extends State<_ManualCustodyView> {
           final cubit = context.read<ManualCustodyCubit>();
           final runner = _runnerCode;
           _syncPhoneControllers(state.phones);
+          if (_searchController.text != state.searchQuery) {
+            _searchController.value = TextEditingValue(
+              text: state.searchQuery,
+              selection: TextSelection.collapsed(
+                offset: state.searchQuery.length,
+              ),
+            );
+          }
           return Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -337,6 +352,17 @@ class _ManualCustodyViewState extends State<_ManualCustodyView> {
                     onSelectionChanged: state.isSaving
                         ? null
                         : (selection) => cubit.setAction(selection.first),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _NoticeBanner(
+                    icon: Icons.info_outline,
+                    message: l10n.manualCustodyLocalOnly,
+                    backgroundColor: Theme.of(
+                      context,
+                    ).colorScheme.secondaryContainer,
+                    foregroundColor: Theme.of(
+                      context,
+                    ).colorScheme.onSecondaryContainer,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   if (state.isAddToCustody) ...[
@@ -389,56 +415,23 @@ class _ManualCustodyViewState extends State<_ManualCustodyView> {
                             )
                           : Text(l10n.manualCustodySave),
                     ),
+                  ] else if (state.isOut) ...[
+                    _OutCustodyFields(
+                      state: state,
+                      cubit: cubit,
+                      runnerCode: runner,
+                      searchController: _searchController,
+                      onApply: () => _confirmApply(context, cubit),
+                    ),
                   ] else ...[
-                    TextField(
-                      controller: _bulkZipController,
-                      onChanged: cubit.setZip5Input,
-                      minLines: 1,
-                      maxLines: 6,
-                      maxLength: manualCustodyBulkZipMaxChars,
-                      keyboardType: TextInputType.multiline,
-                      textInputAction: TextInputAction.newline,
-                      textDirection: TextDirection.ltr,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      decoration: InputDecoration(
-                        labelText: l10n.manualCustodyZipLabel,
-                        hintText: l10n.manualCustodyZipHint,
-                        border: const OutlineInputBorder(),
-                      ),
+                    _RestoreCustodyFields(
+                      state: state,
+                      cubit: cubit,
+                      searchController: _searchController,
+                      onReview: () =>
+                          cubit.review(runnerCode: _runnerCode ?? ''),
+                      onApply: () => _confirmApply(context, cubit),
                     ),
-                    if (state.status == ManualCustodyStatus.validationError &&
-                        state.validationReason != null)
-                      _ErrorText(
-                        message: l10n.manualCustodyValidationMessage(
-                          state.validationReason!,
-                        ),
-                      ),
-                    if (state.status == ManualCustodyStatus.failure)
-                      _ErrorText(message: l10n.manualCustodyFailure),
-                    const SizedBox(height: AppSpacing.md),
-                    FilledButton.tonal(
-                      onPressed: state.canReview
-                          ? () => cubit.review(runnerCode: _runnerCode ?? '')
-                          : null,
-                      child: state.status == ManualCustodyStatus.previewing
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(l10n.manualCustodyReview),
-                    ),
-                    if (state.preview != null) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      _PreviewSection(
-                        preview: state.preview!,
-                        canApply: state.canApply,
-                        isCommitting:
-                            state.status == ManualCustodyStatus.committing,
-                        onApply: () => _confirmApply(context, cubit),
-                      ),
-                    ],
                   ],
                   if (state.status == ManualCustodyStatus.success &&
                       state.result != null) ...[
@@ -454,6 +447,452 @@ class _ManualCustodyViewState extends State<_ManualCustodyView> {
           );
         },
       ),
+    );
+  }
+}
+
+class _NoticeBanner extends StatelessWidget {
+  const _NoticeBanner({
+    required this.icon,
+    required this.message,
+    required this.backgroundColor,
+    required this.foregroundColor,
+  });
+
+  final IconData icon;
+  final String message;
+  final Color backgroundColor;
+  final Color foregroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: foregroundColor),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              message,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: foregroundColor),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OutCustodyFields extends StatelessWidget {
+  const _OutCustodyFields({
+    required this.state,
+    required this.cubit,
+    required this.runnerCode,
+    required this.searchController,
+    required this.onApply,
+  });
+
+  final ManualCustodyState state;
+  final ManualCustodyCubit cubit;
+  final String? runnerCode;
+  final TextEditingController searchController;
+  final VoidCallback onApply;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final normalizedRunner = runnerCode == null
+        ? null
+        : normalizeRunnerCode(runnerCode!);
+    final hasValidRunner = isValidDistributorCode(normalizedRunner);
+    final ownReceivingCode = normalizedRunner == null
+        ? null
+        : normalizeReceivingDistributorCode(normalizedRunner);
+    final receivingOptions = [
+      for (final code in distributorCodes)
+        if (code != ownReceivingCode) code,
+    ];
+    final receivingError = state.errorFor(ManualCardField.receivingCode);
+    final runnerError = state.errorFor(ManualCardField.runnerCode);
+    final zipError = state.errorFor(ManualCardField.zip5);
+    final validationMessage =
+        state.status == ManualCustodyStatus.validationError &&
+            state.validationReason != null
+        ? l10n.manualCustodyValidationMessage(state.validationReason!)
+        : null;
+    final showTopLevelValidation =
+        validationMessage != null &&
+        !state.fieldErrors.containsKey(ManualCardField.receivingCode) &&
+        !state.fieldErrors.containsKey(ManualCardField.runnerCode) &&
+        !state.fieldErrors.containsKey(ManualCardField.zip5);
+    String zipErrorMessage(ManualCustodyValidationReason reason) =>
+        reason == ManualCustodyValidationReason.tooManyZipCodes
+        ? l10n.manualCustodyOutSelectionLimitReached
+        : l10n.manualCustodyValidationMessage(reason);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!hasValidRunner) ...[
+          _NoticeBanner(
+            icon: Icons.error_outline,
+            message: l10n.manualCustodyMissingRunnerCodeOut,
+            backgroundColor: colorScheme.errorContainer,
+            foregroundColor: colorScheme.onErrorContainer,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ] else if (runnerError != null) ...[
+          _NoticeBanner(
+            icon: Icons.error_outline,
+            message: l10n.manualCustodyValidationMessage(runnerError),
+            backgroundColor: colorScheme.errorContainer,
+            foregroundColor: colorScheme.onErrorContainer,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        DropdownButtonFormField<String>(
+          key: ValueKey(
+            'receivingDistributorCode_${state.receivingDistributorCode ?? ''}',
+          ),
+          initialValue:
+              receivingOptions.contains(state.receivingDistributorCode)
+              ? state.receivingDistributorCode
+              : null,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: l10n.manualCustodyReceivingCodeLabel,
+            hintText: l10n.manualCustodyReceivingCodeHint,
+            border: const OutlineInputBorder(),
+            errorText: receivingError == null
+                ? null
+                : l10n.manualCustodyValidationMessage(receivingError),
+          ),
+          items: [
+            for (final code in receivingOptions)
+              DropdownMenuItem<String>(
+                value: code,
+                child: Text(code, textDirection: TextDirection.ltr),
+              ),
+          ],
+          onChanged: !hasValidRunner || state.isSaving
+              ? null
+              : cubit.setReceivingDistributorCode,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        _CardSearchSelection(
+          fieldKey: const Key('manualCustodyOutSearchField'),
+          controller: searchController,
+          enabled: hasValidRunner && !state.isSaving,
+          query: state.searchQuery,
+          labelText: l10n.manualCustodyOutSearchLabel,
+          hintText: l10n.manualCustodyOutSearchHint,
+          emptyText: l10n.manualCustodyOutSearchEmpty,
+          results: state.searchResults,
+          loading: state.searchLoading,
+          failed: state.searchFailed,
+          isSaving: state.isSaving,
+          selectedZip5s: state.selectedZip5s,
+          zipErrorText: zipError == null ? null : zipErrorMessage(zipError),
+          chipKeyPrefix: 'manualCustodyOutChip_',
+          onQueryChanged: cubit.setSearchQuery,
+          onRetry: cubit.retrySearch,
+          onAdd: cubit.addSelectedZip5,
+          onRemove: cubit.removeSelectedZip5,
+        ),
+        if (zipError != null && state.selectedZip5s.isEmpty)
+          _ErrorText(message: zipErrorMessage(zipError)),
+        if (showTopLevelValidation) _ErrorText(message: validationMessage),
+        if (state.status == ManualCustodyStatus.failure)
+          _ErrorText(message: l10n.manualCustodyFailure),
+        const SizedBox(height: AppSpacing.md),
+        FilledButton.tonal(
+          key: const Key('manualCustodyOutReviewButton'),
+          onPressed: hasValidRunner && state.canReview
+              ? () => cubit.review(runnerCode: runnerCode ?? '')
+              : null,
+          child: state.status == ManualCustodyStatus.previewing
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(l10n.manualCustodyReview),
+        ),
+        if (state.preview != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          _PreviewSection(
+            preview: state.preview!,
+            canApply: state.canApply,
+            isCommitting: state.status == ManualCustodyStatus.committing,
+            onApply: onApply,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _RestoreCustodyFields extends StatelessWidget {
+  const _RestoreCustodyFields({
+    required this.state,
+    required this.cubit,
+    required this.searchController,
+    required this.onReview,
+    required this.onApply,
+  });
+
+  final ManualCustodyState state;
+  final ManualCustodyCubit cubit;
+  final TextEditingController searchController;
+  final VoidCallback onReview;
+  final VoidCallback onApply;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final zipError = state.errorFor(ManualCardField.zip5);
+    final validationMessage =
+        state.status == ManualCustodyStatus.validationError &&
+            state.validationReason != null
+        ? l10n.manualCustodyValidationMessage(state.validationReason!)
+        : null;
+    final showTopLevelValidation =
+        validationMessage != null &&
+        !state.fieldErrors.containsKey(ManualCardField.zip5);
+    String zipErrorMessage(ManualCustodyValidationReason reason) =>
+        reason == ManualCustodyValidationReason.tooManyZipCodes
+        ? l10n.manualCustodyOutSelectionLimitReached
+        : l10n.manualCustodyValidationMessage(reason);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CardSearchSelection(
+          fieldKey: const Key('manualCustodyRestoreSearchField'),
+          controller: searchController,
+          enabled: !state.isSaving,
+          query: state.searchQuery,
+          labelText: l10n.manualCustodyRestoreSearchLabel,
+          hintText: l10n.manualCustodyRestoreSearchHint,
+          emptyText: l10n.manualCustodyRestoreSearchEmpty,
+          results: state.searchResults,
+          loading: state.searchLoading,
+          failed: state.searchFailed,
+          isSaving: state.isSaving,
+          selectedZip5s: state.selectedZip5s,
+          zipErrorText: zipError == null ? null : zipErrorMessage(zipError),
+          chipKeyPrefix: 'manualCustodyRestoreChip_',
+          onQueryChanged: cubit.setSearchQuery,
+          onRetry: cubit.retrySearch,
+          onAdd: cubit.addSelectedZip5,
+          onRemove: cubit.removeSelectedZip5,
+        ),
+        if (zipError != null && state.selectedZip5s.isEmpty)
+          _ErrorText(message: zipErrorMessage(zipError)),
+        if (showTopLevelValidation) _ErrorText(message: validationMessage),
+        if (state.status == ManualCustodyStatus.failure)
+          _ErrorText(message: l10n.manualCustodyFailure),
+        const SizedBox(height: AppSpacing.md),
+        FilledButton.tonal(
+          key: const Key('manualCustodyRestoreReviewButton'),
+          onPressed: state.canReview ? onReview : null,
+          child: state.status == ManualCustodyStatus.previewing
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(l10n.manualCustodyReview),
+        ),
+        if (state.preview != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          _PreviewSection(
+            preview: state.preview!,
+            canApply: state.canApply,
+            isCommitting: state.status == ManualCustodyStatus.committing,
+            onApply: onApply,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CardSearchSelection extends StatelessWidget {
+  const _CardSearchSelection({
+    required this.fieldKey,
+    required this.controller,
+    required this.enabled,
+    required this.query,
+    required this.labelText,
+    required this.hintText,
+    required this.emptyText,
+    required this.results,
+    required this.loading,
+    required this.failed,
+    required this.isSaving,
+    required this.selectedZip5s,
+    required this.chipKeyPrefix,
+    required this.onQueryChanged,
+    required this.onRetry,
+    required this.onAdd,
+    required this.onRemove,
+    required this.zipErrorText,
+  });
+
+  final Key fieldKey;
+  final TextEditingController controller;
+  final bool enabled;
+  final String query;
+  final String labelText;
+  final String hintText;
+  final String emptyText;
+  final List<ManualCustodyCardOption> results;
+  final bool loading;
+  final bool failed;
+  final bool isSaving;
+  final List<String> selectedZip5s;
+  final String chipKeyPrefix;
+  final ValueChanged<String> onQueryChanged;
+  final VoidCallback onRetry;
+  final ValueChanged<String> onAdd;
+  final ValueChanged<String> onRemove;
+  final String? zipErrorText;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final selected = selectedZip5s.toSet();
+    final trimmedQuery = query.trim();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: fieldKey,
+          controller: controller,
+          enabled: enabled,
+          onChanged: onQueryChanged,
+          textDirection: TextDirection.ltr,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.search,
+          inputFormatters: [LengthLimitingTextInputFormatter(50)],
+          decoration: InputDecoration(
+            labelText: labelText,
+            hintText: hintText,
+            prefixIcon: const Icon(Icons.search),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        if (trimmedQuery.isNotEmpty) ...[
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: LinearProgressIndicator(),
+            )
+          else if (failed)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.manualCustodyOutSearchFailed,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.error,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: isSaving ? null : onRetry,
+                  child: Text(l10n.manualCustodyOutSearchRetry),
+                ),
+              ],
+            )
+          else if (results.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Text(
+                emptyText,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          else
+            Card(
+              margin: const EdgeInsets.only(top: AppSpacing.xs),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (final option in results)
+                    ListTile(
+                      dense: true,
+                      leading: Icon(
+                        selected.contains(option.zip5)
+                            ? Icons.check_circle
+                            : Icons.add_circle_outline,
+                        color: selected.contains(option.zip5)
+                            ? colorScheme.primary
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                      title: Text(
+                        option.zip5,
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle:
+                          option.customerName == null ||
+                              option.customerName!.trim().isEmpty
+                          ? null
+                          : Text(option.customerName!.trim()),
+                      onTap: isSaving || selected.contains(option.zip5)
+                          ? null
+                          : () => onAdd(option.zip5),
+                    ),
+                ],
+              ),
+            ),
+        ],
+        if (selectedZip5s.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            l10n.manualCustodyOutSelectedTitle(selectedZip5s.length),
+            style: theme.textTheme.titleSmall,
+          ),
+          if (zipErrorText != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            _ErrorText(message: zipErrorText!),
+          ],
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final zip in selectedZip5s)
+                InputChip(
+                  key: ValueKey('$chipKeyPrefix$zip'),
+                  label: Text(zip, textDirection: TextDirection.ltr),
+                  deleteButtonTooltipMessage:
+                      l10n.manualCustodyRemoveSelectedZip,
+                  onDeleted: isSaving ? null : () => onRemove(zip),
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }
@@ -985,6 +1424,12 @@ class _PreviewSection extends StatelessWidget {
             Text(l10n.manualCustodyEligibleCount(preview.eligibleCount)),
             Text(l10n.manualCustodyInvalidCount(preview.invalidCount)),
             Text(l10n.manualCustodySkippedCount(preview.skippedCount)),
+            if (preview.receivingDistributorCode != null)
+              Text(
+                l10n.manualCustodyReceivingCodeValue(
+                  preview.receivingDistributorCode!,
+                ),
+              ),
             if (!canApply && !isCommitting) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
@@ -994,10 +1439,10 @@ class _PreviewSection extends StatelessWidget {
             ],
             const SizedBox(height: AppSpacing.sm),
             for (final item in preview.items) _ManualCustodyItemRow(item: item),
-            if (canApply) ...[
+            if (preview.eligibleCount > 0) ...[
               const SizedBox(height: AppSpacing.sm),
               FilledButton(
-                onPressed: isCommitting ? null : onApply,
+                onPressed: canApply && !isCommitting ? onApply : null,
                 child: isCommitting
                     ? const SizedBox(
                         width: 18,

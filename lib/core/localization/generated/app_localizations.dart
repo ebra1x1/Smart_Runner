@@ -1733,6 +1733,114 @@ abstract class AppLocalizations {
   /// **'Configure the distributor code in Settings before adding a card manually.'**
   String get manualCustodyMissingRunnerCode;
 
+  /// No description provided for @manualCustodyMissingRunnerCodeOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure the distributor code in Settings before removing a card locally.'**
+  String get manualCustodyMissingRunnerCodeOut;
+
+  /// No description provided for @manualCustodyReceivingCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving distributor code'**
+  String get manualCustodyReceivingCodeLabel;
+
+  /// No description provided for @manualCustodyReceivingCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from X01 to X66'**
+  String get manualCustodyReceivingCodeHint;
+
+  /// No description provided for @manualCustodyMissingReceivingCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the receiving distributor code.'**
+  String get manualCustodyMissingReceivingCode;
+
+  /// No description provided for @manualCustodyInvalidReceivingCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving code must be from X01 to X66.'**
+  String get manualCustodyInvalidReceivingCode;
+
+  /// No description provided for @manualCustodyOwnReceivingCode.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot transfer to your own distributor code.'**
+  String get manualCustodyOwnReceivingCode;
+
+  /// No description provided for @manualCustodyOutSearchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search cards in custody'**
+  String get manualCustodyOutSearchLabel;
+
+  /// No description provided for @manualCustodyOutSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a ZIP5 or part of it'**
+  String get manualCustodyOutSearchHint;
+
+  /// No description provided for @manualCustodyOutSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No cards in active custody match this search.'**
+  String get manualCustodyOutSearchEmpty;
+
+  /// No description provided for @manualCustodyRestoreSearchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search removed cards'**
+  String get manualCustodyRestoreSearchLabel;
+
+  /// No description provided for @manualCustodyRestoreSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a ZIP5 or part of it'**
+  String get manualCustodyRestoreSearchHint;
+
+  /// No description provided for @manualCustodyRestoreSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No removed cards match this search.'**
+  String get manualCustodyRestoreSearchEmpty;
+
+  /// No description provided for @manualCustodyOutSearchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not search cards. Try again.'**
+  String get manualCustodyOutSearchFailed;
+
+  /// No description provided for @manualCustodyOutSearchRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get manualCustodyOutSearchRetry;
+
+  /// No description provided for @manualCustodyOutSelectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected cards: {count}'**
+  String manualCustodyOutSelectedTitle(int count);
+
+  /// No description provided for @manualCustodyRemoveSelectedZip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove selected card'**
+  String get manualCustodyRemoveSelectedZip;
+
+  /// No description provided for @manualCustodyOutSelectionLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'You can select up to 500 cards. Remove a selected card before adding another.'**
+  String get manualCustodyOutSelectionLimitReached;
+
+  /// No description provided for @manualCustodyReceivingCodeValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving distributor code: {code}'**
+  String manualCustodyReceivingCodeValue(String code);
+
   /// No description provided for @manualCustodyUnderDeliveryLocal.
   ///
   /// In en, this message translates to:
@@ -1780,6 +1888,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This changes local custody for {count} card(s). It does not complete any official company or bank operation.'**
   String manualCustodyConfirmMessage(int count);
+
+  /// No description provided for @manualCustodyConfirmOutMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes local custody for {count} card(s) and records receiving distributor {code} locally. It does not complete an official company or bank transfer.'**
+  String manualCustodyConfirmOutMessage(int count, String code);
 
   /// No description provided for @manualCustodyApply.
   ///

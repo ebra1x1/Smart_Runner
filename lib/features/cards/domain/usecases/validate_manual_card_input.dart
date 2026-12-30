@@ -1,4 +1,5 @@
 import 'package:smart_runner/core/database/enums/database_enums.dart';
+import 'package:smart_runner/core/settings/distributor_codes.dart';
 import 'package:smart_runner/features/cards/domain/entities/manual_custody.dart';
 
 const int manualCustodyCustomerNameMaxLength = 100;
@@ -171,6 +172,34 @@ Map<ManualCardField, ManualCustodyValidationReason> validateManualCardFields({
   }
 
   return errors;
+}
+
+/// Validates the configured runner code and the OUT receiving distributor code.
+///
+/// Returns [ManualCustodyValidationReason.missingRunnerCode] when the current
+/// runner code is missing or not one of X01-X66, then validates the receiving
+/// code against the same centralized list and rejects the runner's own code.
+ManualCustodyValidationReason? validateReceivingDistributorCode({
+  required String? receivingDistributorCode,
+  required String runnerCode,
+}) {
+  final own = normalizeRunnerCode(runnerCode);
+  if (!isValidDistributorCode(own)) {
+    return ManualCustodyValidationReason.missingRunnerCode;
+  }
+  final receiving = normalizeReceivingDistributorCode(
+    receivingDistributorCode ?? '',
+  );
+  if (receiving.isEmpty) {
+    return ManualCustodyValidationReason.missingReceivingCode;
+  }
+  if (!isValidDistributorCode(receiving)) {
+    return ManualCustodyValidationReason.invalidReceivingCode;
+  }
+  if (receiving == own) {
+    return ManualCustodyValidationReason.ownReceivingCode;
+  }
+  return null;
 }
 
 /// Validates a new lookup option name (bank name or card type).

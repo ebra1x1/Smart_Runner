@@ -275,4 +275,49 @@ void main() {
       isNull,
     );
   });
+
+  test('validates OUT runner and receiving distributor codes', () {
+    expect(
+      validateReceivingDistributorCode(
+        receivingDistributorCode: 'X26',
+        runnerCode: '',
+      ),
+      ManualCustodyValidationReason.missingRunnerCode,
+    );
+    expect(
+      validateReceivingDistributorCode(
+        receivingDistributorCode: 'X26',
+        runnerCode: 'X9',
+      ),
+      ManualCustodyValidationReason.missingRunnerCode,
+    );
+    expect(
+      validateReceivingDistributorCode(
+        receivingDistributorCode: null,
+        runnerCode: 'X25',
+      ),
+      ManualCustodyValidationReason.missingReceivingCode,
+    );
+    expect(
+      validateReceivingDistributorCode(
+        receivingDistributorCode: 'X67',
+        runnerCode: 'X25',
+      ),
+      ManualCustodyValidationReason.invalidReceivingCode,
+    );
+    expect(
+      validateReceivingDistributorCode(
+        receivingDistributorCode: ' X25 ',
+        runnerCode: 'X25',
+      ),
+      ManualCustodyValidationReason.ownReceivingCode,
+    );
+    expect(
+      validateReceivingDistributorCode(
+        receivingDistributorCode: ' x01 ',
+        runnerCode: 'X66',
+      ),
+      isNull,
+    );
+  });
 }

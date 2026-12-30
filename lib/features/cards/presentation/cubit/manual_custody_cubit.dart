@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
+import 'package:smart_runner/core/settings/distributor_codes.dart';
 import 'package:smart_runner/features/cards/domain/entities/manual_custody.dart';
 import 'package:smart_runner/features/cards/domain/repositories/manual_custody_repository.dart';
 import 'package:smart_runner/features/cards/domain/usecases/parse_manual_custody_input.dart';
@@ -16,14 +19,25 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
   ManualCustodyCubit({
     required ManualCustodyRepository repository,
     DateTime Function()? now,
+    Duration searchDebounce = const Duration(milliseconds: 300),
   }) : _repository = repository,
        _now = now ?? DateTime.now,
+       _searchDebounce = searchDebounce,
        super(
          ManualCustodyState(custodyStart: _dateOnly((now ?? DateTime.now)())),
        );
 
   final ManualCustodyRepository _repository;
   final DateTime Function() _now;
+  final Duration _searchDebounce;
+  Timer? _searchTimer;
+  int _searchRequestId = 0;
+
+  @override
+  Future<void> close() {
+    _cancelSearch();
+    return super.close();
+  }
 
   static DateTime _dateOnly(DateTime value) =>
       DateTime(value.year, value.month, value.day);
@@ -122,6 +136,7 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
   void setAction(ManualCustodyAction action) {
     if (state.isSaving) return;
     if (action == state.action) return;
+    _cancelSearch();
     emit(
       state.copyWith(
         action: action,
@@ -131,12 +146,184 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
         clearResult: true,
         clearValidationReason: true,
         clearRestoreOfferZip5: true,
+        selectedZip5s: const [],
+        searchQuery: '',
+        searchResults: const [],
+        searchLoading: false,
+        searchFailed: false,
+        clearReceivingDistributorCode: true,
+      ),
+    );
+  }
+
+  void _cancelSearch() {
+    _searchTimer?.cancel();
+    _searchTimer = null;
+    _searchRequestId++;
+  }
+
+  void setSearchQuery(String query) {
+    if (state.isSaving) return;
+    final action = state.action;
+    if (action == ManualCustodyAction.addToCustody) return;
+    if (query == state.searchQuery) return;
+    _cancelSearch();
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      emit(
+        state.copyWith(
+          searchQuery: query,
+          searchResults: const [],
+          searchLoading: false,
+          searchFailed: false,
+        ),
+      );
+      return;
+    }
+    final requestId = _searchRequestId;
+    emit(
+      state.copyWith(
+        searchQuery: query,
+        searchResults: const [],
+        searchLoading: true,
+        searchFailed: false,
+      ),
+    );
+    _searchTimer = Timer(_searchDebounce, () {
+      _searchTimer = null;
+      unawaited(_runSearch(trimmed, requestId, action));
+    });
+  }
+
+  void retrySearch() {
+    if (state.isSaving) return;
+    final action = state.action;
+    if (action == ManualCustodyAction.addToCustody) return;
+    final trimmed = state.searchQuery.trim();
+    if (trimmed.isEmpty) return;
+    _cancelSearch();
+    final requestId = _searchRequestId;
+    emit(
+      state.copyWith(
+        searchResults: const [],
+        searchLoading: true,
+        searchFailed: false,
+      ),
+    );
+    unawaited(_runSearch(trimmed, requestId, action));
+  }
+
+  Future<void> _runSearch(
+    String query,
+    int requestId,
+    ManualCustodyAction action,
+  ) async {
+    try {
+      final results = action == ManualCustodyAction.removeFromCustody
+          ? await _repository.searchOutEligibleCards(
+              query,
+              limit: manualCustodyOutSearchLimit,
+            )
+          : await _repository.searchRemovedCards(
+              query,
+              limit: manualCustodyOutSearchLimit,
+            );
+      if (isClosed || requestId != _searchRequestId || state.action != action) {
+        return;
+      }
+      emit(
+        state.copyWith(
+          searchResults: results,
+          searchLoading: false,
+          searchFailed: false,
+        ),
+      );
+    } catch (_) {
+      if (isClosed || requestId != _searchRequestId || state.action != action) {
+        return;
+      }
+      emit(
+        state.copyWith(
+          searchResults: const [],
+          searchLoading: false,
+          searchFailed: true,
+        ),
+      );
+    }
+  }
+
+  void addSelectedZip5(String rawZip5) {
+    if (state.isSaving || state.isAddToCustody) return;
+    final normalized = normalizeManualZip5(rawZip5);
+    if (validateManualZip5(normalized) != null) return;
+    if (state.selectedZip5s.contains(normalized)) return;
+    if (state.selectedZip5s.length >= manualCustodyBulkZipMaxCodes) {
+      final errors = Map<ManualCardField, ManualCustodyValidationReason>.of(
+        state.fieldErrors,
+      )..[ManualCardField.zip5] = ManualCustodyValidationReason.tooManyZipCodes;
+      emit(
+        state.copyWith(
+          fieldErrors: errors,
+          validationReason: ManualCustodyValidationReason.tooManyZipCodes,
+          status: ManualCustodyStatus.validationError,
+          clearPreview: true,
+          clearResult: true,
+        ),
+      );
+      return;
+    }
+    emit(
+      state.copyWith(
+        selectedZip5s: [...state.selectedZip5s, normalized],
+        fieldErrors: _withoutError(ManualCardField.zip5),
+        status: ManualCustodyStatus.editing,
+        clearPreview: true,
+        clearResult: true,
+        clearValidationReason: true,
+      ),
+    );
+  }
+
+  void removeSelectedZip5(String zip5) {
+    if (state.isSaving || state.isAddToCustody) return;
+    final normalized = normalizeManualZip5(zip5);
+    if (!state.selectedZip5s.contains(normalized)) return;
+    emit(
+      state.copyWith(
+        selectedZip5s: [
+          for (final selected in state.selectedZip5s)
+            if (selected != normalized) selected,
+        ],
+        fieldErrors: _withoutError(ManualCardField.zip5),
+        status: ManualCustodyStatus.editing,
+        clearPreview: true,
+        clearResult: true,
+        clearValidationReason: true,
+      ),
+    );
+  }
+
+  void setReceivingDistributorCode(String? code) {
+    if (state.isSaving || !state.isOut) return;
+    final normalized = code == null
+        ? null
+        : normalizeReceivingDistributorCode(code);
+    if (normalized == state.receivingDistributorCode) return;
+    emit(
+      state.copyWith(
+        receivingDistributorCode: normalized,
+        clearReceivingDistributorCode: normalized == null,
+        fieldErrors: _withoutError(ManualCardField.receivingCode),
+        status: ManualCustodyStatus.editing,
+        clearPreview: true,
+        clearResult: true,
+        clearValidationReason: true,
       ),
     );
   }
 
   void setZip5Input(String input) {
-    if (state.isSaving) return;
+    if (state.isSaving || !state.isAddToCustody) return;
     if (input == state.zip5Input) return;
     emit(
       state.copyWith(
@@ -609,33 +796,42 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
     );
   }
 
-  ManualCustodyState _successResetState(ManualCustodyResult result) =>
-      state.copyWith(
-        status: ManualCustodyStatus.success,
-        result: result,
-        fieldErrors: const {},
-        clearPreview: true,
-        clearValidationReason: true,
-        clearRestoreOfferZip5: true,
-        zip5Input: '',
-        customerName: '',
-        bankName: null,
-        clearBankName: true,
-        cardType: null,
-        clearCardType: true,
-        destination: DeliveryDestination.customer,
-        address: '',
-        phones: const [''],
-        firstDay: null,
-        clearFirstDay: true,
-        custodyStart: today,
-        finalDate: null,
-        clearFinalDate: true,
-        hasAppointment: false,
-        appointmentDate: null,
-        clearAppointmentDate: true,
-        appointmentSource: AppointmentSource.customer,
-      );
+  ManualCustodyState _successResetState(ManualCustodyResult result) {
+    _cancelSearch();
+    return state.copyWith(
+      status: ManualCustodyStatus.success,
+      result: result,
+      fieldErrors: const {},
+      clearPreview: true,
+      clearValidationReason: true,
+      clearRestoreOfferZip5: true,
+      zip5Input: '',
+      customerName: '',
+      bankName: null,
+      clearBankName: true,
+      cardType: null,
+      clearCardType: true,
+      destination: DeliveryDestination.customer,
+      address: '',
+      phones: const [''],
+      firstDay: null,
+      clearFirstDay: true,
+      custodyStart: today,
+      finalDate: null,
+      clearFinalDate: true,
+      hasAppointment: false,
+      appointmentDate: null,
+      clearAppointmentDate: true,
+      appointmentSource: AppointmentSource.customer,
+      selectedZip5s: const [],
+      searchQuery: '',
+      searchResults: const [],
+      searchLoading: false,
+      searchFailed: false,
+      receivingDistributorCode: null,
+      clearReceivingDistributorCode: true,
+    );
+  }
 
   ManualCardField? _fieldForReason(
     ManualCustodyValidationReason reason,
@@ -664,6 +860,10 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
       ManualCardField.sorDate,
     ManualCustodyValidationReason.missingRunnerCode =>
       ManualCardField.runnerCode,
+    ManualCustodyValidationReason.missingReceivingCode ||
+    ManualCustodyValidationReason.invalidReceivingCode ||
+    ManualCustodyValidationReason.ownReceivingCode =>
+      ManualCardField.receivingCode,
     ManualCustodyValidationReason.missingAppointmentDate =>
       ManualCardField.appointmentDate,
     ManualCustodyValidationReason.emptyLookupName ||
@@ -672,18 +872,27 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
     ManualCustodyValidationReason.tooManyZipCodes => null,
   };
 
+  /// OUT and RESTORE submit the selected search chips as one batch; manual IN
+  /// keeps using the single ZIP5 form input.
+  String _zip5InputForAction() {
+    if (!state.isAddToCustody) return state.selectedZip5s.join('\n');
+    return state.zip5Input;
+  }
+
   Future<void> review({required String runnerCode}) async {
     if (!state.canReview) return;
     if (state.isAddToCustody) {
       await save(runnerCode: runnerCode);
       return;
     }
-    final issue = validateManualCustodyZipListInput(state.zip5Input);
+    final input = _zip5InputForAction();
+    final issue = validateManualCustodyZipListInput(input);
     if (issue != null) {
       emit(
         state.copyWith(
           status: ManualCustodyStatus.validationError,
           validationReason: issue,
+          fieldErrors: const {},
           clearPreview: true,
         ),
       );
@@ -692,8 +901,12 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
     await _run(
       () => _repository.preview(
         action: state.action,
-        zip5Input: state.zip5Input,
+        zip5Input: input,
         custodyStart: state.custodyStart,
+        runnerCode: state.isOut ? runnerCode : null,
+        receivingDistributorCode: state.isOut
+            ? state.receivingDistributorCode
+            : null,
       ),
       previewed: true,
     );
@@ -701,25 +914,44 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
 
   Future<void> apply({required String runnerCode}) async {
     if (!state.canApply) return;
-    final issue = validateManualCustodyZipListInput(state.zip5Input);
+    final input = _zip5InputForAction();
+    final issue = validateManualCustodyZipListInput(input);
     if (issue != null) {
       emit(
         state.copyWith(
           status: ManualCustodyStatus.validationError,
           validationReason: issue,
+          fieldErrors: const {},
           clearPreview: true,
         ),
       );
       return;
     }
+    final expectedEligibleZip5s = _expectedPreviewEligibleZip5s();
+    _cancelSearch();
     await _run(
       () => _repository.apply(
         action: state.action,
-        zip5Input: state.zip5Input,
+        zip5Input: input,
         custodyStart: state.custodyStart,
+        runnerCode: state.isOut ? runnerCode : null,
+        receivingDistributorCode: state.isOut
+            ? state.receivingDistributorCode
+            : null,
+        expectedEligibleZip5s: expectedEligibleZip5s,
       ),
       previewed: false,
     );
+  }
+
+  List<String>? _expectedPreviewEligibleZip5s() {
+    final preview = state.preview;
+    if (preview == null) return null;
+    return [
+      for (final item in preview.items)
+        if (item.status.isEligible && item.normalizedZip5 != null)
+          item.normalizedZip5!,
+    ];
   }
 
   ManualCardInput? _cardInput(String runnerCode) {
@@ -783,20 +1015,18 @@ class ManualCustodyCubit extends Cubit<ManualCustodyState> {
           ),
         );
       } else {
-        emit(
-          state.copyWith(
-            status: ManualCustodyStatus.success,
-            result: outcome as ManualCustodyResult,
-            clearPreview: true,
-          ),
-        );
+        emit(_successResetState(outcome as ManualCustodyResult));
       }
     } on ManualCustodyValidationException catch (error) {
       if (isClosed) return;
+      final mappedField = _fieldForReason(error.reason);
       emit(
         state.copyWith(
           status: ManualCustodyStatus.validationError,
           validationReason: error.reason,
+          fieldErrors: mappedField == null
+              ? const {}
+              : {mappedField: error.reason},
           clearPreview: true,
         ),
       );

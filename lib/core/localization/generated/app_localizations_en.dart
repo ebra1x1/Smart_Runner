@@ -884,6 +884,72 @@ class AppLocalizationsEn extends AppLocalizations {
       'Configure the distributor code in Settings before adding a card manually.';
 
   @override
+  String get manualCustodyMissingRunnerCodeOut =>
+      'Configure the distributor code in Settings before removing a card locally.';
+
+  @override
+  String get manualCustodyReceivingCodeLabel => 'Receiving distributor code';
+
+  @override
+  String get manualCustodyReceivingCodeHint => 'Choose from X01 to X66';
+
+  @override
+  String get manualCustodyMissingReceivingCode =>
+      'Select the receiving distributor code.';
+
+  @override
+  String get manualCustodyInvalidReceivingCode =>
+      'Receiving code must be from X01 to X66.';
+
+  @override
+  String get manualCustodyOwnReceivingCode =>
+      'You cannot transfer to your own distributor code.';
+
+  @override
+  String get manualCustodyOutSearchLabel => 'Search cards in custody';
+
+  @override
+  String get manualCustodyOutSearchHint => 'Type a ZIP5 or part of it';
+
+  @override
+  String get manualCustodyOutSearchEmpty =>
+      'No cards in active custody match this search.';
+
+  @override
+  String get manualCustodyRestoreSearchLabel => 'Search removed cards';
+
+  @override
+  String get manualCustodyRestoreSearchHint => 'Type a ZIP5 or part of it';
+
+  @override
+  String get manualCustodyRestoreSearchEmpty =>
+      'No removed cards match this search.';
+
+  @override
+  String get manualCustodyOutSearchFailed =>
+      'Could not search cards. Try again.';
+
+  @override
+  String get manualCustodyOutSearchRetry => 'Retry';
+
+  @override
+  String manualCustodyOutSelectedTitle(int count) {
+    return 'Selected cards: $count';
+  }
+
+  @override
+  String get manualCustodyRemoveSelectedZip => 'Remove selected card';
+
+  @override
+  String get manualCustodyOutSelectionLimitReached =>
+      'You can select up to 500 cards. Remove a selected card before adding another.';
+
+  @override
+  String manualCustodyReceivingCodeValue(String code) {
+    return 'Receiving distributor code: $code';
+  }
+
+  @override
   String get manualCustodyUnderDeliveryLocal => 'Under delivery (local)';
 
   @override
@@ -913,6 +979,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String manualCustodyConfirmMessage(int count) {
     return 'This changes local custody for $count card(s). It does not complete any official company or bank operation.';
+  }
+
+  @override
+  String manualCustodyConfirmOutMessage(int count, String code) {
+    return 'This removes local custody for $count card(s) and records receiving distributor $code locally. It does not complete an official company or bank transfer.';
   }
 
   @override

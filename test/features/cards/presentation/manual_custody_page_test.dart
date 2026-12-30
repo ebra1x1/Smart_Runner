@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smart_runner/app/router/app_router.dart';
@@ -7,7 +8,10 @@ import 'package:smart_runner/app/router/route_names.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations_ar.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations_en.dart';
+import 'package:smart_runner/core/settings/distributor_codes.dart';
 import 'package:smart_runner/features/cards/domain/entities/manual_custody.dart';
+import 'package:smart_runner/features/cards/domain/usecases/parse_manual_custody_input.dart';
+import 'package:smart_runner/features/cards/presentation/cubit/manual_custody_cubit.dart';
 import 'package:smart_runner/features/cards/presentation/pages/manual_custody_page.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_state.dart';
@@ -80,6 +84,52 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openOut(
+    WidgetTester tester,
+    FakeManualCustodyRepository repo, {
+    AppPreferencesCubit? preferences,
+  }) async {
+    await openPage(
+      tester,
+      repo,
+      preferences: preferences ?? configuredPreferences(),
+    );
+    await tester.tap(find.text(en.manualCustodyActionOut));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> searchOut(WidgetTester tester, String query) async {
+    final field = find.byKey(const Key('manualCustodyOutSearchField'));
+    await scrollTo(tester, field);
+    await tester.enterText(field, query);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openRestore(
+    WidgetTester tester,
+    FakeManualCustodyRepository repo, {
+    AppPreferencesCubit? preferences,
+  }) async {
+    await openPage(
+      tester,
+      repo,
+      preferences: preferences ?? configuredPreferences(),
+    );
+    await tester.tap(find.text(en.manualCustodyActionRestore));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> searchRestore(WidgetTester tester, String query) async {
+    final field = find.byKey(const Key('manualCustodyRestoreSearchField'));
+    await scrollTo(tester, field);
+    await tester.enterText(field, query);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
   }
 
@@ -869,5 +919,403 @@ void main() {
       TextDirection.rtl,
     );
     expect(repo.applyCallCount, 0);
+  });
+
+  testWidgets(
+    'OUT shows the local-only notice and blocks when runner code is missing',
+    (tester) async {
+      final repo = FakeManualCustodyRepository();
+      await openPage(tester, repo, preferences: AppPreferencesCubit());
+      await tester.tap(find.text(en.manualCustodyActionOut));
+      await tester.pumpAndSettle();
+
+      expect(find.text(en.manualCustodyLocalOnly), findsOneWidget);
+      expect(find.text(en.manualCustodyMissingRunnerCodeOut), findsOneWidget);
+      expect(find.text(en.manualCustodyReceivingCodeLabel), findsOneWidget);
+
+      final searchField = find.byKey(const Key('manualCustodyOutSearchField'));
+      expect(tester.widget<TextField>(searchField).enabled, isFalse);
+      final reviewButton = find.byKey(
+        const Key('manualCustodyOutReviewButton'),
+      );
+      expect(tester.widget<FilledButton>(reviewButton).onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'OUT search shows results, adds/removes removable chips, and handles empty/error/retry',
+    (tester) async {
+      final repo = FakeManualCustodyRepository(
+        outSearchResults: const [
+          ManualCustodyCardOption(zip5: 'AA111', customerName: 'Customer One'),
+        ],
+      );
+      await openOut(tester, repo);
+
+      await searchOut(tester, 'aa');
+      expect(repo.lastOutSearchQuery, 'aa');
+      expect(find.text('AA111'), findsOneWidget);
+      expect(find.text('Customer One'), findsOneWidget);
+
+      await tester.tap(find.text('AA111'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('manualCustodyOutChip_AA111')),
+        findsOneWidget,
+      );
+      expect(find.text(en.manualCustodyOutSelectedTitle(1)), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ListTile),
+          matching: find.text('AA111'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('manualCustodyOutChip_AA111')),
+        findsOneWidget,
+      );
+      expect(find.text(en.manualCustodyOutSelectedTitle(1)), findsOneWidget);
+
+      await tester.tap(find.byTooltip(en.manualCustodyRemoveSelectedZip));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('manualCustodyOutChip_AA111')),
+        findsNothing,
+      );
+
+      repo.outSearchResults = const [];
+      await searchOut(tester, 'ZZ');
+      expect(find.text(en.manualCustodyOutSearchEmpty), findsOneWidget);
+
+      repo.outSearchError = StateError('db down');
+      await searchOut(tester, 'ERR');
+      expect(find.text(en.manualCustodyOutSearchFailed), findsOneWidget);
+      expect(find.textContaining('db down'), findsNothing);
+
+      repo
+        ..outSearchError = null
+        ..outSearchResults = const [
+          ManualCustodyCardOption(zip5: 'BB222', customerName: 'Customer Two'),
+        ];
+      await tester.tap(find.text(en.manualCustodyOutSearchRetry));
+      await tester.pumpAndSettle();
+      expect(find.text('BB222'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'OUT shows only the searchable field with no standalone paste input',
+    (tester) async {
+      final repo = FakeManualCustodyRepository();
+      await openOut(tester, repo);
+
+      expect(
+        find.byKey(const Key('manualCustodyOutSearchField')),
+        findsOneWidget,
+      );
+      expect(find.byType(TextField), findsOneWidget);
+      expect(
+        find.widgetWithText(TextField, en.manualCustodyZipLabel),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'OUT reviews selected searchable chips then confirms a local-only apply',
+    (tester) async {
+      final repo = FakeManualCustodyRepository(
+        outSearchResults: const [
+          ManualCustodyCardOption(zip5: 'AA111', customerName: 'Customer One'),
+        ],
+        previewResult: const ManualCustodyPreview(
+          action: ManualCustodyAction.removeFromCustody,
+          receivingDistributorCode: 'X01',
+          items: [
+            ManualCustodyItem(
+              rawZip5: 'AA111',
+              normalizedZip5: 'AA111',
+              status: ManualCustodyItemStatus.removed,
+            ),
+          ],
+        ),
+      );
+      await openOut(tester, repo);
+
+      await selectDropdownValue(
+        tester,
+        label: en.manualCustodyReceivingCodeLabel,
+        option: 'X01',
+      );
+      await searchOut(tester, 'AA');
+      await tester.tap(find.text('AA111'));
+      await tester.pumpAndSettle();
+
+      final reviewButton = find.byKey(
+        const Key('manualCustodyOutReviewButton'),
+      );
+      await scrollTo(tester, reviewButton);
+      await tester.tap(reviewButton);
+      await tester.pumpAndSettle();
+
+      expect(repo.lastPreviewAction, ManualCustodyAction.removeFromCustody);
+      expect(repo.lastPreviewInput, 'AA111');
+      expect(repo.lastPreviewRunnerCode, 'X25');
+      expect(repo.lastPreviewReceivingCode, 'X01');
+      await scrollTo(
+        tester,
+        find.text(en.manualCustodyReceivingCodeValue('X01')),
+      );
+      expect(find.text(en.manualCustodyEligibleCount(1)), findsOneWidget);
+      expect(
+        find.text(en.manualCustodyReceivingCodeValue('X01')),
+        findsOneWidget,
+      );
+
+      final applyButton = find.widgetWithText(
+        FilledButton,
+        en.manualCustodyApply,
+      );
+      await scrollTo(tester, applyButton);
+      await tester.tap(applyButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(en.manualCustodyConfirmOutMessage(1, 'X01')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(en.manualCustodyApply),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(repo.lastApplyAction, ManualCustodyAction.removeFromCustody);
+      expect(repo.lastApplyInput, 'AA111');
+      expect(repo.lastApplyRunnerCode, 'X25');
+      expect(repo.lastApplyReceivingCode, 'X01');
+      await scrollTo(tester, find.text(en.manualCustodyResultTitle));
+      expect(find.text(en.manualCustodyResultTitle), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('manualCustodyOutChip_AA111')),
+        findsNothing,
+      );
+      final searchField = find.byKey(const Key('manualCustodyOutSearchField'));
+      await scrollTo(tester, searchField);
+      expect(tester.widget<TextField>(searchField).controller!.text, isEmpty);
+    },
+  );
+
+  testWidgets('OUT receiving dropdown omits the distributor own code', (
+    tester,
+  ) async {
+    final preferences = AppPreferencesCubit();
+    await preferences.setDistributorCode('X01');
+    final repo = FakeManualCustodyRepository();
+    await openOut(tester, repo, preferences: preferences);
+
+    final dropdown = tester.widget<DropdownButton<String>>(
+      find.byType(DropdownButton<String>),
+    );
+    final values = dropdown.items!.map((item) => item.value).toList();
+    expect(values, isNot(contains('X01')));
+    expect(values.length, distributorCodes.length - 1);
+    expect(values, containsAll(['X02', 'X66']));
+  });
+
+  testWidgets('OUT rejects the distributor own receiving code inline', (
+    tester,
+  ) async {
+    final preferences = AppPreferencesCubit();
+    await preferences.setDistributorCode('X01');
+    final repo = FakeManualCustodyRepository(
+      outSearchResults: const [ManualCustodyCardOption(zip5: 'AA111')],
+      previewError: const ManualCustodyValidationException(
+        ManualCustodyValidationReason.ownReceivingCode,
+      ),
+    );
+    await openOut(tester, repo, preferences: preferences);
+    await selectDropdownValue(
+      tester,
+      label: en.manualCustodyReceivingCodeLabel,
+      option: 'X02',
+    );
+    await searchOut(tester, 'AA');
+    await tester.tap(find.text('AA111'));
+    await tester.pumpAndSettle();
+
+    final reviewButton = find.byKey(const Key('manualCustodyOutReviewButton'));
+    await scrollTo(tester, reviewButton);
+    await tester.tap(reviewButton);
+    await tester.pumpAndSettle();
+
+    await scrollTo(tester, find.text(en.manualCustodyOwnReceivingCode));
+    expect(find.text(en.manualCustodyOwnReceivingCode), findsOneWidget);
+    expect(repo.applyCallCount, 0);
+  });
+
+  testWidgets('OUT reports when the 500-card selection limit is reached', (
+    tester,
+  ) async {
+    final repo = FakeManualCustodyRepository();
+    await openOut(tester, repo);
+    final searchField = find.byKey(const Key('manualCustodyOutSearchField'));
+    final cubit = BlocProvider.of<ManualCustodyCubit>(
+      tester.element(searchField),
+    );
+
+    for (var i = 0; i < manualCustodyBulkZipMaxCodes; i++) {
+      cubit.addSelectedZip5('A${i.toString().padLeft(4, '0')}');
+    }
+    final selectedTitle = find.text(en.manualCustodyOutSelectedTitle(500));
+    await scrollTo(tester, selectedTitle);
+    await tester.pump();
+    expect(selectedTitle, findsOneWidget);
+
+    cubit.addSelectedZip5('ZZZZZ');
+    await tester.pump();
+    await scrollTo(tester, find.text(en.manualCustodyOutSelectionLimitReached));
+    expect(find.text(en.manualCustodyOutSelectionLimitReached), findsOneWidget);
+    expect(find.text(en.manualCustodyOutSelectedTitle(500)), findsOneWidget);
+  });
+
+  testWidgets(
+    'RESTORE uses the searchable field instead of a standalone text input',
+    (tester) async {
+      final repo = FakeManualCustodyRepository();
+      await openRestore(tester, repo);
+
+      expect(
+        find.byKey(const Key('manualCustodyRestoreSearchField')),
+        findsOneWidget,
+      );
+      expect(find.text(en.manualCustodyRestoreSearchLabel), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(
+        find.widgetWithText(TextField, en.manualCustodyZipLabel),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'RESTORE searches, selects a removed card, and confirms local restore',
+    (tester) async {
+      final repo = FakeManualCustodyRepository(
+        restoreSearchResults: const [
+          ManualCustodyCardOption(
+            zip5: 'BA222',
+            customerName: 'Removed Customer',
+          ),
+        ],
+        previewResult: const ManualCustodyPreview(
+          action: ManualCustodyAction.restoreRemoved,
+          items: [
+            ManualCustodyItem(
+              rawZip5: 'BA222',
+              normalizedZip5: 'BA222',
+              status: ManualCustodyItemStatus.restored,
+            ),
+          ],
+        ),
+      );
+      await openRestore(tester, repo);
+
+      await searchRestore(tester, 'ba');
+      expect(repo.lastRestoreSearchQuery, 'ba');
+      expect(repo.lastRestoreSearchLimit, manualCustodyOutSearchLimit);
+      expect(find.text('BA222'), findsOneWidget);
+      expect(find.text('Removed Customer'), findsOneWidget);
+
+      await tester.tap(find.text('BA222'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('manualCustodyRestoreChip_BA222')),
+        findsOneWidget,
+      );
+      expect(find.text(en.manualCustodyOutSelectedTitle(1)), findsOneWidget);
+
+      final reviewButton = find.byKey(
+        const Key('manualCustodyRestoreReviewButton'),
+      );
+      await scrollTo(tester, reviewButton);
+      await tester.tap(reviewButton);
+      await tester.pumpAndSettle();
+
+      expect(repo.lastPreviewAction, ManualCustodyAction.restoreRemoved);
+      expect(repo.lastPreviewInput, 'BA222');
+      expect(repo.lastPreviewRunnerCode, isNull);
+      await scrollTo(tester, find.text(en.manualCustodyEligibleCount(1)));
+      expect(find.text(en.manualCustodyEligibleCount(1)), findsOneWidget);
+
+      final applyButton = find.widgetWithText(
+        FilledButton,
+        en.manualCustodyApply,
+      );
+      await scrollTo(tester, applyButton);
+      await tester.tap(applyButton);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(en.manualCustodyApply),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(repo.lastApplyAction, ManualCustodyAction.restoreRemoved);
+      expect(repo.lastApplyInput, 'BA222');
+      await scrollTo(tester, find.text(en.manualCustodyResultTitle));
+      expect(find.text(en.manualCustodyResultTitle), findsOneWidget);
+      final searchField = find.byKey(
+        const Key('manualCustodyRestoreSearchField'),
+      );
+      await scrollTo(tester, searchField);
+      expect(tester.widget<TextField>(searchField).controller!.text, isEmpty);
+      expect(
+        find.byKey(const ValueKey('manualCustodyRestoreChip_BA222')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets('RESTORE renders in Arabic RTL', (tester) async {
+    final preferences = AppPreferencesCubit()..setLanguage(AppLanguage.arabic);
+    await preferences.setDistributorCode('X25');
+    final repo = FakeManualCustodyRepository();
+    await openPage(tester, repo, preferences: preferences);
+    await tester.tap(find.text(ar.manualCustodyActionRestore));
+    await tester.pumpAndSettle();
+
+    expect(find.text(ar.manualCustodyRestoreSearchLabel), findsOneWidget);
+    expect(
+      find.byKey(const Key('manualCustodyRestoreSearchField')),
+      findsOneWidget,
+    );
+    expect(
+      Directionality.of(tester.element(find.byType(ManualCustodyPage))),
+      TextDirection.rtl,
+    );
+  });
+
+  testWidgets('OUT renders in Arabic RTL', (tester) async {
+    final preferences = AppPreferencesCubit()..setLanguage(AppLanguage.arabic);
+    await preferences.setDistributorCode('X25');
+    final repo = FakeManualCustodyRepository();
+    await openPage(tester, repo, preferences: preferences);
+    await tester.tap(find.text(ar.manualCustodyActionOut));
+    await tester.pumpAndSettle();
+
+    expect(find.text(ar.manualCustodyLocalOnly), findsOneWidget);
+    expect(find.text(ar.manualCustodyReceivingCodeLabel), findsOneWidget);
+    expect(find.text(ar.manualCustodyOutSearchLabel), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.byType(ManualCustodyPage))),
+      TextDirection.rtl,
+    );
   });
 }
