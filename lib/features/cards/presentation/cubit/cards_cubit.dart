@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
+import 'package:smart_runner/features/cards/domain/entities/cards_bank_options.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_counts.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_query.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
 import 'package:smart_runner/features/cards/domain/usecases/watch_cards.dart';
+import 'package:smart_runner/features/cards/domain/usecases/watch_cards_bank_options.dart';
 import 'package:smart_runner/features/cards/domain/usecases/watch_cards_counts.dart';
 import 'package:smart_runner/features/cards/presentation/cubit/cards_state.dart';
 
@@ -19,9 +21,11 @@ class CardsCubit extends Cubit<CardsState> {
   CardsCubit({
     required WatchCards watchCards,
     required WatchCardsCounts watchCounts,
+    required WatchCardsBankOptions watchBankOptions,
     Duration searchDebounce = const Duration(milliseconds: 300),
   }) : _watchCards = watchCards,
        _watchCounts = watchCounts,
+       _watchBankOptions = watchBankOptions,
        _searchDebounce = searchDebounce,
        super(const CardsState());
 
@@ -31,21 +35,29 @@ class CardsCubit extends Cubit<CardsState> {
   }) => CardsCubit(
     watchCards: WatchCards(repository),
     watchCounts: WatchCardsCounts(repository),
+    watchBankOptions: WatchCardsBankOptions(repository),
     searchDebounce: searchDebounce,
   );
 
   final WatchCards _watchCards;
   final WatchCardsCounts _watchCounts;
+  final WatchCardsBankOptions _watchBankOptions;
   final Duration _searchDebounce;
 
   StreamSubscription<List<CardSummary>>? _cardsSub;
   StreamSubscription<CardsCounts>? _countsSub;
+  StreamSubscription<CardsBankOptions>? _bankOptionsSub;
   Timer? _debounce;
 
   void start() {
     _countsSub ??= _watchCounts().listen(
       (counts) => emit(state.copyWith(counts: counts)),
       // A failed summary must not break the list; the list reports its own errors.
+      onError: (Object _, StackTrace __) {},
+    );
+    _bankOptionsSub ??= _watchBankOptions().listen(
+      (bankOptions) => emit(state.copyWith(bankOptions: bankOptions)),
+      // Chip options failing must not break the list itself.
       onError: (Object _, StackTrace __) {},
     );
     _subscribeCards();
@@ -95,7 +107,30 @@ class CardsCubit extends Cubit<CardsState> {
     ),
   );
 
-  /// Clears the search text and every filter.
+  void setBankFilter(CardsBankFilter? filter) => _applyQuery(
+    state.query.copyWith(
+      bankFilter: filter,
+      clearBankFilter: filter == null,
+      limit: CardsQuery.defaultLimit,
+    ),
+  );
+
+  /// Selecting the active bank chip again clears it to All.
+  void toggleBankFilter(CardsBankFilter filter) {
+    final current = state.query.bankFilter;
+    setBankFilter(current == filter ? null : filter);
+  }
+
+  void toggleNewestSort() => _applyQuery(
+    state.query.copyWith(
+      sortOrder: state.query.sortOrder == CardsSortOrder.newest
+          ? CardsSortOrder.zip5
+          : CardsSortOrder.newest,
+      limit: CardsQuery.defaultLimit,
+    ),
+  );
+
+  /// Clears the search text and every filter, including bank and sort.
   void resetFilters() {
     _debounce?.cancel();
     _applyQuery(const CardsQuery());
@@ -154,6 +189,7 @@ class CardsCubit extends Cubit<CardsState> {
     _debounce?.cancel();
     await _cardsSub?.cancel();
     await _countsSub?.cancel();
+    await _bankOptionsSub?.cancel();
     return super.close();
   }
 }

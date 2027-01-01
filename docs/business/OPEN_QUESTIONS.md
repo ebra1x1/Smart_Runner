@@ -75,10 +75,10 @@ Labels: see [BUSINESS_OVERVIEW.md](BUSINESS_OVERVIEW.md#0-labelling-convention).
 | OQ-058 | The fixed list of return reasons. | OPEN | The distributor chooses from a list; the owner will supply it. | Partly (return flow, Closing page) |
 | OQ-059 | Can a bank-branch assignment be undone for a card (and who sees the difference in lists and alerts)? | OPEN | — | No |
 | OQ-060 | Productivity statistics: how many months of history; per-bank view filters; are returned cards counted at closing (assumed yes)? | PARTIALLY RESOLVED (R5) | Counted on the closing day; resets daily; history kept for months; per-bank delivered and returned counts; stored separately, never deleted. Remaining: history length, filters. | No |
-| OQ-061 | `ISSUETXT` holds bank name and card type together (e.g. "Bank, Debit"). Is there a reliable separator or a separate bank column, so the Cards screen can filter by bank and by card type separately? | OPEN | — | No (search covers the text) |
+| OQ-061 | `ISSUETXT` holds bank name and card type together (e.g. "Bank, Debit"). Is there a reliable separator or a separate bank column, so the Cards screen can filter by bank and by card type separately? | PARTIALLY RESOLVED | Cards list bank filter only: bank is `bankName` when set; otherwise the leading word(s) of `ISSUETXT` matching a bank-list name exactly (case-insensitive, followed by a space, `@` or end of text); otherwise Unspecified. No fuzzy matching; derived at query time, no schema change. Card type is still not split from `ISSUETXT`. | No (bank filter implemented; card type filter remains open) |
 | OQ-062 | Which custody statuses belong on the Cards screen once delivered / returned / removed cards exist? Delivered cards stay visible until closed and the voucher is handed over (R4, R5). | RESOLVED (R6) | "Not in latest file" feature removed per R6 rule 2. | No |
 | OQ-063 | How should `SorResult` be presented to the distributor, given C-02 (status vs date-time)? | OPEN | Shown as a raw imported value. | No |
-| OQ-064 | Imported `ISSUETXT` holds bank name and card type together: how to split it (link to OQ-061). | OPEN | — | No |
+| OQ-064 | Imported `ISSUETXT` holds bank name and card type together: how to split it (link to OQ-061). | PARTIALLY RESOLVED | Bank only is derived for the Cards list using the rule in OQ-061 and `docs/CARDS_FEATURE.md`; card type is still not split. | No |
 | OQ-065 | Without `Receiving`, a manual card has no bank period (`Final` − `Receiving`): how longer custody limits are set (link to OQ-054). | OPEN | — | No |
 
 

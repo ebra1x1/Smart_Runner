@@ -105,6 +105,8 @@
   "importUnchangedCards": "كروت دون تغيير",
   "cardsSearchHint": "ابحث بالكود أو الاسم أو البنك",
   "cardsSummaryInCustody": "في العهدة",
+  "cardsSortNewest": "الأحدث",
+  "cardsBankUnspecified": "غير محدد",
   "filterAll": "الكل",
   "custodyInCustody": "في العهدة",
   "custodyRemoved": "تمت إزالته",

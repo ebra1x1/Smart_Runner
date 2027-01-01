@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_details.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
+import 'package:smart_runner/features/cards/domain/entities/cards_bank_options.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_counts.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_query.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
@@ -24,6 +25,9 @@ class _ControlledRepository implements CardsRepository {
 
   @override
   Stream<CardsCounts> watchCounts() => const Stream.empty();
+
+  @override
+  Stream<CardsBankOptions> watchBankOptions() => const Stream.empty();
 
   @override
   Stream<CardDetails?> watchCardDetails(int cardId) => const Stream.empty();
@@ -145,6 +149,79 @@ void main() {
     expect(cubit.state.query.followUpFilter, CardFollowUpFilter.all);
   });
 
+  test('bank filter and newest sort are toggled and reset together', () async {
+    final repo = FakeCardsRepository(
+      cards: [
+        buildSummary(id: 1),
+        buildSummary(id: 2, zip5: 'ZZ99Z'),
+      ],
+      cardBanks: {1: 'BM', 2: null},
+      custodyStarts: {1: DateTime(2026, 12, 1), 2: null},
+    );
+    final cubit = build(repo)..start();
+    await pumpEventQueue();
+
+    cubit.toggleBankFilter(const CardsBankFilter.bank('BM'));
+    await pumpEventQueue();
+    expect(cubit.state.query.bankFilter, const CardsBankFilter.bank('BM'));
+    expect(cubit.state.cards.single.id, 1);
+
+    cubit.toggleBankFilter(const CardsBankFilter.unspecified());
+    await pumpEventQueue();
+    expect(cubit.state.query.bankFilter, const CardsBankFilter.unspecified());
+    expect(cubit.state.cards.single.id, 2);
+
+    cubit.toggleNewestSort();
+    await pumpEventQueue();
+    expect(cubit.state.query.sortOrder, CardsSortOrder.newest);
+    expect(cubit.state.query.bankFilter, const CardsBankFilter.unspecified());
+
+    cubit.toggleNewestSort();
+    await pumpEventQueue();
+    expect(cubit.state.query.sortOrder, CardsSortOrder.zip5);
+
+    cubit.toggleBankFilter(const CardsBankFilter.bank('BM'));
+    await pumpEventQueue();
+    expect(cubit.state.query.bankFilter, const CardsBankFilter.bank('BM'));
+    cubit.toggleBankFilter(const CardsBankFilter.bank('BM'));
+    await pumpEventQueue();
+    expect(cubit.state.query.bankFilter, isNull);
+  });
+
+  test(
+    'loadMore pages past 50 while bank filter and newest sort are active',
+    () async {
+      final repo = FakeCardsRepository(
+        cards: [
+          for (var i = 1; i <= 60; i++)
+            buildSummary(id: i, zip5: 'Z${i.toString().padLeft(4, '0')}'),
+        ],
+        cardBanks: {for (var i = 1; i <= 60; i++) i: 'BM'},
+        custodyStarts: {
+          for (var i = 1; i <= 60; i++)
+            i: DateTime(2026, 12, 1).add(Duration(days: i)),
+        },
+      );
+      final cubit = build(repo)..start();
+      await pumpEventQueue();
+      expect(cubit.state.cards, hasLength(50));
+
+      cubit
+        ..toggleNewestSort()
+        ..toggleBankFilter(const CardsBankFilter.bank('BM'));
+      await pumpEventQueue();
+      expect(cubit.state.cards, hasLength(50));
+      expect(cubit.state.cards.first.id, 60);
+      expect(cubit.state.hasMore, isTrue);
+
+      cubit.loadMore();
+      await pumpEventQueue();
+      expect(cubit.state.cards, hasLength(60));
+      expect(cubit.state.cards.last.id, 1);
+      expect(cubit.state.hasMore, isFalse);
+    },
+  );
+
   test(
     'resetFilters clears search and filters and cancels pending search',
     () async {
@@ -155,10 +232,14 @@ void main() {
       cubit
         ..setCustodyFilter(CustodyFilter.inCustody)
         ..setSearchText('zzz')
+        ..toggleNewestSort()
+        ..setBankFilter(const CardsBankFilter.bank('BM'))
         ..resetFilters();
       await _settle();
 
       expect(cubit.state.query, const CardsQuery());
+      expect(cubit.state.query.sortOrder, CardsSortOrder.zip5);
+      expect(cubit.state.query.bankFilter, isNull);
     },
   );
 

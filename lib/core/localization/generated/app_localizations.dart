@@ -683,6 +683,18 @@ abstract class AppLocalizations {
   /// **'In custody'**
   String get cardsSummaryInCustody;
 
+  /// No description provided for @cardsSortNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest'**
+  String get cardsSortNewest;
+
+  /// No description provided for @cardsBankUnspecified.
+  ///
+  /// In en, this message translates to:
+  /// **'Unspecified'**
+  String get cardsBankUnspecified;
+
   /// No description provided for @filterAll.
   ///
   /// In en, this message translates to:

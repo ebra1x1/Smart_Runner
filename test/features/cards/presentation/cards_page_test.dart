@@ -7,6 +7,7 @@ import 'package:smart_runner/core/domain/follow_up_time.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations_ar.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations_en.dart';
+import 'package:smart_runner/features/cards/domain/entities/cards_bank_options.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_query.dart';
 import 'package:smart_runner/features/cards/presentation/pages/card_details_page.dart';
 import 'package:smart_runner/features/cards/presentation/widgets/card_list_item.dart';
@@ -127,23 +128,138 @@ void main() {
     expect(find.text('Ahmed Ali'), findsNothing);
   });
 
-  testWidgets('filter chips narrow the list and reset restores it', (
+  FakeCardsRepository bankedCards() => FakeCardsRepository(
+    cards: [
+      buildSummary(id: 1, zip5: 'AA111', customerName: 'Ahmed Ali'),
+      buildSummary(id: 2, zip5: 'BB222', customerName: 'Mona Samir'),
+      buildSummary(id: 3, zip5: 'CC333', customerName: 'Karim Adel'),
+    ],
+    bankOptions: const CardsBankOptions(
+      banks: ['BM', 'CIB'],
+      hasUnspecified: true,
+    ),
+    cardBanks: const <int, String?>{1: 'BM', 2: 'CIB', 3: null},
+    custodyStarts: {1: DateTime(2026, 12, 1), 2: DateTime(2026, 12, 3)},
+  );
+
+  testWidgets(
+    'bank chips and newest sort filter the list and reset clears all',
+    (tester) async {
+      final repo = bankedCards();
+      await openCards(tester, repo);
+
+      expect(
+        find.widgetWithText(ChoiceChip, en.custodyInCustody),
+        findsNothing,
+      );
+      expect(find.text(en.cardsSummaryInCustody), findsOneWidget);
+      expect(
+        find.widgetWithText(FilterChip, en.cardsSortNewest),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(ChoiceChip, en.filterAll), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'BM'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'CIB'), findsOneWidget);
+      expect(
+        find.widgetWithText(ChoiceChip, en.cardsBankUnspecified),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.widgetWithText(FilterChip, en.cardsSortNewest));
+      await tester.pumpAndSettle();
+      expect(repo.queries.last.sortOrder, CardsSortOrder.newest);
+      expect(
+        tester.widget<CardListItem>(find.byType(CardListItem).first).card.id,
+        2,
+      );
+
+      final bmChip = find.widgetWithText(ChoiceChip, 'BM');
+      await tester.ensureVisible(bmChip);
+      await tester.tap(bmChip);
+      await tester.pumpAndSettle();
+      expect(repo.queries.last.bankFilter, const CardsBankFilter.bank('BM'));
+      expect(find.text('Ahmed Ali'), findsOneWidget);
+      expect(find.text('Mona Samir'), findsNothing);
+      expect(find.widgetWithText(ChoiceChip, 'CIB'), findsOneWidget);
+
+      final resetAction = find.text(en.cardsResetFilters);
+      await tester.ensureVisible(resetAction);
+      await tester.tap(resetAction);
+      await tester.pumpAndSettle();
+      expect(repo.queries.last, const CardsQuery());
+      expect(repo.queries.last.bankFilter, isNull);
+      expect(repo.queries.last.sortOrder, CardsSortOrder.zip5);
+      expect(find.byType(CardListItem), findsNWidgets(3));
+    },
+  );
+
+  testWidgets('bank chip options do not depend on loaded rows or search', (
     tester,
   ) async {
-    final repo = twoCards();
+    final repo = FakeCardsRepository(
+      cards: [buildSummary(id: 1, customerName: 'Ahmed Ali')],
+      bankOptions: const CardsBankOptions(
+        banks: ['BM', 'CIB'],
+        hasUnspecified: true,
+      ),
+    );
     await openCards(tester, repo);
 
-    final custodyFilter = find.widgetWithText(ChoiceChip, en.custodyInCustody);
-    await tester.ensureVisible(custodyFilter);
-    await tester.tap(custodyFilter);
+    await tester.enterText(find.byType(TextField), 'nothing-matches');
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    expect(repo.queries.last.custodyFilter, CustodyFilter.inCustody);
-    expect(find.byType(CardListItem), findsNWidgets(2));
 
-    await tester.tap(find.text(en.cardsResetFilters));
+    expect(find.text(en.cardsNoResultsTitle), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'BM'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'CIB'), findsOneWidget);
+    expect(
+      find.widgetWithText(ChoiceChip, en.cardsBankUnspecified),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('scrolling past 50 loads the next page with bank and newest', (
+    tester,
+  ) async {
+    final repo = FakeCardsRepository(
+      cards: [
+        for (var i = 1; i <= 60; i++)
+          buildSummary(
+            id: i,
+            zip5: 'Z${i.toString().padLeft(4, '0')}',
+            customerName: 'Customer $i',
+          ),
+      ],
+      bankOptions: const CardsBankOptions(banks: ['BM']),
+      cardBanks: {for (var i = 1; i <= 60; i++) i: 'BM'},
+      custodyStarts: {
+        for (var i = 1; i <= 60; i++)
+          i: DateTime(2026, 12, 1).add(Duration(days: i)),
+      },
+    );
+    await openCards(tester, repo);
+
+    await tester.tap(find.widgetWithText(FilterChip, en.cardsSortNewest));
     await tester.pumpAndSettle();
-    expect(repo.queries.last, const CardsQuery());
-    expect(find.byType(CardListItem), findsNWidgets(2));
+    final bmChip = find.widgetWithText(ChoiceChip, 'BM');
+    await tester.ensureVisible(bmChip);
+    await tester.tap(bmChip);
+    await tester.pumpAndSettle();
+    expect(repo.queries.last.limit, 50);
+    expect(
+      tester.widget<CardListItem>(find.byType(CardListItem).first).card.id,
+      60,
+    );
+
+    final scrollable = tester.state<ScrollableState>(
+      find.byType(Scrollable).first,
+    );
+    scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+
+    expect(repo.queries.last.limit, 100);
+    expect(repo.queries.last.bankFilter, const CardsBankFilter.bank('BM'));
+    expect(repo.queries.last.sortOrder, CardsSortOrder.newest);
   });
 
   testWidgets('shows follow-up badges and follow-up filters combine', (
@@ -265,7 +381,7 @@ void main() {
 
   testWidgets('Arabic renders RTL with Arabic labels', (tester) async {
     final preferences = AppPreferencesCubit()..setLanguage(AppLanguage.arabic);
-    await openCards(tester, twoCards(), preferences: preferences);
+    await openCards(tester, bankedCards(), preferences: preferences);
 
     final item = find.byType(CardListItem).first;
     expect(Directionality.of(tester.element(item)), TextDirection.rtl);
@@ -273,6 +389,12 @@ void main() {
     expect(find.text(ar.cardsManageCustody), findsOneWidget);
     expect(
       Directionality.of(tester.element(find.text(ar.cardsManageCustody))),
+      TextDirection.rtl,
+    );
+    expect(find.text(ar.cardsSortNewest), findsOneWidget);
+    expect(find.text(ar.cardsBankUnspecified), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.text(ar.cardsSortNewest))),
       TextDirection.rtl,
     );
   });
@@ -457,6 +579,10 @@ void main() {
           isUrgent: true,
         ),
       ],
+      bankOptions: const CardsBankOptions(
+        banks: ['Banque Misr', 'Very Long Bank Name For Layout Testing'],
+        hasUnspecified: true,
+      ),
     );
     await pumpApp(tester, cardsRepository: repo);
     await tester.tap(find.byIcon(Icons.credit_card_outlined));
@@ -464,6 +590,8 @@ void main() {
 
     expect(find.text(en.cardsSummaryInCustody), findsWidgets);
     expect(find.text(en.originManual), findsOneWidget);
+    expect(find.text(en.cardsSortNewest), findsOneWidget);
+    expect(find.text(en.cardsBankUnspecified), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -487,6 +615,10 @@ void main() {
           origin: CardOrigin.manual,
         ),
       ],
+      bankOptions: const CardsBankOptions(
+        banks: ['بنك مصر', 'Very Long Bank Name For Layout Testing'],
+        hasUnspecified: true,
+      ),
     );
     await pumpApp(tester, cardsRepository: repo, preferences: preferences);
     await tester.tap(find.byIcon(Icons.credit_card_outlined));
@@ -505,6 +637,8 @@ void main() {
       contains(const ui.FontFeature.tabularFigures()),
     );
     expect(find.text(ar.originManual), findsOneWidget);
+    expect(find.text(ar.cardsSortNewest), findsOneWidget);
+    expect(find.text(ar.cardsBankUnspecified), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

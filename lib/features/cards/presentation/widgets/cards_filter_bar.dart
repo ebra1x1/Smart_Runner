@@ -54,15 +54,14 @@ class CardsFilterBar extends StatelessWidget {
           p.query.custodyFilter != c.query.custodyFilter ||
           p.query.destination != c.query.destination ||
           p.query.followUpFilter != c.query.followUpFilter ||
-          p.query.hasActiveCriteria != c.query.hasActiveCriteria,
+          p.query.bankFilter != c.query.bankFilter ||
+          p.query.sortOrder != c.query.sortOrder ||
+          p.query.hasActiveReset != c.query.hasActiveReset ||
+          p.bankOptions != c.bankOptions,
       builder: (context, state) {
         final query = state.query;
-        Widget custodyChip(CustodyFilter filter, String label) => ChoiceChip(
-          visualDensity: VisualDensity.compact,
-          label: Text(label),
-          selected: query.custodyFilter == filter,
-          onSelected: (_) => cubit.setCustodyFilter(filter),
-        );
+        final bankOptions = state.bankOptions;
+        final selectedBank = query.bankFilter;
 
         return Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(
@@ -75,10 +74,42 @@ class CardsFilterBar extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                custodyChip(CustodyFilter.active, l10n.filterAll),
+                FilterChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(l10n.cardsSortNewest),
+                  selected: query.sortOrder == CardsSortOrder.newest,
+                  onSelected: (_) => cubit.toggleNewestSort(),
+                ),
                 const SizedBox(width: AppSpacing.xs),
-                custodyChip(CustodyFilter.inCustody, l10n.custodyInCustody),
-                if (query.hasActiveCriteria) ...[
+                ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(l10n.filterAll),
+                  selected: selectedBank == null,
+                  onSelected: (_) => cubit.setBankFilter(null),
+                ),
+                for (final bank in bankOptions.banks) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(bank),
+                    selected: selectedBank == CardsBankFilter.bank(bank),
+                    onSelected: (_) =>
+                        cubit.toggleBankFilter(CardsBankFilter.bank(bank)),
+                  ),
+                ],
+                if (bankOptions.hasUnspecified) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(l10n.cardsBankUnspecified),
+                    selected:
+                        selectedBank == const CardsBankFilter.unspecified(),
+                    onSelected: (_) => cubit.toggleBankFilter(
+                      const CardsBankFilter.unspecified(),
+                    ),
+                  ),
+                ],
+                if (query.hasActiveReset) ...[
                   const SizedBox(width: AppSpacing.xs),
                   TextButton(
                     onPressed: onReset,
@@ -188,7 +219,7 @@ void _showAdditionalFilters(BuildContext context, VoidCallback onReset) {
                       ),
                     ],
                   ),
-                  if (query.hasActiveCriteria)
+                  if (query.hasActiveReset)
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: TextButton.icon(

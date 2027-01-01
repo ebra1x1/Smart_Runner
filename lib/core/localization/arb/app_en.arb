@@ -108,6 +108,8 @@
   "importUnchangedCards": "Unchanged cards",
   "cardsSearchHint": "Search code, name or bank",
   "cardsSummaryInCustody": "In custody",
+  "cardsSortNewest": "Newest",
+  "cardsBankUnspecified": "Unspecified",
   "filterAll": "All",
   "custodyInCustody": "In custody",
   "custodyRemoved": "Removed",

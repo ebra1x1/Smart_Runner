@@ -7,6 +7,7 @@ import 'package:smart_runner/core/domain/follow_up_time.dart';
 import 'package:smart_runner/core/logging/app_logger.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_details.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
+import 'package:smart_runner/features/cards/domain/entities/cards_bank_options.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_counts.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_query.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
@@ -34,7 +35,12 @@ class DriftCardsRepository implements CardsRepository {
     final changes = _db
         .customSelect(
           'SELECT 1',
-          readsFrom: {_db.cards, _db.localAddresses, _db.followUps},
+          readsFrom: {
+            _db.cards,
+            _db.localAddresses,
+            _db.followUps,
+            _db.bankNameOptions,
+          },
         )
         .watch();
     return _logged(
@@ -43,14 +49,39 @@ class DriftCardsRepository implements CardsRepository {
     );
   }
 
+  @override
+  Stream<CardsBankOptions> watchBankOptions() {
+    final changes = _db
+        .customSelect('SELECT 1', readsFrom: {_db.cards, _db.bankNameOptions})
+        .watch();
+    return _logged(
+      changes.asyncMap((_) => _loadBankOptions()),
+      'Cards bank options query failed',
+    );
+  }
+
   Future<List<CardSummary>> _loadCards(CardsQuery query) async {
     final followUpCardIds = query.followUpFilter == CardFollowUpFilter.all
         ? const <int>{}
         : await _matchingFollowUpCardIds(query.followUpFilter);
+    final bankNames = await _loadBankNames();
+    final bankExpr = _derivedBankExpression(bankNames);
     final rows =
         await (_db.select(_db.cards)
-              ..where((c) => _matches(c, query, followUpCardIds))
-              ..orderBy([(c) => OrderingTerm.asc(c.normalizedZip5)])
+              ..where((c) => _matches(c, query, followUpCardIds, bankExpr))
+              ..orderBy(
+                query.sortOrder == CardsSortOrder.newest
+                    ? [
+                        (c) => OrderingTerm.asc(c.sorDate.isNull()),
+                        (c) => OrderingTerm.desc(
+                          const CustomExpression<String>(
+                            'substr(cards.sor_date, 1, 10)',
+                          ),
+                        ),
+                        (c) => OrderingTerm.asc(c.normalizedZip5),
+                      ]
+                    : [(c) => OrderingTerm.asc(c.normalizedZip5)],
+              )
               ..limit(query.limit))
             .get();
     final cardIds = [for (final row in rows) row.id];
@@ -62,6 +93,79 @@ class DriftCardsRepository implements CardsRepository {
     ];
   }
 
+  Future<CardsBankOptions> _loadBankOptions() async {
+    final bankNames = await _loadBankNames();
+    final bankExpr = _derivedBankExpression(bankNames);
+    final rows =
+        await (_db.selectOnly(_db.cards)
+              ..addColumns([bankExpr])
+              ..where(
+                _db.cards.custodyStatus.isInValues([
+                  CustodyStatus.inCustody,
+                  CustodyStatus.notInLatestFile,
+                ]),
+              ))
+            .get();
+    final byLower = <String, String>{};
+    var hasUnspecified = false;
+    for (final row in rows) {
+      final value = row.read(bankExpr)?.trim();
+      if (value == null || value.isEmpty) {
+        hasUnspecified = true;
+      } else {
+        byLower.putIfAbsent(value.toLowerCase(), () => value);
+      }
+    }
+    final banks = byLower.values.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return CardsBankOptions(banks: banks, hasUnspecified: hasUnspecified);
+  }
+
+  Future<List<String>> _loadBankNames() async {
+    final rows = await _db.select(_db.bankNameOptions).get();
+    final seen = <String>{};
+    final names = <String>[];
+    for (final row in rows) {
+      final name = row.name.trim();
+      if (name.isEmpty) continue;
+      if (seen.add(name.toLowerCase())) names.add(name);
+    }
+    // Longest names first so a multi-word bank wins over a shorter prefix.
+    names.sort((a, b) {
+      final byLength = b.length.compareTo(a.length);
+      if (byLength != 0) return byLength;
+      return a.toLowerCase().compareTo(b.toLowerCase());
+    });
+    return names;
+  }
+
+  /// Card bank rule (owner-approved for the Cards list; see CARDS_FEATURE.md):
+  /// bankName when set (non-empty), otherwise the leading word(s) of
+  /// issueTextRaw when they exactly match a bank-list name case-insensitively
+  /// followed by a space, "@" or end of text. Otherwise NULL (Unspecified).
+  Expression<String> _derivedBankExpression(List<String> bankNames) {
+    final table = _db.cards;
+    final bankColumn = table.bankName;
+    final trimmedBank = bankColumn.trim();
+    final cases = <CaseWhen<bool, String>>[
+      CaseWhen(
+        bankColumn.isNotNull() & trimmedBank.length.isBiggerThanValue(0),
+        then: trimmedBank,
+      ),
+    ];
+    final text = table.issueTextRaw.trim().lower();
+    for (final name in bankNames) {
+      final lowerName = name.toLowerCase();
+      final escaped = _escapeLike(lowerName);
+      final matches =
+          text.equals(lowerName) |
+          text.like('$escaped %', escapeChar: '\\') |
+          text.like('$escaped@%', escapeChar: '\\');
+      cases.add(CaseWhen(matches, then: Constant<String>(name)));
+    }
+    return CaseWhenExpression<String>(cases: cases);
+  }
+
   String _escapeLike(String text) => text
       .replaceAll('\\', '\\\\')
       .replaceAll('%', '\\%')
@@ -71,6 +175,7 @@ class DriftCardsRepository implements CardsRepository {
     $CardsTable c,
     CardsQuery query,
     Set<int> followUpCardIds,
+    Expression<String> bankExpr,
   ) {
     final selectedStatuses = query.custodyStatuses.toList();
     Expression<bool> expr = c.custodyStatus.isInValues(selectedStatuses);
@@ -101,6 +206,15 @@ class DriftCardsRepository implements CardsRepository {
       expr = followUpCardIds.isEmpty
           ? expr & c.id.equals(-1)
           : expr & c.id.isIn(followUpCardIds.toList());
+    }
+    final bankFilter = query.bankFilter;
+    if (bankFilter != null) {
+      if (bankFilter.isUnspecified) {
+        expr = expr & bankExpr.isNull();
+      } else {
+        final name = bankFilter.name!.trim().toLowerCase();
+        expr = expr & bankExpr.lower().equals(name);
+      }
     }
     return expr;
   }

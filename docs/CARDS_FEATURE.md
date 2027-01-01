@@ -30,6 +30,11 @@ imports the router.
 - Default list: active cards in custody, ordered by `ZIP5`; snapshot absence is ignored.
 - Search (debounced 300 ms): `ZIP5`, customer name, `ISSUETXT`, `ISSUE`; case-insensitive, wildcards escaped; runs in SQL.
 - Filters: custody and delivery destination; cards absent from the latest file are ignored (no filter, badge, or review per R6 rule 2).
+- Chip row: `Newest` sort toggle, `All`, one chip per bank that has cards in custody, then `Unspecified` / `غير محدد` only when at least one in-custody card has no bank. One bank at a time. The former "In custody" chip was removed; the summary block remains.
+- Bank chip options come from all cards in custody in the database query, independent of loaded rows, search, other filters and paging.
+- Bank rule (owner-approved for the Cards list only; OQ-061/OQ-064): a card's bank is `bankName` when set (non-empty). Otherwise it is the leading word(s) of `issueTextRaw` only when they exactly match a name in the bank list (`bank_name_options`, including user-added multi-word names; case-insensitive, followed by a space, `@` or end of text). Otherwise the card is `Unspecified`. No fuzzy matching. The bank is derived when querying; there is no schema change and nothing is written to cards. Card type is still not split from `issueTextRaw`.
+- `Newest` sort: by custody start date (`SorDate`) newest first, missing dates last, ties by `ZIP5`. Off by default (default `ZIP5` order).
+- Bank filtering and `Newest` ordering run in SQL before the 50-row limit. `Reset` clears search, filters, bank and sort.
 - Paging: 50 rows, more are requested near the end of the list.
 - Cards absent from the latest file are ignored: no flag, badge, filter, review prompt, or custody change.
 - Manual entry (manual IN via `/manual-custody`): single-card form requiring ZIP5, customer name, bank name, card type, delivery destination, FirstDay, and custody start date (customer delivery also requires address and at least one phone; bank-branch delivery keeps address and phone optional). `Receiving` is not entered, and `Final` is optional. An optional "Has appointment" switch (off by default) requires an appointment date (past and future dates are allowed), offers customer (default) or supervisor as the source, and stores one active appointment created via manual entry using the typed card address (or no address label when address is empty). Turning the switch off saves no appointment.
@@ -62,7 +67,7 @@ today while still having `dueAt >= now`. Completed reminders do not match.
 
 ## Current limitations
 
-- No bank-only / card-type-only filter: `ISSUETXT` holds both in one value (OQ-061).
+- Card type filtering is not implemented: `ISSUETXT` holds bank and card type together, and only the bank is derived for the list filter (OQ-061/OQ-064); card type remains unsplit.
 - No deadline, urgency, or priority ordering/calculations in this feature.
 - `SorResult` is shown only as a raw imported value (C-02).
 - Delivered/returned/removed cards are not offered as dedicated list filters; custody/removal behavior is limited to currently implemented local workflows (OQ-062).

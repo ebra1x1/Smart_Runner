@@ -331,6 +331,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardsSummaryInCustody => 'In custody';
 
   @override
+  String get cardsSortNewest => 'Newest';
+
+  @override
+  String get cardsBankUnspecified => 'Unspecified';
+
+  @override
   String get filterAll => 'All';
 
   @override

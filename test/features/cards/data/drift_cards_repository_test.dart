@@ -41,6 +41,8 @@ void main() {
     String? issueText,
     String? issueCode,
     String? address,
+    String? bankName,
+    DateTime? sorDate,
     CustodyStatus status = CustodyStatus.inCustody,
     DeliveryDestination? destination,
   }) => db
@@ -55,6 +57,8 @@ void main() {
           customerNameRaw: Value(name),
           issueTextRaw: Value(issueText),
           issueRaw: Value(issueCode),
+          bankName: Value(bankName),
+          sorDate: Value(sorDate),
           companyAddressRaw: Value(address),
           destination: destination == null
               ? const Value.absent()
@@ -254,6 +258,166 @@ void main() {
       await pumpEventQueue();
       await insertCard('EE555', name: 'New');
       await expectation;
+    });
+  });
+
+  group('bank filter and newest sort', () {
+    test(
+      'derives banks from bankName or exact leading bank-list word(s)',
+      () async {
+        await db
+            .into(db.bankNameOptions)
+            .insert(BankNameOptionsCompanion.insert(name: 'Banque Misr'));
+        await insertCard('AA001', issueText: 'BM Debit');
+        await insertCard('AA002', issueText: 'BDCA Credit');
+        await insertCard('AA003', issueText: 'BM@DEC');
+        await insertCard('AA004', issueText: 'bm');
+        await insertCard('AA005', issueText: 'BMX Debit');
+        await insertCard('AA006', issueText: 'Unknown Bank Debit');
+        await insertCard('AA007');
+        await insertCard('AA008', issueText: '   ');
+        await insertCard('AA009', issueText: 'Banque Misr Prepaid');
+        await insertCard('AA010', issueText: 'BM Debit', bankName: 'CIB');
+        await insertCard(
+          'AA011',
+          issueText: 'AXA Debit',
+          status: CustodyStatus.returned,
+        );
+
+        expect(
+          await zips(const CardsQuery(bankFilter: CardsBankFilter.bank('BM'))),
+          ['AA001', 'AA003', 'AA004'],
+        );
+        expect(
+          await zips(
+            const CardsQuery(bankFilter: CardsBankFilter.bank('BDCA')),
+          ),
+          ['AA002'],
+        );
+        expect(
+          await zips(
+            const CardsQuery(bankFilter: CardsBankFilter.bank('Banque Misr')),
+          ),
+          ['AA009'],
+        );
+        expect(
+          await zips(const CardsQuery(bankFilter: CardsBankFilter.bank('CIB'))),
+          ['AA010'],
+        );
+        expect(
+          await zips(
+            const CardsQuery(bankFilter: CardsBankFilter.unspecified()),
+          ),
+          ['AA005', 'AA006', 'AA007', 'AA008'],
+        );
+
+        final options = await repository.watchBankOptions().first;
+        expect(options.banks, ['Banque Misr', 'BDCA', 'BM', 'CIB']);
+        expect(options.banks.contains('AXA'), isFalse);
+        expect(options.hasUnspecified, isTrue);
+      },
+    );
+
+    test('bank filter combines with search and sheet filters', () async {
+      await insertCard(
+        'AA001',
+        name: 'Mona',
+        issueText: 'BM Debit',
+        destination: DeliveryDestination.bankBranch,
+      );
+      await insertCard('AA002', name: 'Mona', issueText: 'BM Credit');
+      await insertCard('AA003', name: 'Karim', issueText: 'BM Debit');
+      await insertCard('AA004', name: 'Mona', issueText: 'CIB Debit');
+
+      expect(
+        await zips(
+          const CardsQuery(
+            searchText: 'mona',
+            destination: DeliveryDestination.bankBranch,
+            bankFilter: CardsBankFilter.bank('BM'),
+          ),
+        ),
+        ['AA001'],
+      );
+      expect(
+        await zips(
+          const CardsQuery(
+            searchText: 'mona',
+            bankFilter: CardsBankFilter.bank('BM'),
+          ),
+        ),
+        ['AA001', 'AA002'],
+      );
+    });
+
+    test(
+      'newest orders by custody start date, missing last, ties by ZIP5',
+      () async {
+        await insertCard('EEEEE', sorDate: DateTime(2026, 12, 1, 9));
+        await insertCard('AAAAA', sorDate: DateTime(2026, 12, 3, 18));
+        await insertCard('CCCCC');
+        await insertCard('BBBBB', sorDate: DateTime(2026, 12, 2, 12));
+        await insertCard('DDDDD', sorDate: DateTime(2026, 12, 3, 8));
+
+        expect(await zips(const CardsQuery()), [
+          'AAAAA',
+          'BBBBB',
+          'CCCCC',
+          'DDDDD',
+          'EEEEE',
+        ]);
+        expect(await zips(const CardsQuery(sortOrder: CardsSortOrder.newest)), [
+          'AAAAA',
+          'DDDDD',
+          'BBBBB',
+          'EEEEE',
+          'CCCCC',
+        ]);
+      },
+    );
+
+    test('bank filter and newest sort apply before the 50-row limit', () async {
+      for (var i = 1; i <= 55; i++) {
+        final day = DateTime(2026, 12, 1).add(Duration(days: i));
+        await insertCard(
+          'Z${i.toString().padLeft(4, '0')}',
+          issueText: 'BM Debit',
+          sorDate: day,
+        );
+      }
+      for (var i = 0; i < 60; i++) {
+        await insertCard(
+          'Y${i.toString().padLeft(4, '0')}',
+          issueText: 'CIB Debit',
+          sorDate: DateTime(2026, 12, 20),
+        );
+      }
+
+      final firstPage = await repository
+          .watchCards(
+            const CardsQuery(
+              bankFilter: CardsBankFilter.bank('BM'),
+              sortOrder: CardsSortOrder.newest,
+            ),
+          )
+          .first;
+      expect(firstPage, hasLength(50));
+      expect(firstPage.first.zip5, 'Z0055');
+      expect(firstPage.last.zip5, 'Z0006');
+      expect(firstPage.any((c) => c.zip5 == 'Z0005'), isFalse);
+      expect(firstPage.any((c) => c.zip5.startsWith('Y')), isFalse);
+
+      final secondPage = await repository
+          .watchCards(
+            const CardsQuery(
+              bankFilter: CardsBankFilter.bank('BM'),
+              sortOrder: CardsSortOrder.newest,
+              limit: 100,
+            ),
+          )
+          .first;
+      expect(secondPage, hasLength(55));
+      expect(secondPage.last.zip5, 'Z0001');
     });
   });
 

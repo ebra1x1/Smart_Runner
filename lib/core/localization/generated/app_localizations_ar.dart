@@ -332,6 +332,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cardsSummaryInCustody => 'في العهدة';
 
   @override
+  String get cardsSortNewest => 'الأحدث';
+
+  @override
+  String get cardsBankUnspecified => 'غير محدد';
+
+  @override
   String get filterAll => 'الكل';
 
   @override

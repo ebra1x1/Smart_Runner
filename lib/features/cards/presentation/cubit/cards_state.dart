@@ -1,4 +1,5 @@
 import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
+import 'package:smart_runner/features/cards/domain/entities/cards_bank_options.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_counts.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_query.dart';
 
@@ -9,6 +10,7 @@ class CardsState {
     this.status = CardsStatus.loading,
     this.cards = const [],
     this.counts,
+    this.bankOptions = const CardsBankOptions(),
     this.query = const CardsQuery(),
     this.isLoadingMore = false,
   });
@@ -16,6 +18,7 @@ class CardsState {
   final CardsStatus status;
   final List<CardSummary> cards;
   final CardsCounts? counts;
+  final CardsBankOptions bankOptions;
 
   /// The query that produced [cards] (search text is already debounced).
   final CardsQuery query;
@@ -28,6 +31,7 @@ class CardsState {
     CardsStatus? status,
     List<CardSummary>? cards,
     CardsCounts? counts,
+    CardsBankOptions? bankOptions,
     CardsQuery? query,
     bool? isLoadingMore,
   }) {
@@ -35,6 +39,7 @@ class CardsState {
       status: status ?? this.status,
       cards: cards ?? this.cards,
       counts: counts ?? this.counts,
+      bankOptions: bankOptions ?? this.bankOptions,
       query: query ?? this.query,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
     );
@@ -47,6 +52,7 @@ class CardsState {
           other.status == status &&
           identical(other.cards, cards) &&
           other.counts == counts &&
+          other.bankOptions == bankOptions &&
           other.query == query &&
           other.isLoadingMore == isLoadingMore;
 
@@ -55,6 +61,7 @@ class CardsState {
     status,
     identityHashCode(cards),
     counts,
+    bankOptions,
     query,
     isLoadingMore,
   );

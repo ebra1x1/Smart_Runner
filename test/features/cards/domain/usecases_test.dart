@@ -30,13 +30,26 @@ void main() {
         ).hasActiveCriteria,
         isTrue,
       );
+      expect(
+        const CardsQuery(
+          bankFilter: CardsBankFilter.bank('BM'),
+        ).hasActiveCriteria,
+        isTrue,
+      );
+      expect(const CardsQuery().hasActiveReset, isFalse);
+      expect(
+        const CardsQuery(sortOrder: CardsSortOrder.newest).hasActiveReset,
+        isTrue,
+      );
     });
 
-    test('copyWith can clear the destination', () {
+    test('copyWith can clear the destination and bank filter', () {
       final q = const CardsQuery(
         destination: DeliveryDestination.customer,
-      ).copyWith(clearDestination: true);
+        bankFilter: CardsBankFilter.unspecified(),
+      ).copyWith(clearDestination: true, clearBankFilter: true);
       expect(q.destination, isNull);
+      expect(q.bankFilter, isNull);
     });
   });
 

@@ -4,6 +4,7 @@ import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/core/domain/follow_up_time.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_details.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
+import 'package:smart_runner/features/cards/domain/entities/cards_bank_options.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_counts.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_query.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
@@ -59,10 +60,19 @@ CardDetails buildDetails({
 
 /// In-memory repository for cubit and widget tests.
 class FakeCardsRepository implements CardsRepository {
-  FakeCardsRepository({List<CardSummary> cards = const []})
-    : cards = List.of(cards);
+  FakeCardsRepository({
+    List<CardSummary> cards = const [],
+    this.bankOptions = const CardsBankOptions(),
+    Map<int, String?> cardBanks = const {},
+    Map<int, DateTime?> custodyStarts = const {},
+  }) : cards = List.of(cards),
+       cardBanks = Map.of(cardBanks),
+       custodyStarts = Map.of(custodyStarts);
 
   final List<CardSummary> cards;
+  final CardsBankOptions bankOptions;
+  final Map<int, String?> cardBanks;
+  final Map<int, DateTime?> custodyStarts;
   final Map<int, CardDetails> detailsById = {};
   final List<CardsQuery> queries = [];
   final List<({int id, String? notes})> savedNotes = [];
@@ -102,10 +112,35 @@ class FakeCardsRepository implements CardsRepository {
               return c.followUp?.category == FollowUpTimeCategory.today;
           }
         })
-        .take(query.limit)
+        .where((c) {
+          final filter = query.bankFilter;
+          if (filter == null) return true;
+          final raw = cardBanks[c.id]?.trim();
+          final bank = (raw == null || raw.isEmpty) ? null : raw.toLowerCase();
+          if (filter.isUnspecified) return bank == null;
+          return bank == filter.name!.trim().toLowerCase();
+        })
         .toList();
-    return Stream.value(result);
+    if (query.sortOrder == CardsSortOrder.newest) {
+      result.sort((a, b) {
+        final dateA = custodyStarts[a.id];
+        final dateB = custodyStarts[b.id];
+        if (dateA == null && dateB != null) return 1;
+        if (dateA != null && dateB == null) return -1;
+        if (dateA != null && dateB != null) {
+          final dayA = DateTime(dateA.year, dateA.month, dateA.day);
+          final dayB = DateTime(dateB.year, dateB.month, dateB.day);
+          final byDate = dayB.compareTo(dayA);
+          if (byDate != 0) return byDate;
+        }
+        return a.zip5.compareTo(b.zip5);
+      });
+    }
+    return Stream.value(result.take(query.limit).toList());
   }
+
+  @override
+  Stream<CardsBankOptions> watchBankOptions() => Stream.value(bankOptions);
 
   @override
   Stream<CardsCounts> watchCounts() => Stream.value(

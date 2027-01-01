@@ -1,5 +1,6 @@
 import 'package:smart_runner/features/cards/domain/entities/card_details.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
+import 'package:smart_runner/features/cards/domain/entities/cards_bank_options.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_counts.dart';
 import 'package:smart_runner/features/cards/domain/entities/cards_query.dart';
 
@@ -10,6 +11,10 @@ abstract interface class CardsRepository {
   Stream<List<CardSummary>> watchCards(CardsQuery query);
 
   Stream<CardsCounts> watchCounts();
+
+  /// Bank chips derived from all cards in custody, independent of search,
+  /// filters and paging. Re-emits when cards or bank options change.
+  Stream<CardsBankOptions> watchBankOptions();
 
   /// Emits `null` when no card has this id.
   Stream<CardDetails?> watchCardDetails(int cardId);
