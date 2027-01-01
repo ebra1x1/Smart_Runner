@@ -128,7 +128,7 @@ void main() {
     expect(appBarTitle(en.navCards), findsOneWidget);
   });
 
-  testWidgets('the Cards floating button opens manual custody', (tester) async {
+  testWidgets('the Manage custody button opens manual custody', (tester) async {
     await pumpApp(tester);
 
     expect(find.byType(FloatingActionButton), findsNothing);
@@ -136,17 +136,14 @@ void main() {
     await tester.tap(find.text(en.navCards));
     await tester.pumpAndSettle();
 
-    final fab = find.byType(FloatingActionButton);
-    expect(fab, findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(AppBar),
-        matching: find.byTooltip(en.titleManualCustody),
-      ),
-      findsNothing,
+    expect(find.byType(FloatingActionButton), findsNothing);
+    final manageCustody = find.widgetWithText(
+      FilledButton,
+      en.cardsManageCustody,
     );
+    expect(manageCustody, findsOneWidget);
 
-    await tester.tap(fab);
+    await tester.tap(manageCustody);
     await tester.pumpAndSettle();
 
     expect(find.byType(ManualCustodyPage), findsOneWidget);

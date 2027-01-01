@@ -86,11 +86,13 @@ void main() {
     await tester.pump();
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text(en.cardsManageCustody), findsOneWidget);
   });
 
   testWidgets('shows the empty state when there are no cards', (tester) async {
     await openCards(tester, FakeCardsRepository());
     expect(find.text(en.cardsEmptyTitle), findsOneWidget);
+    expect(find.text(en.cardsManageCustody), findsOneWidget);
   });
 
   testWidgets('shows a localized error without technical details and retries', (
@@ -101,6 +103,7 @@ void main() {
 
     expect(find.text(en.errorUnexpected), findsOneWidget);
     expect(find.textContaining('secret-detail'), findsNothing);
+    expect(find.text(en.cardsManageCustody), findsOneWidget);
 
     repo.error = null;
     await tester.tap(find.text(en.cardsRetry));
@@ -264,5 +267,108 @@ void main() {
     final item = find.byType(CardListItem).first;
     expect(Directionality.of(tester.element(item)), TextDirection.rtl);
     expect(find.text(ar.custodyInCustody), findsWidgets);
+    expect(find.text(ar.cardsManageCustody), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.text(ar.cardsManageCustody))),
+      TextDirection.rtl,
+    );
+  });
+
+  testWidgets('Manage custody is pinned above long scrolling lists', (
+    tester,
+  ) async {
+    final repo = FakeCardsRepository(
+      cards: List.generate(
+        30,
+        (index) => buildSummary(
+          id: index + 1,
+          zip5: 'AA${index.toString().padLeft(3, '0')}',
+          customerName: 'Customer $index',
+        ),
+      ),
+    );
+    await openCards(tester, repo);
+
+    final button = find.widgetWithText(FilledButton, en.cardsManageCustody);
+    expect(button, findsOneWidget);
+    final buttonBeforeScroll = tester.getRect(button);
+    expect(buttonBeforeScroll.height, greaterThanOrEqualTo(52));
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(button, findsOneWidget);
+    expect(tester.getRect(button), buttonBeforeScroll);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -5000));
+    await tester.pumpAndSettle();
+    expect(button, findsOneWidget);
+    expect(tester.getRect(button), buttonBeforeScroll);
+
+    final scrollRect = tester.getRect(find.byType(CustomScrollView));
+    expect(scrollRect.bottom, lessThanOrEqualTo(buttonBeforeScroll.top));
+    final lastCard = find.ancestor(
+      of: find.text('Customer 29'),
+      matching: find.byType(CardListItem),
+    );
+    expect(lastCard, findsOneWidget);
+    expect(
+      tester.getRect(lastCard).bottom,
+      lessThanOrEqualTo(buttonBeforeScroll.top),
+    );
+  });
+
+  testWidgets('Manage custody fits 360 dp at text scale 2.0', (tester) async {
+    useNarrowScreen(tester);
+    tester.view.physicalSize = const Size(360, 800);
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpApp(tester, cardsRepository: twoCards());
+    await tester.tap(find.byIcon(Icons.credit_card_outlined));
+    await tester.pumpAndSettle();
+
+    final button = find.widgetWithText(FilledButton, en.cardsManageCustody);
+    expect(button, findsOneWidget);
+    final rect = tester.getRect(button);
+    expect(rect.left, 16);
+    expect(rect.right, 360 - 16);
+    expect(rect.height, greaterThanOrEqualTo(52));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Manage custody shows with the wide-layout rail', (tester) async {
+    useWideScreen(tester);
+    await pumpApp(tester, cardsRepository: twoCards());
+    await tester.tap(find.byIcon(Icons.credit_card_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    final button = find.widgetWithText(FilledButton, en.cardsManageCustody);
+    expect(button, findsOneWidget);
+    final rect = tester.getRect(button);
+    expect(rect.width, closeTo(688, 1));
+    expect(rect.height, greaterThanOrEqualTo(52));
+  });
+
+  testWidgets('Manage custody stays visible with the keyboard open', (
+    tester,
+  ) async {
+    useNarrowScreen(tester);
+    tester.view.physicalSize = const Size(360, 800);
+    await pumpApp(tester, cardsRepository: twoCards());
+    await tester.tap(find.byIcon(Icons.credit_card_outlined));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'mona');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    final button = find.widgetWithText(FilledButton, en.cardsManageCustody);
+    expect(button, findsOneWidget);
+    expect(button.hitTestable(), findsOneWidget);
+    expect(tester.getRect(button).bottom, lessThanOrEqualTo(800 - 300));
+    expect(tester.takeException(), isNull);
   });
 }

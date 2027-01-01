@@ -398,6 +398,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardsRetry => 'Try again';
 
   @override
+  String get cardsManageCustody => 'Manage custody';
+
+  @override
   String get badgeUrgent => 'Urgent';
 
   @override

@@ -809,6 +809,12 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get cardsRetry;
 
+  /// No description provided for @cardsManageCustody.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage custody'**
+  String get cardsManageCustody;
+
   /// No description provided for @badgeUrgent.
   ///
   /// In en, this message translates to:

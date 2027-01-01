@@ -399,6 +399,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cardsRetry => 'حاول مرة أخرى';
 
   @override
+  String get cardsManageCustody => 'إدارة العهدة';
+
+  @override
   String get badgeUrgent => 'عاجل';
 
   @override

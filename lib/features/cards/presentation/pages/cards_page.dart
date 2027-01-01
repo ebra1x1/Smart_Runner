@@ -13,27 +13,37 @@ import 'package:smart_runner/features/cards/presentation/widgets/cards_summary_b
 ///
 /// The [CardsCubit] is created here through `BlocProvider`, so it is closed
 /// automatically. The repository is supplied by the app root through
-/// `RepositoryProvider`; opening a card is delegated to [onOpenCard] so this
-/// feature does not depend on the router.
+/// `RepositoryProvider`; opening a card and opening manual custody are
+/// delegated to [onOpenCard] and [onManageCustody] so this feature does not
+/// depend on the router.
 class CardsPage extends StatelessWidget {
-  const CardsPage({required this.onOpenCard, super.key});
+  const CardsPage({
+    required this.onOpenCard,
+    required this.onManageCustody,
+    super.key,
+  });
 
   final ValueChanged<int> onOpenCard;
+  final VoidCallback onManageCustody;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider<CardsCubit>(
       create: (context) =>
           CardsCubit.fromRepository(context.read<CardsRepository>())..start(),
-      child: _CardsView(onOpenCard: onOpenCard),
+      child: _CardsView(
+        onOpenCard: onOpenCard,
+        onManageCustody: onManageCustody,
+      ),
     );
   }
 }
 
 class _CardsView extends StatefulWidget {
-  const _CardsView({required this.onOpenCard});
+  const _CardsView({required this.onOpenCard, required this.onManageCustody});
 
   final ValueChanged<int> onOpenCard;
+  final VoidCallback onManageCustody;
 
   @override
   State<_CardsView> createState() => _CardsViewState();
@@ -75,46 +85,88 @@ class _CardsViewState extends State<_CardsView> {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
-        child: CustomScrollView(
-          controller: _scrollController,
-          slivers: [
-            const SliverToBoxAdapter(child: CardsSummaryBar()),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.xs,
-                ),
-                child: TextField(
-                  controller: _searchController,
-                  textInputAction: TextInputAction.search,
-                  onChanged: context.read<CardsCubit>().setSearchText,
-                  decoration: InputDecoration(
-                    hintText: l10n.cardsSearchHint,
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: _searchController,
-                      builder: (context, value, _) => value.text.isEmpty
-                          ? const SizedBox.shrink()
-                          : IconButton(
-                              icon: const Icon(Icons.clear),
-                              onPressed: () {
-                                _searchController.clear();
-                                context.read<CardsCubit>().setSearchText('');
-                              },
-                            ),
+        child: Column(
+          children: [
+            Expanded(
+              child: CustomScrollView(
+                controller: _scrollController,
+                slivers: [
+                  const SliverToBoxAdapter(child: CardsSummaryBar()),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        AppSpacing.md,
+                        0,
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                      ),
+                      child: TextField(
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        onChanged: context.read<CardsCubit>().setSearchText,
+                        decoration: InputDecoration(
+                          hintText: l10n.cardsSearchHint,
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: _searchController,
+                            builder: (context, value, _) => value.text.isEmpty
+                                ? const SizedBox.shrink()
+                                : IconButton(
+                                    icon: const Icon(Icons.clear),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      context.read<CardsCubit>().setSearchText(
+                                        '',
+                                      );
+                                    },
+                                  ),
+                          ),
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
                     ),
-                    border: const OutlineInputBorder(),
-                    isDense: true,
                   ),
-                ),
+                  SliverToBoxAdapter(child: CardsFilterBar(onReset: _reset)),
+                  _CardsSlivers(onOpenCard: widget.onOpenCard, onReset: _reset),
+                ],
               ),
             ),
-            SliverToBoxAdapter(child: CardsFilterBar(onReset: _reset)),
-            _CardsSlivers(onOpenCard: widget.onOpenCard, onReset: _reset),
+            _ManageCustodyBar(onPressed: widget.onManageCustody),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ManageCustodyBar extends StatelessWidget {
+  const _ManageCustodyBar({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            0,
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: onPressed,
+              child: Text(context.l10n.cardsManageCustody),
+            ),
+          ),
         ),
       ),
     );

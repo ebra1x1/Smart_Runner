@@ -19,8 +19,9 @@ must not be described as official company/bank delivery/return/transfer completi
 Wiring: `registerCardsDependencies` (lazy singleton repositories), lazy
 `RepositoryProvider`s in `App`, cubits created by `BlocProvider` inside the
 pages, the details route `/cards/:id` and the manual custody route
-`/manual-custody` pushed above the shell, plus a Cards app-bar action and a
-More-menu entry. The Cards page receives `onOpenCard`, so the feature never
+`/manual-custody` pushed above the shell, plus a pinned full-width "Manage
+custody" button at the bottom of the Cards page and a More-menu entry. The
+Cards page receives `onOpenCard` and `onManageCustody`, so the feature never
 imports the router.
 
 ## Behaviour: Current Implementation vs Not Yet Implemented

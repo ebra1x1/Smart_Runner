@@ -58,6 +58,8 @@ GoRouter createAppRouter({
                     RouteNames.cardDetails,
                     pathParameters: {'id': '$id'},
                   ),
+                  onManageCustody: () =>
+                      context.pushNamed(RouteNames.manualCustody),
                 ),
               ),
             ],
