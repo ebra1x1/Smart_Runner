@@ -100,30 +100,46 @@ class _CardsViewState extends State<_CardsView> {
                         AppSpacing.md,
                         AppSpacing.xs,
                       ),
-                      child: TextField(
-                        controller: _searchController,
-                        textInputAction: TextInputAction.search,
-                        onChanged: context.read<CardsCubit>().setSearchText,
-                        decoration: InputDecoration(
-                          hintText: l10n.cardsSearchHint,
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                            valueListenable: _searchController,
-                            builder: (context, value, _) => value.text.isEmpty
-                                ? const SizedBox.shrink()
-                                : IconButton(
-                                    icon: const Icon(Icons.clear),
-                                    onPressed: () {
-                                      _searchController.clear();
-                                      context.read<CardsCubit>().setSearchText(
-                                        '',
-                                      );
-                                    },
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _searchController,
+                              textInputAction: TextInputAction.search,
+                              onChanged: context
+                                  .read<CardsCubit>()
+                                  .setSearchText,
+                              decoration: InputDecoration(
+                                hintText: l10n.cardsSearchHint,
+                                prefixIcon: const Icon(Icons.search),
+                                suffixIcon:
+                                    ValueListenableBuilder<TextEditingValue>(
+                                      valueListenable: _searchController,
+                                      builder: (context, value, _) =>
+                                          value.text.isEmpty
+                                          ? const SizedBox.shrink()
+                                          : IconButton(
+                                              icon: const Icon(Icons.clear),
+                                              onPressed: () {
+                                                _searchController.clear();
+                                                context
+                                                    .read<CardsCubit>()
+                                                    .setSearchText('');
+                                              },
+                                            ),
+                                    ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppSpacing.radiusInput,
                                   ),
+                                ),
+                                isDense: true,
+                              ),
+                            ),
                           ),
-                          border: const OutlineInputBorder(),
-                          isDense: true,
-                        ),
+                          const SizedBox(width: AppSpacing.xs),
+                          CardsFilterButton(onReset: _reset),
+                        ],
                       ),
                     ),
                   ),

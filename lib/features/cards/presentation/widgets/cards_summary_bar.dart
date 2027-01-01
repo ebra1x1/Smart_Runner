@@ -18,7 +18,7 @@ class CardsSummaryBar extends StatelessWidget {
       builder: (context, state) {
         final counts = state.counts;
         return Padding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: const EdgeInsetsDirectional.fromSTEB(
             AppSpacing.md,
             AppSpacing.sm,
             AppSpacing.md,
@@ -26,23 +26,17 @@ class CardsSummaryBar extends StatelessWidget {
           ),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12),
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.md12,
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _CountItem(
-                      label: l10n.cardsSummaryInCustody,
-                      value: counts?.inCustody,
-                    ),
-                  ),
-                ],
+              child: _CountItem(
+                label: l10n.cardsSummaryInCustody,
+                value: counts?.inCustody,
               ),
             ),
           ),
@@ -61,30 +55,38 @@ class _CountItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final labelText = Text(
+      label,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+    final valueText = Text(
+      value?.toString() ?? '—',
+      style: theme.textTheme.titleMedium,
+    );
+
     return Semantics(
       label: '$label: ${value ?? ''}',
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              value?.toString() ?? '—',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+      child: largeText
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                labelText,
+                const SizedBox(height: AppSpacing.xs),
+                valueText,
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: labelText),
+                const SizedBox(width: AppSpacing.sm),
+                valueText,
+              ],
             ),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

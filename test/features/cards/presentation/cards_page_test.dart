@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_runner/core/database/enums/database_enums.dart';
@@ -8,6 +10,7 @@ import 'package:smart_runner/core/localization/generated/app_localizations_en.da
 import 'package:smart_runner/features/cards/domain/entities/cards_query.dart';
 import 'package:smart_runner/features/cards/presentation/pages/card_details_page.dart';
 import 'package:smart_runner/features/cards/presentation/widgets/card_list_item.dart';
+import 'package:smart_runner/features/cards/presentation/widgets/cards_summary_bar.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_cubit.dart';
 import 'package:smart_runner/features/settings/presentation/cubit/app_preferences_state.dart';
 
@@ -369,6 +372,139 @@ void main() {
     expect(button, findsOneWidget);
     expect(button.hitTestable(), findsOneWidget);
     expect(tester.getRect(button).bottom, lessThanOrEqualTo(800 - 300));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('summary shows the database count with label at start', (
+    tester,
+  ) async {
+    await openCards(tester, twoCards());
+
+    expect(
+      find.descendant(
+        of: find.byType(CardsSummaryBar),
+        matching: find.text(en.cardsSummaryInCustody),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(CardsSummaryBar),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('filter button sits beside search and chips scroll in one row', (
+    tester,
+  ) async {
+    await openCards(tester, twoCards());
+
+    final textField = tester.widget<TextField>(find.byType(TextField));
+    expect(textField.decoration?.hintText, en.cardsSearchHint);
+    final searchRect = tester.getRect(find.byType(TextField));
+    final filterButton = find.ancestor(
+      of: find.byIcon(Icons.filter_list),
+      matching: find.byType(IconButton),
+    );
+    expect(filterButton, findsOneWidget);
+    expect(
+      tester.getRect(filterButton).left,
+      greaterThanOrEqualTo(searchRect.right),
+    );
+
+    final chipsScroll = find.ancestor(
+      of: find.widgetWithText(ChoiceChip, en.filterAll),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is SingleChildScrollView &&
+            widget.scrollDirection == Axis.horizontal,
+      ),
+    );
+    expect(chipsScroll, findsOneWidget);
+
+    await tester.tap(filterButton);
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(ChoiceChip, en.cardsFilterOverdue),
+      findsOneWidget,
+    );
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.text(en.cardsMoreFilters), findsNothing);
+  });
+
+  testWidgets('Cards layout fits 360 dp at text scale 2.0 with long content', (
+    tester,
+  ) async {
+    useNarrowScreen(tester);
+    tester.view.physicalSize = const Size(360, 800);
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final repo = FakeCardsRepository(
+      cards: [
+        buildSummary(
+          id: 1,
+          zip5: 'AA111',
+          customerName: 'Abdulrahman Mohammed Al-Mansoori Al-Sharif Al-Khatib',
+          issueText: 'Banque Misr Premium Platinum Credit Card',
+          companyAddress:
+              '1234 Very Long Street Name, Building 5678, Apartment 901, '
+              'District 10, Cairo',
+          origin: CardOrigin.manual,
+          destination: DeliveryDestination.bankBranch,
+          isUrgent: true,
+        ),
+      ],
+    );
+    await pumpApp(tester, cardsRepository: repo);
+    await tester.tap(find.byIcon(Icons.credit_card_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.cardsSummaryInCustody), findsWidgets);
+    expect(find.text(en.originManual), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Arabic RTL layout fits 360 dp with long content', (
+    tester,
+  ) async {
+    useNarrowScreen(tester);
+    tester.view.physicalSize = const Size(360, 800);
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final preferences = AppPreferencesCubit()..setLanguage(AppLanguage.arabic);
+    final repo = FakeCardsRepository(
+      cards: [
+        buildSummary(
+          id: 1,
+          zip5: 'AA111',
+          customerName: 'عبدالرحمن محمد عبد الرحمن المنصوري الشريف الخطيب',
+          issueText: 'بطاقة بنك مصر الائتمانية البلاتينية المميزة',
+          companyAddress:
+              '١٢٣٤ شارع طويل جدًا، مبنى ٥٦٧٨، شقة ٩٠١، الحي العاشر، القاهرة',
+          origin: CardOrigin.manual,
+        ),
+      ],
+    );
+    await pumpApp(tester, cardsRepository: repo, preferences: preferences);
+    await tester.tap(find.byIcon(Icons.credit_card_outlined));
+    await tester.pumpAndSettle();
+
+    final textField = tester.widget<TextField>(find.byType(TextField));
+    expect(textField.decoration?.hintText, ar.cardsSearchHint);
+    expect(
+      Directionality.of(tester.element(find.byType(CardListItem))),
+      TextDirection.rtl,
+    );
+    final zipText = tester.widget<Text>(find.text('AA111'));
+    expect(zipText.textDirection, ui.TextDirection.ltr);
+    expect(
+      zipText.style?.fontFeatures,
+      contains(const ui.FontFeature.tabularFigures()),
+    );
+    expect(find.text(ar.originManual), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

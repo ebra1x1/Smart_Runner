@@ -6,6 +6,7 @@ import 'package:smart_runner/core/database/enums/database_enums.dart';
 import 'package:smart_runner/core/domain/follow_up_time.dart';
 import 'package:smart_runner/core/localization/l10n_extension.dart';
 import 'package:smart_runner/core/theme/app_spacing.dart';
+import 'package:smart_runner/core/theme/status_tones.dart';
 import 'package:smart_runner/features/cards/domain/entities/card_summary.dart';
 
 /// One scannable row of the Cards list. Status is always conveyed by an icon
@@ -30,7 +31,9 @@ class CardListItem extends StatelessWidget {
         vertical: AppSpacing.xs,
       ),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
+      ),
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -50,13 +53,7 @@ class CardListItem extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    card.zip5,
-                    textDirection: ui.TextDirection.ltr,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: scheme.primary,
-                    ),
-                  ),
+                  _Zip5Tag(zip5: card.zip5),
                 ],
               ),
               if (card.issueText != null && card.issueText!.trim().isNotEmpty)
@@ -76,7 +73,7 @@ class CardListItem extends StatelessWidget {
                   children: [
                     Icon(
                       Icons.location_on_outlined,
-                      size: 18,
+                      size: 16,
                       color: scheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: AppSpacing.xs),
@@ -168,6 +165,41 @@ class CardListItem extends StatelessWidget {
   }
 }
 
+class _Zip5Tag extends StatelessWidget {
+  const _Zip5Tag({required this.zip5});
+
+  final String zip5;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tone = StatusTones.of(context).neutral;
+    return Directionality(
+      textDirection: ui.TextDirection.ltr,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: tone.fill,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusChip),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          child: Text(
+            zip5,
+            textDirection: ui.TextDirection.ltr,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: tone.text,
+              fontFeatures: const [ui.FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _FollowUpIndicator extends StatelessWidget {
   const _FollowUpIndicator({required this.followUp});
 
@@ -224,7 +256,7 @@ class _FollowUpIndicator extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: background,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusChip),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(
@@ -288,7 +320,7 @@ class _Badge extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusChip),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(

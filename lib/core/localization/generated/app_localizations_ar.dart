@@ -326,7 +326,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get importUnchangedCards => 'كروت دون تغيير';
 
   @override
-  String get cardsSearchHint => 'ابحث بالكود أو الاسم أو البنك / نوع الكارت';
+  String get cardsSearchHint => 'ابحث بالكود أو الاسم أو البنك';
 
   @override
   String get cardsSummaryInCustody => 'في العهدة';

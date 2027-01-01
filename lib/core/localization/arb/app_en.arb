@@ -106,7 +106,7 @@
   "importNewCards": "New cards",
   "importUpdatedCards": "Updated cards",
   "importUnchangedCards": "Unchanged cards",
-  "cardsSearchHint": "Search by ZIP5, name or bank / card",
+  "cardsSearchHint": "Search code, name or bank",
   "cardsSummaryInCustody": "In custody",
   "filterAll": "All",
   "custodyInCustody": "In custody",

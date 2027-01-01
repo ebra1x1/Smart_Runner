@@ -325,7 +325,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importUnchangedCards => 'Unchanged cards';
 
   @override
-  String get cardsSearchHint => 'Search by ZIP5, name or bank / card';
+  String get cardsSearchHint => 'Search code, name or bank';
 
   @override
   String get cardsSummaryInCustody => 'In custody';

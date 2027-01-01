@@ -674,7 +674,7 @@ abstract class AppLocalizations {
   /// No description provided for @cardsSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search by ZIP5, name or bank / card'**
+  /// **'Search code, name or bank'**
   String get cardsSearchHint;
 
   /// No description provided for @cardsSummaryInCustody.
