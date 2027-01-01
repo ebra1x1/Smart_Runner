@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:smart_runner/core/localization/generated/app_localizations.dart';
 import 'package:smart_runner/core/localization/l10n_extension.dart';
 import 'package:smart_runner/core/localization/locale_resolution.dart';
+import 'package:smart_runner/core/theme/app_fonts.dart';
 import 'package:smart_runner/core/theme/app_theme.dart';
 import 'package:smart_runner/features/cards/domain/repositories/cards_repository.dart';
 import 'package:smart_runner/features/cards/domain/repositories/manual_custody_repository.dart';
@@ -71,6 +72,25 @@ class _AppState extends State<App> {
                       AppLocalizations.localizationsDelegates,
                   supportedLocales: AppLocalizations.supportedLocales,
                   localeResolutionCallback: resolveSupportedLocale,
+                  builder: (context, child) {
+                    // The resolved locale (preference or device fallback) is
+                    // only known below MaterialApp, so the Arabic font is
+                    // applied here for the whole subtree.
+                    final languageCode = Localizations.localeOf(
+                      context,
+                    ).languageCode;
+                    if (languageCode != AppFonts.arabicLanguageCode) {
+                      return child ?? const SizedBox.shrink();
+                    }
+                    final theme =
+                        Theme.of(context).brightness == Brightness.dark
+                        ? AppTheme.dark(languageCode: languageCode)
+                        : AppTheme.light(languageCode: languageCode);
+                    return Theme(
+                      data: theme,
+                      child: child ?? const SizedBox.shrink(),
+                    );
+                  },
                 );
               },
             ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_runner/core/theme/app_colors.dart';
+import 'package:smart_runner/core/theme/app_fonts.dart';
 import 'package:smart_runner/core/theme/app_theme.dart';
 import 'package:smart_runner/core/theme/status_tones.dart';
 
@@ -38,6 +39,27 @@ void main() {
       expect(theme.textTheme.titleMedium?.fontWeight, FontWeight.w700);
     }
   });
+
+  test(
+    'Arabic themes apply Tajawal while other languages keep default font',
+    () {
+      for (final theme in [
+        AppTheme.light(languageCode: 'ar'),
+        AppTheme.dark(languageCode: 'ar'),
+      ]) {
+        expect(theme.textTheme.bodyMedium?.fontFamily, AppFonts.tajawal);
+        expect(theme.textTheme.titleLarge?.fontFamily, AppFonts.tajawal);
+        expect(theme.textTheme.labelLarge?.fontFamily, AppFonts.tajawal);
+        expect(theme.chipTheme.labelStyle?.fontFamily, AppFonts.tajawal);
+        expect(theme.textTheme.bodyMedium?.fontSize, 14);
+        expect(theme.textTheme.bodyMedium?.fontWeight, FontWeight.w400);
+      }
+      for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+        expect(theme.textTheme.bodyMedium?.fontFamily, isNot(AppFonts.tajawal));
+        expect(theme.chipTheme.labelStyle?.fontFamily, isNot(AppFonts.tajawal));
+      }
+    },
+  );
 
   test('StatusTones are registered in both themes', () {
     final light = AppTheme.light();

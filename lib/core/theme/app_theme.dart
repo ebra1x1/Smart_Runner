@@ -1,16 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:smart_runner/core/theme/app_colors.dart';
+import 'package:smart_runner/core/theme/app_fonts.dart';
 import 'package:smart_runner/core/theme/app_spacing.dart';
 import 'package:smart_runner/core/theme/app_text_styles.dart';
 import 'package:smart_runner/core/theme/status_tones.dart';
 
 abstract final class AppTheme {
-  static ThemeData light() => _build(Brightness.light);
+  /// Builds the light theme. When [languageCode] is Arabic the bundled Tajawal
+  /// font is applied to the whole theme; otherwise the platform font is kept.
+  static ThemeData light({String? languageCode}) =>
+      _build(Brightness.light, languageCode: languageCode);
 
-  static ThemeData dark() => _build(Brightness.dark);
+  /// Builds the dark theme. See [light] for [languageCode] behavior.
+  static ThemeData dark({String? languageCode}) =>
+      _build(Brightness.dark, languageCode: languageCode);
 
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData _build(Brightness brightness, {String? languageCode}) {
     final isDark = brightness == Brightness.dark;
+    final fontFamily = AppFonts.familyForLanguage(languageCode);
+    final textTheme = AppTextStyles.textThemeFor(languageCode);
 
     final baseScheme = ColorScheme.fromSeed(
       seedColor: AppColors.seed,
@@ -39,7 +47,8 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      textTheme: AppTextStyles.textTheme,
+      fontFamily: fontFamily,
+      textTheme: textTheme,
       scaffoldBackgroundColor: canvas,
       extensions: [statusTones],
       appBarTheme: AppBarTheme(
@@ -130,7 +139,7 @@ abstract final class AppTheme {
         disabledColor: colorScheme.onSurface.withValues(alpha: 0.12),
         checkmarkColor: colorScheme.onPrimaryContainer,
         labelStyle:
-            (AppTextStyles.textTheme.labelMedium ??
+            (textTheme.labelMedium ??
                     const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))
                 .copyWith(
                   color: WidgetStateColor.resolveWith((states) {

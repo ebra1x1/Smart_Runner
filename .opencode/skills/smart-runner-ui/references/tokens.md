@@ -7,7 +7,7 @@ These are the target values. Map them into the existing Material 3 files in `lib
 ## Color & Theme Foundation
 - Seed color: `#1F5FD0` (`AppColors.seed`)
 - Light and dark themes derived from one seed color using Material 3 `ColorScheme.fromSeed()` with explicit token overrides.
-- System font with Arabic support (no bundled font).
+- English uses the platform font. Arabic uses the bundled `Tajawal` family (`assets/fonts/Tajawal-*.ttf`), applied app-wide when the active locale is Arabic.
 
 | Role | Light | Dark |
 |---|---|---|
@@ -31,7 +31,7 @@ These are the target values. Map them into the existing Material 3 files in `lib
 Text on a status fill must reach 4.5:1. Success green must never suggest official completion for a local action.
 
 ## Type
-Platform font (no bundled font). Set size and weight only; do not force line height or letter spacing (Flutter handles Arabic line heights automatically; forcing height/letterSpacing breaks Arabic letter joining).
+Arabic: bundled Tajawal; other languages: platform font. Set size and weight only; do not force line height or letter spacing (Flutter handles Arabic line heights automatically; forcing height/letterSpacing breaks Arabic letter joining).
 
 | Style | Size / weight | Use |
 |---|---|---|
